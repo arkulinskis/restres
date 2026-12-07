@@ -296,8 +296,9 @@ def get_share(rid):
     files = len([f for f in app_tables.menu_files.search(restaurant=r) if f["file"] is not None])
     dishes = len([i for i in app_tables.menu_items.search(restaurant=r) if i["available"] is not False])
     photos = len([p for p in app_tables.photos.search(restaurant=r) if p["in_gallery"] and (p["kind"] or "image") == "image"])
+    from . import GiftCards
     return {"nav": _nav(r), "settings": _settings_view(r), "origin": origin, "site_url": url, "languages": B.languages(r),
-            "counts": {"files": files, "dishes": dishes, "photos": photos}}
+            "counts": {"files": files, "dishes": dishes, "photos": photos}, "gift_selling": GiftCards.selling(r)}
 
 
 @anvil.server.callable(require_user=True)

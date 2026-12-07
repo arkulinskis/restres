@@ -339,3 +339,17 @@ dark, guest + member) and fails on serious problems; add new pages to its page l
 All texts live in `server_code/GuestNews.py` (`TEXT`, en/fr/lv) and reach the browser through `get_booking_form` /
 `get_reservation` (`pp`), so what's stored is exactly what the guest saw. Staff-made and imported bookings have no PlanPlate
 tick (`pp_consent` empty): the guest never saw the form.
+
+## Gift cards (2026-12-07)
+
+Restaurants sell gift cards online and at the till, and staff take them as payment (tab **Gift cards**, `#giftcards/<rid>`).
+The design is in the header comment of `server_code/GiftCards.py`; the map's Notes list every file. Rules that matter:
+- **The restaurant is the seller, never PlanPlate.** Each restaurant connects its own Stripe account (Connect Standard,
+  OAuth button, owner only) and buyers pay by direct charge on that account. Never route gift card money through the
+  platform account (that would make PlanPlate hold customer money: payments/e-money licensing). One card = one restaurant
+  (closed loop); no cross-restaurant cards.
+- Expiry is the restaurant's choice, default **no expiry** (Québec/Canada forbid expiry on paid cards; EU allows a printed
+  date). Free bonus cards may expire. Tax is recorded by the restaurant (taxed on redemption in Canada; EU multi-purpose voucher).
+- A card is made only after Stripe's API says the Checkout Session is paid (`settle`): the webhook body is never trusted.
+- Every balance change is a `gift_ledger` row with who did it. Staff may sell at the till (cash/terminal) and redeem;
+  "Gift from us" (free), settings, cancel and refund are managers only; Stripe connect/disconnect is owner only.

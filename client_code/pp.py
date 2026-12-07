@@ -10,7 +10,7 @@ from . import state
 
 # [page, label, icon, lowest role that sees it]
 TABS = [("today", "Today", "sun", "staff"), ("reservations", "Reservations", "calendar", "staff"),
-        ("guests", "Guests", "users", "staff"), ("hours", "Opening hours", "clock", "manager"),
+        ("guests", "Guests", "users", "staff"), ("giftcards", "Gift cards", "gift", "staff"), ("hours", "Opening hours", "clock", "manager"),
         ("tables", "Tables & layout", "table", "manager"), ("events", "Events", "star", "manager"),
         ("dishes", "Menu", "list", "manager"), ("gallery", "Gallery", "image", "manager"),
         ("website", "Website", "globe", "manager"), ("elements", "Elements", "link", "manager"),

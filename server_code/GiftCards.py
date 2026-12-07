@@ -1,0 +1,909 @@
+# GiftCards — Server Module. Restaurants sell gift cards online (Stripe) and at the till; staff take them as payment.
+#
+# Money: the RESTAURANT sells the card. Each restaurant connects its own Stripe account (Stripe Connect, Standard
+# accounts, OAuth: one "Connect Stripe" button, nothing to paste). Buyers pay on Stripe Checkout as a direct charge on
+# the restaurant's account, so the money never passes through PlanPlate (no payments licence needed: a card that works
+# at one restaurant is a "closed-loop" card). The restaurant handles refunds, VAT/GST and its own payouts.
+#
+# App Secrets (Anvil: App Secrets):
+#   stripe_connect_client_id   the platform's Connect client id (ca_...; Stripe: Settings -> Connect -> Onboarding options -> OAuth)
+#   stripe_giftcards_key       optional: the platform secret key used for gift cards (a TEST key while testing); without it
+#                              the billing key (stripe_secret_key) is used
+#   giftcard_fee_percent       optional: PlanPlate's cut of each online sale (application fee), e.g. 2. None = nothing.
+# In Stripe, register the redirect  <app origin>/_/api/stripe/connect  (Connect -> Onboarding options -> OAuth -> Redirects).
+# Optional: a Connect webhook (events on connected accounts, checkout.session.completed) to  <origin>/_/api/stripe/giftcards.
+# Without the webhook a card is still made: when the buyer returns to the "thank you" page, and every hour (scheduled task).
+#
+# Codes: 16 characters from an alphabet without look-alikes (no 0/O, 1/I), shown as ABCD-EFGH-JKLM-NPQR. The code IS the
+# card (like a paper voucher): it opens the card page #gift/<code> and the QR code on it. Lookups are rate-limited.
+# Amounts are stored in cents. Every change of balance is a row in gift_ledger, with who did it.
+import json
+import secrets as pysecrets
+import urllib.parse
+from datetime import date, datetime, timedelta
+
+import anvil.server
+import anvil.tables as tables
+import anvil.users
+from anvil.tables import app_tables
+
+from . import Billing as Bill
+from . import Booking as B
+from . import common as C
+from . import Notify as N
+from .Portal import ROLES, _nav, _rest, _role
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CURRENCIES = {"eur": "€", "cad": "$", "usd": "$", "gbp": "£", "chf": "CHF ", "sek": "SEK ", "nok": "NOK "}
+EXPIRY_CHOICES = (0, 6, 12, 24, 36)
+DEFAULTS = {"on": True, "amounts": [25, 50, 100, 150], "custom": True, "min": 10, "max": 500, "currency": "",
+            "expiry_months": 0, "terms": "", "bonus": None}
+OPEN_MAX = 48  # hours an unpaid online order is still checked with Stripe
+KIND = {"online": "Online", "till": "At the till", "bonus": "Bonus", "free": "From the restaurant"}
+
+
+# ---------------------------------------------------------------- settings and Stripe
+def _secret(name):
+    return Bill._secret(name)
+
+
+def _key():
+    return _secret("stripe_giftcards_key") or _secret("stripe_secret_key") or _secret("stripe_live_key_secret")
+
+
+def _client_id():
+    return _secret("stripe_connect_client_id")
+
+
+def platform_ready():
+    """Can restaurants connect Stripe at all? (the platform's key + Connect client id are set)"""
+    return bool(_key() and _client_id())
+
+
+def _fee_pct():
+    try:
+        return max(0.0, min(20.0, float(_secret("giftcard_fee_percent") or 0)))
+    except ValueError:
+        return 0.0
+
+
+def cfg(r):
+    """The restaurant's gift card settings (restaurants.giftcards), with defaults. Safe while the column is missing."""
+    try:
+        v = r["giftcards"]
+    except Exception:
+        v = None
+    out = dict(DEFAULTS)
+    out.update(v or {})
+    if out["currency"] not in CURRENCIES:
+        out["currency"] = "cad" if "America" in (r["timezone"] or "") else "eur"
+    return out
+
+
+def _save_cfg(r, c):
+    r["giftcards"] = {k: v for k, v in c.items()}
+
+
+def account(r):
+    try:
+        return r["stripe_account"] or ""
+    except Exception:
+        return ""
+
+
+def selling(r):
+    """Guests can buy online: switched on and a Stripe account connected."""
+    return bool(cfg(r)["on"] and account(r) and _key())
+
+
+def stripe(method, path, data=None, account_id=None):
+    """Stripe's API with the platform key; account_id = act on the restaurant's connected account. Replaced in tests."""
+    import anvil.http
+    url = "https://api.stripe.com/v1/" + path
+    body = urllib.parse.urlencode(Bill._flat(data)) if data else None
+    if method == "GET" and body:
+        url, body = url + "?" + body, None
+    headers = {"Authorization": "Bearer " + _key(), "Content-Type": "application/x-www-form-urlencoded"}
+    if account_id:
+        headers["Stripe-Account"] = account_id
+    try:
+        return anvil.http.request(url, method=method, data=body, json=True, headers=headers)
+    except anvil.http.HttpError as e:
+        print("stripe error", e.status, str(getattr(e, "content", ""))[:300])
+        raise RuntimeError("Stripe said no (%s)." % e.status)
+
+
+def oauth(path, data):
+    """connect.stripe.com/oauth/<path> (token, deauthorize). Replaced in tests."""
+    import anvil.http
+    try:
+        return anvil.http.request("https://connect.stripe.com/oauth/" + path, method="POST", json=True,
+                                  data=urllib.parse.urlencode(data),
+                                  headers={"Authorization": "Bearer " + _key(), "Content-Type": "application/x-www-form-urlencoded"})
+    except anvil.http.HttpError as e:
+        print("stripe oauth error", e.status, str(getattr(e, "content", ""))[:300])
+        raise RuntimeError("Stripe said no (%s)." % e.status)
+
+
+# ---------------------------------------------------------------- money, codes, views
+def money(cents, cur):
+    v = (cents or 0) / 100.0
+    num = ("%d" % v) if v == int(v) else ("%.2f" % v)
+    return "%s%s" % (CURRENCIES.get(cur, (cur or "").upper() + " "), num)
+
+
+def _cents(value, lo, hi):
+    """Major units from the browser (50, "50", "49.90", "49,90") -> cents within [lo, hi] (cents), or None."""
+    try:
+        c = int(round(float(str(value).replace(",", ".").strip()) * 100))
+    except (TypeError, ValueError):
+        return None
+    return c if lo <= c <= hi else None
+
+
+def new_code():
+    while True:
+        code = "".join(pysecrets.choice(ALPHABET) for _ in range(16))
+        if app_tables.gift_cards.get(code=code) is None:
+            return code
+
+
+def norm(text):
+    """What staff type or scan -> the stored code: a card link (…#gift/CODE), dashes, spaces and lower case all work."""
+    t = str(text or "").strip()
+    if "#gift/" in t:
+        t = t.split("#gift/", 1)[1]
+    t = "".join(ch for ch in t.upper() if ch.isalnum())
+    return t if len(t) == 16 and all(ch in ALPHABET for ch in t) else ""
+
+
+def pretty(code):
+    return "-".join(code[i:i + 4] for i in range(0, len(code or ""), 4))
+
+
+def _today(r):
+    return B.local_now(r).date()
+
+
+def state_of(card, today=None):
+    """active | used | void | expired | later (a bonus card not usable yet)."""
+    today = today or _today(card["restaurant"])
+    if card["status"] == "void":
+        return "void"
+    if card["expires"] and card["expires"] < today:
+        return "expired"
+    if card["valid_from"] and card["valid_from"] > today:
+        return "later"
+    if (card["balance"] or 0) <= 0:
+        return "used"
+    return "active"
+
+
+def card_url(code):
+    return "%s/#gift/%s" % (N.origin(), code)
+
+
+def view(card, code=False, history=False):
+    r = card["restaurant"]
+    cur = card["currency"]
+    out = {"id": card.get_id(), "last4": card["code"][-4:], "amount": card["amount"], "balance": card["balance"],
+           "currency": cur, "amount_text": money(card["amount"], cur), "balance_text": money(card["balance"], cur),
+           "state": state_of(card), "kind": card["kind"] or "online", "kind_text": KIND.get(card["kind"] or "online", ""),
+           "to_name": card["to_name"] or "", "from_name": card["buyer_name"] or "", "message": card["message"] or "",
+           "expires": card["expires"].isoformat() if card["expires"] else "",
+           "valid_from": card["valid_from"].isoformat() if card["valid_from"] else "",
+           "created": card["created"].isoformat() if card["created"] else "",
+           "restaurant": {"name": r["name"], "slug": r["slug"], "address": r["address"] or "", "phone": r["phone"] or "",
+                          "language": B.language(r)},
+           "terms": terms_text(r, card)}
+    if code:
+        out["code"] = card["code"]
+        out["code_text"] = pretty(card["code"])
+        out["url"] = card_url(card["code"])
+    if history:
+        out["buyer_email"] = card["buyer_email"] or ""
+        out["to_email"] = card["to_email"] or ""
+        out["send_on"] = card["send_on"].isoformat() if card["send_on"] else ""
+        out["sent"] = bool(card["sent_at"])
+        out["refundable"] = bool(card["stripe_pi"]) and card["balance"] == card["amount"] and card["status"] != "void"
+        out["history"] = [{"kind": x["kind"], "amount_text": money(abs(x["amount"] or 0), cur), "minus": (x["amount"] or 0) < 0,
+                           "balance_text": money(x["balance"], cur), "note": x["note"] or "",
+                           "by": C.name_of(x["by"]) if x["by"] is not None else "", "at": x["at"].isoformat()}
+                          for x in reversed(sorted(app_tables.gift_ledger.search(card=card), key=lambda x: x["at"]))]
+    return out
+
+
+def terms_text(r, card=None):
+    c = cfg(r)
+    lines = [c["terms"].strip()] if c["terms"].strip() else []
+    if card is not None and card["kind"] == "bonus":
+        lines.append("Bonus card: usable from %s." % card["valid_from"].isoformat() if card["valid_from"] else "Bonus card.")
+    if card is not None:
+        lines.append(("Valid until %s." % card["expires"].isoformat()) if card["expires"] else "No expiry date.")
+    elif c["expiry_months"]:
+        lines.append("Valid for %d months from the day it is bought." % c["expiry_months"])
+    else:
+        lines.append("No expiry date.")
+    lines.append("Use it in one visit or several. It can't be exchanged for cash. Anyone with the code can use the card, so keep it safe.")
+    return " ".join(lines)
+
+
+def _ledger(card, kind, amount, note="", by=None):
+    app_tables.gift_ledger.add_row(card=card, restaurant=card["restaurant"], kind=kind, amount=amount,
+                                   balance=card["balance"], note=note[:300], by=by, at=C.now())
+
+
+def _expiry(r, start):
+    months = cfg(r)["expiry_months"] or 0
+    if not months:
+        return None
+    y, m = divmod(start.month - 1 + months, 12)
+    import calendar
+    day = min(start.day, calendar.monthrange(start.year + y, m + 1)[1])
+    return date(start.year + y, m + 1, day)
+
+
+def _make(r, amount, kind, by=None, **f):
+    today = _today(r)
+    card = app_tables.gift_cards.add_row(
+        restaurant=r, code=new_code(), amount=amount, balance=amount, currency=cfg(r)["currency"], kind=kind, status="active",
+        buyer_name=f.get("buyer_name", ""), buyer_email=f.get("buyer_email", ""), to_name=f.get("to_name", ""),
+        to_email=f.get("to_email", ""), message=f.get("message", ""), send_on=f.get("send_on"), sent_at=None,
+        valid_from=f.get("valid_from"), expires=f.get("expires", _expiry(r, today)), stripe_pi=f.get("stripe_pi", ""),
+        order=f.get("order", ""), note=f.get("note", ""), created=C.now(), by=by)
+    _ledger(card, "sold" if kind != "bonus" else "bonus", amount, f.get("note", ""), by)
+    return card
+
+
+# ---------------------------------------------------------------- emails
+TEXT = {
+    "en": {"s_gift": "A gift card for you from {r}", "s_buyer": "Your gift card for {r}", "h_gift": "A gift card for you",
+           "h_buyer": "Thank you for your gift", "from": "From {n}", "value": "Value", "code": "Code", "until": "Valid until",
+           "open": "Open the gift card", "show": "Show the card (or its code) when you pay. It works for several visits until it's used up.",
+           "buyer_now": "We've sent the card to {e}.", "buyer_later": "We'll send the card to {e} on {d}.",
+           "buyer_self": "Here is your gift card. Print it or forward this email to the lucky person.",
+           "bonus": "And a bonus card for you: {v}, to use from {f}{u}."},
+    "fr": {"s_gift": "Une carte-cadeau pour vous de {r}", "s_buyer": "Votre carte-cadeau pour {r}", "h_gift": "Une carte-cadeau pour vous",
+           "h_buyer": "Merci pour votre cadeau", "from": "De la part de {n}", "value": "Valeur", "code": "Code", "until": "Valable jusqu'au",
+           "open": "Ouvrir la carte-cadeau", "show": "Montrez la carte (ou son code) au moment de payer. Elle sert pour plusieurs visites jusqu'à épuisement.",
+           "buyer_now": "Nous avons envoyé la carte à {e}.", "buyer_later": "Nous enverrons la carte à {e} le {d}.",
+           "buyer_self": "Voici votre carte-cadeau. Imprimez-la ou transférez ce courriel à l'heureux élu.",
+           "bonus": "Et une carte bonus pour vous : {v}, à utiliser à partir du {f}{u}."},
+    "lv": {"s_gift": "Dāvanu karte jums no {r}", "s_buyer": "Jūsu dāvanu karte: {r}", "h_gift": "Dāvanu karte jums",
+           "h_buyer": "Paldies par dāvanu", "from": "No: {n}", "value": "Vērtība", "code": "Kods", "until": "Derīga līdz",
+           "open": "Atvērt dāvanu karti", "show": "Parādiet karti (vai tās kodu), kad maksājat. To var izmantot vairākās reizēs, līdz summa beidzas.",
+           "buyer_now": "Karti nosūtījām uz {e}.", "buyer_later": "Karti nosūtīsim uz {e} {d}.",
+           "buyer_self": "Lūk, jūsu dāvanu karte. Izdrukājiet to vai pārsūtiet šo e-pastu laimīgajam.",
+           "bonus": "Un bonusa karte jums: {v}, izmantojama no {f}{u}."},
+}
+
+
+def _t(lang, key, **kw):
+    s = (TEXT.get(lang) or TEXT["en"]).get(key) or TEXT["en"][key]
+    for k, v in kw.items():
+        s = s.replace("{" + k + "}", str(v))
+    return s
+
+
+def _card_email(card, to, who, extra=""):
+    """who = "recipient" (the card itself) or "buyer" (receipt + card)."""
+    r = card["restaurant"]
+    lang = B.language(r)
+    esc = N._esc
+    facts = [(_t(lang, "value"), money(card["amount"], card["currency"])), (_t(lang, "code"), pretty(card["code"]))]
+    if card["expires"]:
+        facts.append((_t(lang, "until"), N.fmt_date(card["expires"], lang)))
+    paras = []
+    if who == "recipient":
+        subject, title = _t(lang, "s_gift", r=r["name"]), _t(lang, "h_gift")
+        if card["buyer_name"]:
+            paras.append("<b>%s</b>" % esc(_t(lang, "from", n=card["buyer_name"])))
+        if card["message"]:
+            paras.append("<i>“%s”</i>" % esc(card["message"]))
+    else:
+        subject, title = _t(lang, "s_buyer", r=r["name"]), _t(lang, "h_buyer")
+        if card["to_email"] and card["to_email"].lower() != (card["buyer_email"] or "").lower():
+            later = card["send_on"] and card["send_on"] > _today(r)
+            paras.append(esc(_t(lang, "buyer_later", e=card["to_email"], d=N.fmt_date(card["send_on"], lang)) if later
+                             else _t(lang, "buyer_now", e=card["to_email"])))
+        else:
+            paras.append(esc(_t(lang, "buyer_self")))
+    paras.append(esc(_t(lang, "show")))
+    if extra:
+        paras.append(esc(extra))
+    html = N._page(title, paras, facts, (_t(lang, "open"), card_url(card["code"])), footer=esc(terms_text(r, card)))
+    text = "\n\n".join([title] + [p.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", "") for p in paras] +
+                       ["%s: %s" % kv for kv in facts] + [card_url(card["code"]), terms_text(r, card)])
+    N._send(to, subject, text, html, r)
+
+
+def _bonus_line(order_cards, lang):
+    bonus = [c for c in order_cards if c["kind"] == "bonus"]
+    if not bonus:
+        return ""
+    b = bonus[0]
+    until = (" – " + N.fmt_date(b["expires"], lang)) if b["expires"] else ""
+    return _t(lang, "bonus", v=money(b["amount"], b["currency"]), f=N.fmt_date(b["valid_from"] or _today(b["restaurant"]), lang), u=until)
+
+
+def send_card(card, force=False):
+    """Email the card to its recipient (if it has one and it's time), once. Never raises."""
+    try:
+        if card["sent_at"] and not force:
+            return False
+        to = card["to_email"]
+        if not to or (card["send_on"] and card["send_on"] > _today(card["restaurant"]) and not force):
+            return False
+        _card_email(card, to, "recipient")
+        card["sent_at"] = C.now()
+        return True
+    except Exception as e:
+        print("gift card email failed:", e)
+        return False
+
+
+# ---------------------------------------------------------------- the manager's page
+def _cards_of(r, query=None):
+    rows = list(app_tables.gift_cards.search(restaurant=r))
+    q = (query or "").strip().lower()
+    if q:
+        code = norm(q)
+        rows = [c for c in rows if (code and c["code"] == code) or q.replace("-", "").upper() == c["code"][-4:] or
+                q in (c["to_name"] or "").lower() or q in (c["buyer_name"] or "").lower() or
+                q in (c["buyer_email"] or "").lower() or q in (c["to_email"] or "").lower()]
+    return sorted(rows, key=lambda c: c["created"], reverse=True)
+
+
+def _totals(r):
+    c = cfg(r)
+    cur = c["currency"]
+    sold = used = left = n = 0
+    today = _today(r)
+    for card in app_tables.gift_cards.search(restaurant=r):
+        if card["kind"] in ("bonus", "free"):
+            continue
+        n += 1
+        sold += card["amount"] or 0
+        st = state_of(card, today)
+        if st in ("active", "later", "used"):
+            left += card["balance"] or 0
+    for x in app_tables.gift_ledger.search(restaurant=r, kind="used"):
+        used += -(x["amount"] or 0)
+    return {"count": n, "sold": money(sold, cur), "used": money(used, cur), "left": money(left, cur)}
+
+
+def _reply(r, query=None):
+    u = anvil.users.get_user()
+    role = _role(r, u)
+    c = cfg(r)
+    manager = ROLES[role] >= ROLES["manager"]
+    pub = {k: c[k] for k in ("on", "amounts", "custom", "min", "max", "currency", "expiry_months", "terms", "bonus")}
+    acct = account(r)
+    return {"nav": _nav(r), "role": role, "manager": manager, "owner": role == "owner", "settings": pub,
+            "symbol": CURRENCIES[c["currency"]], "connected": bool(acct), "account": acct[-6:] if acct else "",
+            "platform": platform_ready(), "selling": selling(r), "shop_url": "%s/#giftcard/%s" % (N.origin(), r["slug"]),
+            "origin": N.origin(), "slug": r["slug"], "totals": _totals(r) if manager else None,
+            "cards": [view(x) for x in _cards_of(r, query)[:100]] if (manager or query) else [],
+            "default_terms": terms_text(r)}
+
+
+@anvil.server.callable(require_user=True)
+def get_giftcards(rid, query=None):
+    r = _rest(rid, "staff")
+    _settle_open(r, limit=5)
+    return _reply(r, query)
+
+
+@anvil.server.callable(require_user=True)
+def get_giftcard_detail(rid, card_id):
+    r = _rest(rid, "manager")
+    card = C.row_by_id(app_tables.gift_cards, card_id)
+    if card is None or card["restaurant"] != r:
+        return C.fail("That card isn't here.")
+    return C.ok(card=view(card, code=True, history=True))
+
+
+@anvil.server.callable(require_user=True)
+def save_giftcard_settings(rid, data):
+    r = _rest(rid, "manager")
+    c = cfg(r)
+    data = data or {}
+    try:
+        amounts = sorted({int(round(float(a))) for a in (data.get("amounts") or []) if str(a).strip()})
+    except (TypeError, ValueError):
+        return C.fail("The amounts must be numbers, like 25, 50, 100.")
+    if not amounts or len(amounts) > 6 or amounts[0] < 1 or amounts[-1] > 5000:
+        return C.fail("Give 1 to 6 amounts between 1 and 5000.")
+    try:
+        lo, hi = int(data.get("min") or 10), int(data.get("max") or 500)
+    except (TypeError, ValueError):
+        return C.fail("The smallest and largest amounts must be whole numbers.")
+    if not (1 <= lo <= hi <= 5000):
+        return C.fail("The smallest amount must be at least 1 and not more than the largest (at most 5000).")
+    cur = str(data.get("currency") or c["currency"]).lower()
+    if cur not in CURRENCIES:
+        return C.fail("Pick a currency from the list.")
+    try:
+        months = int(data.get("expiry_months") or 0)
+    except (TypeError, ValueError):
+        months = -1
+    if months not in EXPIRY_CHOICES:
+        return C.fail("Pick how long cards stay valid from the list.")
+    bonus = None
+    b = data.get("bonus") or {}
+    if b.get("on"):
+        try:
+            every, give = int(b.get("every") or 0), int(b.get("give") or 0)
+            start, end = B.parse_date(b.get("from")), B.parse_date(b.get("to"))
+        except (TypeError, ValueError):
+            return C.fail("Check the bonus offer: amounts are whole numbers and dates are days.")
+        if not (1 <= give < every <= 5000) or start is None or end is None or end < start:
+            return C.fail("Bonus offer: the bonus must be smaller than the amount it rewards, and the last day after the first.")
+        bonus = {"on": True, "every": every, "give": give, "from": start.isoformat(), "to": end.isoformat(),
+                 "until": (B.parse_date(b.get("until")) or end).isoformat() if b.get("until") else ""}
+    c.update({"on": bool(data.get("on", True)), "amounts": amounts, "custom": bool(data.get("custom")), "min": lo, "max": hi,
+              "currency": cur, "currency_chosen": True, "expiry_months": months, "terms": str(data.get("terms") or "").strip()[:1500], "bonus": bonus})
+    _save_cfg(r, c)
+    return C.ok(**_reply(r))
+
+
+# ---------------------------------------------------------------- connecting Stripe (owner only)
+@anvil.server.callable(require_user=True)
+def connect_stripe(rid):
+    """The address of Stripe's "connect your account" page. The owner signs in to Stripe (or signs up) and clicks Allow;
+    Stripe sends them back to /_/api/stripe/connect, which stores the account."""
+    r = _rest(rid, "owner")
+    if not platform_ready():
+        return C.fail("Online gift cards aren't switched on for PlanPlate yet (the Stripe Connect settings are missing).")
+    u = anvil.users.get_user()
+    if u is None:
+        return C.fail("Sign in first.")
+    c = cfg(r)
+    nonce = pysecrets.token_urlsafe(18)
+    c["_state"] = {"n": nonce, "u": u.get_id(), "at": C.iso(C.now())}
+    _save_cfg(r, c)
+    q = {"response_type": "code", "client_id": _client_id(), "scope": "read_write", "state": "%s.%s" % (r.get_id(), nonce),
+         "redirect_uri": N.origin() + "/_/api/stripe/connect", "stripe_user[business_name]": r["name"],
+         "stripe_user[email]": u["email"] or "", "stripe_user[url]": r["website"] or ""}
+    if r["phone"]:
+        q["stripe_user[phone_number]"] = r["phone"]
+    return C.ok(url="https://connect.stripe.com/oauth/authorize?" + urllib.parse.urlencode({k: v for k, v in q.items() if v}))
+
+
+def _back(rid, what):
+    target = "%s/#giftcards/%s/%s" % (N.origin(), urllib.parse.quote(rid or "", safe=""), what)
+    return anvil.server.HttpResponse(302, "", headers={"Location": target})
+
+
+@anvil.server.http_endpoint("/stripe/connect")
+def stripe_connect_return(code=None, state=None, error=None, error_description=None, **kw):
+    rid, _, nonce = str(state or "").partition(".")
+    r = C.row_by_id(app_tables.restaurants, rid)
+    if r is None:
+        return anvil.server.HttpResponse(400, "This link has expired. Open PlanPlate and press Connect Stripe again.")
+    c = cfg(r)
+    st = c.get("_state") or {}
+    fresh = st.get("n") and pysecrets.compare_digest(str(st.get("n")), nonce or "")
+    try:
+        fresh = fresh and (C.now() - datetime.fromisoformat(st["at"])).total_seconds() < 3600
+    except Exception:
+        fresh = False
+    if not fresh:
+        return _back(rid, "connect-expired")
+    c.pop("_state", None)
+    _save_cfg(r, c)
+    if error or not code:
+        print("stripe connect cancelled:", error, error_description)
+        return _back(rid, "connect-cancelled")
+    try:
+        tok = oauth("token", {"grant_type": "authorization_code", "code": code})
+        acct = str(tok.get("stripe_user_id") or "")
+        if not acct.startswith("acct_"):
+            raise RuntimeError("no account in Stripe's answer")
+        r["stripe_account"] = acct
+        try:
+            info = stripe("GET", "accounts/" + acct)
+            cur = str(info.get("default_currency") or "").lower()
+            if cur in CURRENCIES and not c.get("currency_chosen"):
+                c["currency"] = cur
+        except Exception as e:
+            print("account lookup failed:", e)
+        c["on"] = True
+        _save_cfg(r, c)
+    except Exception as e:
+        print("stripe connect failed:", e)
+        return _back(rid, "connect-failed")
+    return _back(rid, "connected")
+
+
+@anvil.server.callable(require_user=True)
+def disconnect_stripe(rid):
+    r = _rest(rid, "owner")
+    acct = account(r)
+    if acct and _client_id():
+        try:
+            oauth("deauthorize", {"client_id": _client_id(), "stripe_user_id": acct})
+        except Exception as e:
+            print("deauthorize failed (the account is unlinked here anyway):", e)
+    r["stripe_account"] = ""
+    return C.ok(**_reply(r))
+
+
+# ---------------------------------------------------------------- at the till (staff)
+@anvil.server.callable(require_user=True)
+def issue_giftcard(rid, data):
+    """A card sold at the counter (paid in cash or on the card terminal), or given by the restaurant (managers)."""
+    r = _rest(rid, "staff")
+    u = anvil.users.get_user()
+    data = data or {}
+    paid = data.get("paid")
+    if paid not in ("cash", "terminal", "free"):
+        return C.fail("Say how it was paid.")
+    if paid == "free" and ROLES[_role(r, u)] < ROLES["manager"]:
+        return C.fail("Only managers can give a card away.")
+    amount = _cents(data.get("amount"), 100, 500000)
+    if amount is None:
+        return C.fail("Type the card's value (1 to 5000).")
+    to_email = str(data.get("to_email") or "").strip()[:200]
+    if to_email and not EMAIL_OK(to_email):
+        return C.fail("That email address doesn't look right.")
+    card = _make(r, amount, "free" if paid == "free" else "till", by=u, buyer_name=str(data.get("from_name") or "").strip()[:100],
+                 to_name=str(data.get("to_name") or "").strip()[:100], to_email=to_email,
+                 message=str(data.get("message") or "").strip()[:300],
+                 note={"cash": "Paid in cash", "terminal": "Paid by card at the till", "free": "Given by the restaurant"}[paid])
+    if to_email:
+        send_card(card)
+    return C.ok(card=view(card, code=True))
+
+
+def EMAIL_OK(s):
+    import re
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", s or ""))
+
+
+def _find_card(r, code):
+    c = norm(code)
+    card = app_tables.gift_cards.get(code=c) if c else None
+    return card if card is not None and card["restaurant"] == r else None
+
+
+@anvil.server.callable(require_user=True)
+def lookup_giftcard(rid, code):
+    r = _rest(rid, "staff")
+    if C.rate_limited("giftlookup", 40, 300):
+        return C.fail("Too many tries. Wait a few minutes.")
+    if not norm(code):
+        return C.fail("A gift card code has 16 letters and numbers, like ABCD-EFGH-JKLM-NPQR.")
+    card = _find_card(r, code)
+    if card is None:
+        return C.fail("No gift card of this restaurant has that code.")
+    return C.ok(card=view(card, code=True))
+
+
+@tables.in_transaction
+def _take(card_id, cents, note, by):
+    card = app_tables.gift_cards.get_by_id(card_id)
+    if card is None:
+        return "That card isn't here."
+    st = state_of(card)
+    if st != "active":
+        return {"used": "This card is used up.", "void": "This card was cancelled.", "expired": "This card has expired.",
+                "later": "This bonus card can be used from %s." % (card["valid_from"].isoformat() if card["valid_from"] else "later")}[st]
+    if cents > card["balance"]:
+        return "Only %s is left on this card." % money(card["balance"], card["currency"])
+    card["balance"] = card["balance"] - cents
+    _ledger(card, "used", -cents, note, by)
+    return None
+
+
+@anvil.server.callable(require_user=True)
+def redeem_giftcard(rid, code, amount, note=""):
+    """Take `amount` (the bill, or part of it) off the card."""
+    r = _rest(rid, "staff")
+    card = _find_card(r, code)
+    if card is None:
+        return C.fail("No gift card of this restaurant has that code.")
+    cents = _cents(amount, 1, 500000)
+    if cents is None:
+        return C.fail("Type the amount to take off the card.")
+    problem = _take(card.get_id(), cents, str(note or "").strip(), anvil.users.get_user())
+    if problem:
+        return C.fail(problem)
+    card = app_tables.gift_cards.get_by_id(card.get_id())
+    if card is None:
+        return C.fail("That card isn't here.")
+    return C.ok(card=view(card, code=True), taken=money(cents, card["currency"]))
+
+
+@anvil.server.callable(require_user=True)
+def void_giftcard(rid, card_id, reason="", refund=False):
+    """Cancel a card (lost, sold by mistake). refund=True also refunds the buyer on Stripe (only an unused online card)."""
+    r = _rest(rid, "manager")
+    card = C.row_by_id(app_tables.gift_cards, card_id)
+    if card is None or card["restaurant"] != r:
+        return C.fail("That card isn't here.")
+    if card["status"] == "void":
+        return C.fail("This card is already cancelled.")
+    note = str(reason or "").strip()[:200]
+    if refund:
+        if not card["stripe_pi"] or card["balance"] != card["amount"]:
+            return C.fail("Only an unused card bought online can be refunded here. Refund the rest yourself, then cancel the card.")
+        try:
+            stripe("POST", "refunds", {"payment_intent": card["stripe_pi"], "metadata": {"planplate_card": card["code"][-4:]}}, account(r))
+        except Exception as e:
+            return C.fail("Stripe couldn't refund it (%s). Nothing was changed." % e)
+        note = ("Refunded. " + note).strip()
+    left = card["balance"]
+    card["status"] = "void"
+    card["balance"] = 0
+    _ledger(card, "refund" if refund else "void", -left, note, anvil.users.get_user())
+    return C.ok(card=view(card, code=True, history=True))
+
+
+@anvil.server.callable(require_user=True)
+def resend_giftcard(rid, card_id, to_email=None):
+    r = _rest(rid, "manager")
+    card = C.row_by_id(app_tables.gift_cards, card_id)
+    if card is None or card["restaurant"] != r:
+        return C.fail("That card isn't here.")
+    to = str(to_email or "").strip() or card["to_email"] or card["buyer_email"]
+    if not EMAIL_OK(to):
+        return C.fail("Type an email address to send it to.")
+    try:
+        _card_email(card, to, "recipient")
+    except Exception as e:
+        return C.fail("The email couldn't be sent (%s)." % e)
+    if not card["to_email"]:
+        card["to_email"] = to
+    card["sent_at"] = C.now()
+    return C.ok(sent_to=to)
+
+
+# ---------------------------------------------------------------- guests: buying online
+def _shop_view(r):
+    c = cfg(r)
+    b = c["bonus"] if c["bonus"] and c["bonus"].get("on") else None
+    today = _today(r)
+    if b and not (B.parse_date(b["from"]) <= today <= B.parse_date(b["to"])):
+        b = None
+    return {"name": r["name"], "slug": r["slug"], "address": r["address"] or "", "language": B.language(r),
+            "languages": B.languages(r), "amounts": c["amounts"], "custom": c["custom"], "min": c["min"], "max": c["max"],
+            "currency": c["currency"], "symbol": CURRENCIES[c["currency"]], "terms": terms_text(r),
+            "bonus": ({"every": b["every"], "give": b["give"], "from": b["from"], "to": b["to"],
+                       "use_from": _bonus_start(r, b).isoformat(), "until": b.get("until") or ""} if b else None),
+            "today": today.isoformat()}
+
+
+@anvil.server.callable
+def get_gift_shop(slug):
+    r = app_tables.restaurants.get(slug=str(slug or "").strip().lower()) if slug else None
+    if r is None:
+        return {"ok": False, "error": "not_found"}
+    if not selling(r):
+        return {"ok": False, "error": "closed", "shop": {"name": r["name"], "slug": r["slug"], "language": B.language(r),
+                                                         "languages": B.languages(r)}}
+    return {"ok": True, "shop": _shop_view(r)}
+
+
+@anvil.server.callable
+def start_gift_checkout(slug, data):
+    r = app_tables.restaurants.get(slug=str(slug or "").strip().lower()) if slug else None
+    if r is None or not selling(r):
+        return C.fail("This restaurant isn't selling gift cards online right now.")
+    if C.rate_limited("giftbuy", 8, 600):
+        return C.fail("Too many tries. Wait a few minutes and try again.")
+    c = cfg(r)
+    data = data or {}
+    amount = _cents(data.get("amount"), c["min"] * 100, c["max"] * 100)
+    if amount is None or (not c["custom"] and amount not in [a * 100 for a in c["amounts"]]):
+        return C.fail("bad_amount")
+    buyer_name = str(data.get("buyer_name") or "").strip()[:100]
+    buyer_email = str(data.get("buyer_email") or "").strip()[:200]
+    to_name = str(data.get("to_name") or "").strip()[:100]
+    to_email = str(data.get("to_email") or "").strip()[:200]
+    if not buyer_name or not EMAIL_OK(buyer_email):
+        return C.fail("bad_buyer")
+    if to_email and not EMAIL_OK(to_email):
+        return C.fail("bad_to")
+    if not data.get("agree"):
+        return C.fail("agree")
+    today = _today(r)
+    send_on = B.parse_date(data.get("send_on")) if data.get("send_on") else None
+    if send_on is not None and not (today <= send_on <= today + timedelta(days=366)):
+        return C.fail("bad_date")
+    token = B.new_token()
+    order = app_tables.gift_orders.add_row(
+        restaurant=r, token=token, session="", account=account(r), amount=amount, currency=c["currency"], status="open",
+        data={"buyer_name": buyer_name, "buyer_email": buyer_email, "to_name": to_name, "to_email": to_email,
+              "message": str(data.get("message") or "").strip()[:300], "send_on": send_on.isoformat() if send_on else "",
+              "lang": str(data.get("lang") or "")[:2]},
+        cards=[], created=C.now(), updated=C.now())
+    origin = N.origin()
+    name = "Gift card · %s" % r["name"]
+    pi: dict = {"description": "%s (%s)" % (name, money(amount, c["currency"])), "metadata": {"planplate_order": token}}
+    fee = int(round(amount * _fee_pct() / 100.0))
+    if fee > 0:
+        pi["application_fee_amount"] = fee
+    req = {"mode": "payment", "customer_email": buyer_email, "client_reference_id": token,
+           "line_items": [{"quantity": 1, "price_data": {"currency": c["currency"], "unit_amount": amount,
+                                                         "product_data": {"name": name}}}],
+           "success_url": "%s/#giftcard/%s/done/%s" % (origin, r["slug"], token),
+           "cancel_url": "%s/#giftcard/%s" % (origin, r["slug"]), "metadata": {"planplate_order": token},
+           "payment_intent_data": pi}
+    lang = str(data.get("lang") or "")
+    if lang in ("en", "fr", "lv"):
+        req["locale"] = lang
+    try:
+        s = stripe("POST", "checkout/sessions", req, account(r))
+    except Exception as e:
+        order["status"] = "failed"
+        return C.fail("Stripe couldn't open the payment page. Try again in a minute. (%s)" % e)
+    order["session"] = s.get("id") or ""
+    return C.ok(url=s.get("url"))
+
+
+def _bonus_start(r, b):
+    """Bonus cards can be used from the day after the offer ends (e.g. bought for Christmas, used in January)."""
+    end = B.parse_date(b["to"])
+    return end + timedelta(days=1) if end else _today(r)
+
+
+@tables.in_transaction
+def _claim(order_id, pi_id):
+    """Turn a paid order into its card(s), exactly once. Returns the card rows (new or already made)."""
+    order = app_tables.gift_orders.get_by_id(order_id)
+    if order is None:
+        return [], False
+    if order["status"] == "done":
+        return [x for x in (app_tables.gift_cards.get_by_id(i) for i in (order["cards"] or [])) if x is not None], False
+    r = order["restaurant"]
+    d = order["data"] or {}
+    send_on = B.parse_date(d.get("send_on")) if d.get("send_on") else None
+    card = _make(r, order["amount"], "online", buyer_name=d.get("buyer_name", ""), buyer_email=d.get("buyer_email", ""),
+                 to_name=d.get("to_name", ""), to_email=d.get("to_email", ""), message=d.get("message", ""), send_on=send_on,
+                 stripe_pi=pi_id or "", order=order["token"], note="Paid online")
+    if order["currency"] != card["currency"]:
+        card["currency"] = order["currency"]
+    cards = [card]
+    b = cfg(r)["bonus"]
+    if b and b.get("on"):
+        bought = order["created"]
+        start, end = B.parse_date(b["from"]), B.parse_date(b["to"])
+        when = B.local_now(r).date() if bought is None else bought.date()
+        times = order["amount"] // (b["every"] * 100)
+        if start and end and start <= when <= end and times > 0:
+            use_from = _bonus_start(r, b)
+            until = B.parse_date(b.get("until")) if b.get("until") else None
+            bonus = _make(r, times * b["give"] * 100, "bonus", buyer_name=d.get("buyer_name", ""), buyer_email=d.get("buyer_email", ""),
+                          to_name=d.get("buyer_name", ""), to_email="", valid_from=use_from,
+                          expires=until or _expiry(r, use_from) or (use_from + timedelta(days=90)), order=order["token"],
+                          note="Bonus offer")
+            bonus["currency"] = order["currency"]
+            cards.append(bonus)
+    order["cards"] = [x.get_id() for x in cards]
+    order["status"] = "done"
+    order["updated"] = C.now()
+    return cards, True
+
+
+def settle(order):
+    """Ask Stripe whether this order is paid; if so make its card(s) and send the emails. Returns the cards or []."""
+    if order["status"] == "done":
+        return _claim(order.get_id(), "")[0]
+    if order["status"] != "open" or not order["session"]:
+        return []
+    try:
+        s = stripe("GET", "checkout/sessions/" + urllib.parse.quote(order["session"]), None, order["account"])
+    except Exception as e:
+        print("checkout lookup failed:", e)
+        return []
+    if s.get("payment_status") != "paid":
+        if s.get("status") == "expired":
+            order["status"] = "expired"
+        return []
+    pi = s.get("payment_intent")
+    cards, new = _claim(order.get_id(), pi if isinstance(pi, str) else (pi or {}).get("id", ""))
+    if new:
+        _after_sale(order, cards)
+    return cards
+
+
+def _after_sale(order, cards):
+    d = order["data"] or {}
+    main = cards[0]
+    lang = B.language(main["restaurant"])
+    try:
+        _card_email(main, d.get("buyer_email"), "buyer", extra=_bonus_line(cards, lang))
+    except Exception as e:
+        print("buyer email failed:", e)
+    if main["to_email"] and main["to_email"].lower() != (d.get("buyer_email") or "").lower():
+        send_card(main)
+    else:
+        main["sent_at"] = C.now()  # the buyer has it
+    try:
+        r = main["restaurant"]
+        to = r["notify_email"] or r["email"] or (r["owner"]["email"] if r["owner"] is not None else "")
+        if to:
+            N._send(to, "Gift card sold online: %s" % money(main["amount"], main["currency"]),
+                    "%s bought a %s gift card%s." % (d.get("buyer_name"), money(main["amount"], main["currency"]),
+                                                    (" for " + main["to_name"]) if main["to_name"] else ""),
+                    N._page("A gift card was sold", [N._esc("%s bought a %s gift card%s. The money is in your Stripe account." %
+                                                            (d.get("buyer_name"), money(main["amount"], main["currency"]),
+                                                             (" for " + main["to_name"]) if main["to_name"] else ""))],
+                            button=("See your gift cards", "%s/#giftcards/%s" % (N.origin(), urllib.parse.quote(r.get_id(), safe="")))), r)
+    except Exception as e:
+        print("restaurant email failed:", e)
+
+
+def _settle_open(r=None, limit=20):
+    since = C.now() - timedelta(hours=OPEN_MAX)
+    rows = app_tables.gift_orders.search(status="open", restaurant=r) if r is not None else app_tables.gift_orders.search(status="open")
+    n = 0
+    for o in rows:
+        if n >= limit:
+            break
+        if o["created"] and o["created"] < since:
+            o["status"] = "expired"
+            continue
+        if o["session"]:
+            n += 1
+            settle(o)
+
+
+@anvil.server.callable
+def gift_order_status(token):
+    """The "thank you" page after Stripe: {"state": "paid", cards: [...]} | "waiting" | "unknown"."""
+    order = app_tables.gift_orders.get(token=str(token or "")) if token else None
+    if order is None:
+        return {"state": "unknown"}
+    cards = settle(order)
+    if not cards:
+        return {"state": "expired" if order["status"] == "expired" else "waiting"}
+    return {"state": "paid", "cards": [view(c, code=True) for c in cards], "to_email": (order["data"] or {}).get("to_email", ""),
+            "send_on": (order["data"] or {}).get("send_on", "")}
+
+
+@anvil.server.http_endpoint("/stripe/giftcards", methods=["POST"])
+def stripe_webhook(**kw):
+    """Stripe's Connect webhook. The body is only a hint: the order is checked with Stripe's API before a card is made,
+    so a forged call can't create one."""
+    try:
+        req = anvil.server.request
+        b = req.body
+        raw = getattr(b, "get_bytes", lambda: b or b"")()
+        ev = json.loads(raw.decode("utf-8", "replace") if isinstance(raw, bytes) else (raw or "null")) or {}
+        obj = ((ev.get("data") or {}).get("object") or {})
+        if ev.get("type", "").startswith("checkout.session.") and obj.get("id"):
+            order = app_tables.gift_orders.get(session=str(obj["id"]))
+            if order is not None:
+                settle(order)
+    except Exception as e:
+        print("gift card webhook:", e)
+    return anvil.server.HttpResponse(200, "ok")
+
+
+# ---------------------------------------------------------------- guests: the card page
+@anvil.server.callable
+def get_gift_card(code):
+    """#gift/<code>: the card for the person who has it. Staff of the restaurant (signed in) can take money off it here."""
+    c = norm(code)
+    if not c or C.rate_limited("giftcard", 30, 300):
+        return {"ok": False}
+    card = app_tables.gift_cards.get(code=c)
+    if card is None:
+        return {"ok": False}
+    u = anvil.users.get_user()
+    role = _role(card["restaurant"], u) if u is not None else None
+    out = {"ok": True, "card": view(card, code=True), "staff": bool(role)}
+    if role:
+        out["rid"] = card["restaurant"].get_id()
+    return out
+
+
+# ---------------------------------------------------------------- every hour: cards to send today, unpaid orders
+@anvil.server.background_task
+def giftcards_hourly():
+    _settle_open(None, limit=50)
+    for card in app_tables.gift_cards.search(sent_at=None, status="active"):
+        if card["to_email"]:
+            send_card(card)

@@ -10,8 +10,8 @@
    The master copy is APP_MAKER/design/design.js; this is PlanPlate's copy (its pages in PUBLIC / RESTAURANT, its own sign-in).
    Resolves to {ok, log}. Keep log lines ASCII (the Windows console). */
 (async function () {
-  const PUBLIC = ['#landing', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere'];
-  const RESTAURANT = ['today', 'reservations', 'guests', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings'];
+  const PUBLIC = ['#landing', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere', '#giftcard/maison-lumiere'];
+  const RESTAURANT = ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings'];
   const OVERUSED = ['inter', 'roboto', 'plus jakarta sans', 'geist', 'space grotesk', 'fraunces'];
   const phone = window.innerWidth < 600;
   const log = [], bad = [];

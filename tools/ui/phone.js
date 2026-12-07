@@ -22,12 +22,12 @@
     log.push((w > vw + 1 ? 'WIDE ' : 'ok   ') + hash + ' (' + w + ')');
   }
   try {
-    for (const h of ['#landing', '#auth', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere']) await check(h);
+    for (const h of ['#landing', '#auth', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere', '#giftcard/maison-lumiere']) await check(h);
     const seed = await (async () => { /*SEED*/ })();
     if (!seed || !seed.rid) throw new Error('could not sign in: ' + JSON.stringify(seed));
     const rid = encodeURIComponent(seed.rid);
     await check('#dashboard');
-    for (const p of ['today', 'reservations', 'guests', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings']) await check('#' + p + '/' + rid);
+    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings']) await check('#' + p + '/' + rid);
     await check('#profile');
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };

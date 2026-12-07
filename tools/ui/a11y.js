@@ -106,12 +106,12 @@
     ok(Array.from(document.body.children).every((e) => !e.inert), 'privacy page: closing it gives the app back');
 
     // ---------------------------------------------------------------- axe on every page
-    for (const h of ['#landing', '#auth', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere']) await scan(h);
+    for (const h of ['#landing', '#auth', '#auth/signup', '#book/maison-lumiere', '#menu/maison-lumiere', '#giftcard/maison-lumiere']) await scan(h);
     const seed = await (async () => { /*SEED*/ })();
     if (!seed || !seed.rid) throw new Error('could not sign in: ' + JSON.stringify(seed));
     const rid = encodeURIComponent(seed.rid);
     await scan('#dashboard');
-    for (const p of ['today', 'reservations', 'guests', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
+    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
     await scan('#profile');
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };

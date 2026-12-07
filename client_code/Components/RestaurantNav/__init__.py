@@ -4,7 +4,7 @@ from ._anvil_designer import RestaurantNavTemplate
 from ... import pp, router, state
 
 # the how-to guide's section for each tab (docs/howto/guide.json ids; staff land on their own section for Today)
-HELP = {"today": "today", "reservations": "reservations", "guests": "guests", "hours": "hours", "tables": "tables",
+HELP = {"today": "today", "reservations": "reservations", "guests": "guests", "giftcards": "giftcards", "hours": "hours", "tables": "tables",
         "events": "events", "dishes": "menu", "gallery": "gallery", "website": "website", "elements": "elements", "share": "share",
         "settings": "settings"}
 

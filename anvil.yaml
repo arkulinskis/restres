@@ -270,6 +270,230 @@ db_schema:
     indexes: []
     server: full
     title: Feedback
+  gift_cards:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: restaurant
+      target: restaurants
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: code
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: amount
+      type: number
+    - admin_ui:
+        order: 3
+        width: 200
+      name: balance
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: currency
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: kind
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: status
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: buyer_name
+      type: string
+    - admin_ui:
+        order: 8
+        width: 200
+      name: buyer_email
+      type: string
+    - admin_ui:
+        order: 9
+        width: 200
+      name: to_name
+      type: string
+    - admin_ui:
+        order: 10
+        width: 200
+      name: to_email
+      type: string
+    - admin_ui:
+        order: 11
+        width: 200
+      name: message
+      type: string
+    - admin_ui:
+        order: 12
+        width: 200
+      name: send_on
+      type: date
+    - admin_ui:
+        order: 13
+        width: 200
+      name: sent_at
+      type: datetime
+    - admin_ui:
+        order: 14
+        width: 200
+      name: valid_from
+      type: date
+    - admin_ui:
+        order: 15
+        width: 200
+      name: expires
+      type: date
+    - admin_ui:
+        order: 16
+        width: 200
+      name: stripe_pi
+      type: string
+    - admin_ui:
+        order: 17
+        width: 200
+      name: order
+      type: string
+    - admin_ui:
+        order: 18
+        width: 200
+      name: note
+      type: string
+    - admin_ui:
+        order: 19
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 20
+        width: 200
+      name: by
+      target: users
+      type: link_single
+    indexes: []
+    server: full
+    title: Gift cards
+  gift_ledger:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: card
+      target: gift_cards
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: restaurant
+      target: restaurants
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: kind
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: amount
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: balance
+      type: number
+    - admin_ui:
+        order: 5
+        width: 200
+      name: note
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: by
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 7
+        width: 200
+      name: at
+      type: datetime
+    indexes: []
+    server: full
+    title: Gift card ledger
+  gift_orders:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: restaurant
+      target: restaurants
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: session
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: account
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: amount
+      type: number
+    - admin_ui:
+        order: 5
+        width: 200
+      name: currency
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: status
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: data
+      type: simpleObject
+    - admin_ui:
+        order: 8
+        width: 200
+      name: cards
+      type: simpleObject
+    - admin_ui:
+        order: 9
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 10
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Gift card orders
   guests:
     client: none
     columns:
@@ -1017,6 +1241,16 @@ db_schema:
         width: 200
       name: review_no_shows
       type: bool
+    - admin_ui:
+        order: 44
+        width: 200
+      name: stripe_account
+      type: string
+    - admin_ui:
+        order: 45
+        width: 200
+      name: giftcards
+      type: simpleObject
     indexes: []
     server: full
     title: Restaurants
@@ -1490,10 +1724,10 @@ native_deps:
 
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="3jhqeaj" data-button="false" data-label="Submit feedback" async></script>
-    <link rel="stylesheet" href="_/theme/icons.css?v=dbadc7ab1d">
-    <link rel="stylesheet" href="_/theme/app.css?v=0148799a22">
-    <script src="_/theme/app-kit.js?v=9790718203"></script>
-    <script src="_/theme/pp-kit.js?v=4b38a816d9"></script>
+    <link rel="stylesheet" href="_/theme/icons.css?v=085f0d86f2">
+    <link rel="stylesheet" href="_/theme/app.css?v=440d7e9efa">
+    <script src="_/theme/app-kit.js?v=2f4fadb1e2"></script>
+    <script src="_/theme/pp-kit.js?v=8f41063c51"></script>
     <script src="_/theme/pp-timeline.js?v=e445fd629c"></script>
     <script src="_/theme/pp-floor.js?v=4c48b53605"></script>
 package_name: PlanPlate_2_0
@@ -1502,6 +1736,14 @@ runtime_options:
   server_spec:
     base: python314
   version: 3
+scheduled_tasks:
+- job_id: GIFTHR01
+  task_name: giftcards_hourly
+  time_spec:
+    at:
+      minute: 7
+    every: hour
+    n: 1
 services:
 - client_config:
     enable_v2: true

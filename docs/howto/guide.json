@@ -190,6 +190,26 @@
       ]
     },
     {
+      "id": "giftcards",
+      "title": "Gift cards",
+      "who": "Everyone",
+      "sources": [
+        "client_code/Pages/GiftCards",
+        "client_code/Pages/GiftShop",
+        "client_code/Pages/GiftView",
+        "client_code/Dialogs/GiftSell",
+        "client_code/Dialogs/GiftDetail",
+        "server_code/GiftCards.py"
+      ],
+      "shots": [
+        {
+          "name": "gift-page",
+          "as": "manager",
+          "go": "#giftcards/{rid}"
+        }
+      ]
+    },
+    {
       "id": "hours",
       "title": "Opening hours and special days",
       "who": "Managers",

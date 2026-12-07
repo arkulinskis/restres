@@ -34,6 +34,11 @@
   "taken": "2026-11-19T02:36:48-05:00",
   "commit": "4779941"
  },
+ "gift-page": {
+  "section": "giftcards",
+  "taken": "2026-12-07T10:06:16-05:00",
+  "commit": "def7e0a"
+ },
  "guest-book": {
   "section": "guest-side",
   "taken": "2026-11-19T02:36:57-05:00",

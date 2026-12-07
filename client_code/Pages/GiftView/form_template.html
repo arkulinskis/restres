@@ -1,0 +1,33 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="pp-book pp-giftview">
+      <div class="pp-sheet">
+        <div class="ui-card pp-panel" anvil:name="problem_card">
+          <anvil-component type="Label" name="problem_title" prop:role='["card-title"]'></anvil-component>
+          <anvil-component type="Label" name="problem_text" prop:role='["muted"]'></anvil-component>
+        </div>
+        <div anvil:name="card_box">
+          <div class="pp-gc-list" anvil:dom-node="card"></div>
+          <anvil-component type="Label" name="show_label" prop:role='["muted", "pp-center"]'></anvil-component>
+
+          <div class="ui-card pp-panel pp-gv-staff" anvil:name="staff_card">
+            <h2>Take it off the bill</h2>
+            <p class="muted small">You see this because you work at this restaurant. Type the amount the card pays.</p>
+            <div class="ui-row pp-gv-use">
+              <anvil-component type="TextBox" name="amount_box" prop:type="number" prop:placeholder="Amount"></anvil-component>
+              <anvil-component type="Button" name="use_button" prop:text="Use" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="all_button" prop:text="Use all" prop:role='["btn"]'></anvil-component>
+            </div>
+            <anvil-component type="Label" name="use_msg" prop:visible="false"></anvil-component>
+          </div>
+
+          <div class="pp-done-acts pp-center">
+            <anvil-component type="Button" name="print_button" prop:role='["btn", "ic-print"]'></anvil-component>
+            <a class="ui-btn" anvil:name="book_link" href="#"><i class="ic ic-calendar"></i><anvil-component type="Label" name="book_label"></anvil-component></a>
+          </div>
+          <details class="pp-gs-terms"><summary anvil:dom-node="terms_h"></summary><p anvil:dom-node="terms_text"></p></details>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

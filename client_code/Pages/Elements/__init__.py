@@ -6,6 +6,7 @@ from ._anvil_designer import ElementsTemplate
 from ... import pp, router, state
 
 JS_END = "</" + "script>"
+NL = chr(10)
 BUTTON_OPTS = [  # the Reserve button's look: the address of /_/api/embed.js carries it (Public.embed_js)
     ("style", "Style", [("ink", "Dark"), ("brass", "Brass"), ("light", "Light"), ("outline", "Outline")]),
     ("shape", "Shape", [("pill", "Pill"), ("rounded", "Rounded")]),
@@ -37,6 +38,8 @@ class Elements(ElementsTemplate):
         self.button_opts.add_event_handler("x-style", self._opt)
         state.set_attr(self.gallery_link, "href", router.href("gallery", self.rid))
         state.set_attr(self.share_link, "href", router.href("share", self.rid))
+        state.set_attr(self.gift_link, "href", router.href("giftcards", self.rid))
+        self.gift_off.visible = not self.D.get("gift_selling")
         self._codes()
         self._draw_button()
 
@@ -53,6 +56,12 @@ class Elements(ElementsTemplate):
         self.own_panel.items = [
             {"title": "Your own button or link", "text": "Give your element the attribute data-planplate-open, then add the script once on the page.",
              "code": '<a href="#" data-planplate-open>Book a table</a>\n<script src="%s/_/api/embed.js?r=%s&button=none">%s' % (o, slug, JS_END)},
+        ]
+        gift = "%s/#giftcard/%s" % (o, slug)
+        self.gift_panel.items = [
+            {"title": "Gift card link", "text": "For Instagram, Facebook, your Google Business Profile, newsletters and messages.", "code": gift, "open": gift},
+            {"title": "Your own gift card button", "text": "Give your element the attribute data-planplate-gift, then add the script once on the page.",
+             "code": '<a href="#" data-planplate-gift>Gift cards</a>' + NL + '<script src="%s/_/api/embed.js?r=%s&kind=gift&button=none">%s' % (o, slug, JS_END)},
         ]
         self.menu_count.text = "%s · %s" % (state.plural(c.get("dishes", 0), "dish", "dishes"), state.plural(c.get("files", 0), "menu file"))
         self.menu_panel.items = [
@@ -99,6 +108,13 @@ class Elements(ElementsTemplate):
         tag = window.document.createElement("script")  # the real script draws the real button here
         setattr(tag, "src", src + "&preview=" + str(window.Date.now()))
         slot.appendChild(tag)
+        gsrc = src.replace("embed.js?", "embed.js?kind=gift&").split("&label=")[0]
+        self.gift_code.text = '<script src="%s">%s' % (gsrc, JS_END)
+        gslot = self.dom_nodes["gift_slot"]
+        gslot.innerHTML = ""
+        gtag = window.document.createElement("script")
+        setattr(gtag, "src", gsrc + "&preview=" + str(window.Date.now()))
+        gslot.appendChild(gtag)
 
     def _opt(self, key, value, **event_args):
         self.opts[key] = value
@@ -113,6 +129,10 @@ class Elements(ElementsTemplate):
     def bg_click(self, event):
         self.bg = event.currentTarget.getAttribute("data-b")
         self._draw_button()
+
+    @handle("gift_copy", "click")
+    def gift_copy_click(self, **event_args):
+        pp.copy(self.gift_code.text, "Gift card button code")
 
     @handle("button_copy", "click")
     def button_copy_click(self, **event_args):

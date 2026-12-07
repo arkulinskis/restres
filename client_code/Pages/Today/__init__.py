@@ -33,6 +33,7 @@ class Today(TodayTemplate):
     def _draw(self):
         D, rid = self.D, self.rid
         self.rnav.show(D["nav"])
+        state.set_attr(self.gift_link, "href", router.href("giftcards", rid))
         st, m = D["status"], D["can_manage"]
         self.when_label.text = "%s · %s" % (pp.fmt_date(D["today"]), D["now"])
         self.dot.classes.update({"open": st["state"] == "open", "soon": st["state"] == "later", "closed": st["state"] == "closed"})

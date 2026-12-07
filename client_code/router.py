@@ -22,6 +22,7 @@ PAGES = {
     "today": ("user", "Today"),
     "reservations": ("user", "Reservations"),
     "guests": ("user", "Guests"),
+    "giftcards": ("user", "Gift cards"),
     "hours": ("user", "Opening hours"),
     "tables": ("user", "Tables & layout"),
     "events": ("user", "Events"),
@@ -37,10 +38,12 @@ PAGES = {
     "book": (None, "Book a table"),
     "r": (None, "Your reservation"),
     "menu": (None, "Menu"),
+    "giftcard": (None, "Gift cards"),
+    "gift": (None, "Gift card"),
 }
 NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
-PUBLIC = ("book", "r", "menu")
-RESTAURANT = ("today", "reservations", "guests", "hours", "tables", "events", "dishes", "gallery", "website", "elements", "share", "settings")
+PUBLIC = ("book", "r", "menu", "giftcard", "gift")
+RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "tables", "events", "dishes", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
 _r: dict = {"after": "", "listening": False, "page": ""}
 
@@ -65,6 +68,15 @@ def _form(name):
     if name == "guests":
         from .Pages.Guests import Guests
         return Guests
+    if name == "giftcards":
+        from .Pages.GiftCards import GiftCards
+        return GiftCards
+    if name == "giftcard":
+        from .Pages.GiftShop import GiftShop
+        return GiftShop
+    if name == "gift":
+        from .Pages.GiftView import GiftView
+        return GiftView
     if name == "hours":
         from .Pages.Hours import Hours
         return Hours

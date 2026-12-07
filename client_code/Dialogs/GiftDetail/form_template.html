@@ -1,0 +1,23 @@
+<div class="ui pp pp-dlg pp-giftdetail">
+  <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]' prop:text="Gift card"></anvil-component>
+  <div anvil:dom-node="card"></div>
+  <anvil-component type="Label" name="who_label" prop:role='["muted", "small"]'></anvil-component>
+  <h3>History</h3>
+  <div class="pp-gd-hist" anvil:dom-node="history"></div>
+  <div class="ui-stack pp-gd-acts" anvil:name="acts_box">
+    <div class="ui-row">
+      <anvil-component type="TextBox" name="email_box" prop:type="email" prop:placeholder="Email address"></anvil-component>
+      <anvil-component type="Button" name="resend_button" prop:text="Email the card" prop:role='["btn", "btn-sm", "ic-mail"]'></anvil-component>
+    </div>
+    <div class="ui-row">
+      <anvil-component type="TextBox" name="reason_box" prop:placeholder="Why (lost, sold by mistake…)"></anvil-component>
+      <anvil-component type="Button" name="void_button" prop:text="Cancel the card" prop:role='["btn", "btn-sm", "btn-danger"]'></anvil-component>
+      <anvil-component type="Button" name="refund_button" prop:text="Refund and cancel" prop:role='["btn", "btn-sm", "btn-danger"]'></anvil-component>
+    </div>
+  </div>
+  <anvil-component type="Label" name="message" prop:visible="false"></anvil-component>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="print_button" prop:text="Print" prop:role='["btn", "ic-print"]'></anvil-component>
+    <anvil-component type="Button" name="close_button" prop:text="Close" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>

@@ -1415,11 +1415,189 @@ anvil.email.send = _real_send
 ok(call('admin_email_from', ''))
 as_user(None)
 
+# ---------------------------------------------------------------------------------- gift cards (GiftCards.py)
+GC = MODS["GiftCards"]
+GSEC: dict = {}
+GC._secret = lambda name: GSEC.get(name, "")
+GS: dict = {"calls": [], "sessions": {}}
+
+
+def g_stripe(method, path, data=None, account_id=None):
+    GS["calls"].append((method, path, data, account_id))
+    if path == "checkout/sessions":
+        sid = "cs_test_%d" % len(GS["sessions"])
+        GS["sessions"][sid] = {"id": sid, "payment_status": "unpaid", "status": "open", "payment_intent": None}
+        return {"id": sid, "url": "https://checkout.stripe.com/c/pay/" + sid}
+    if path.startswith("checkout/sessions/"):
+        return GS["sessions"][path.split("/")[-1]]
+    if path.startswith("accounts/"):
+        return {"id": path.split("/")[-1], "default_currency": "cad"}
+    if path == "refunds":
+        return {"id": "re_1", "status": "succeeded"}
+    raise AssertionError(path)
+
+
+def g_oauth(path, data):
+    GS["calls"].append(("OAUTH", path, data, None))
+    if path == "token":
+        assert data["code"] == "ac_good"
+        return {"stripe_user_id": "acct_test123", "livemode": False}
+    return {}
+
+
+GC.stripe, GC.oauth = g_stripe, g_oauth
+g_owner = person("gift.owner@example.com", "Gina")
+g_staff = person("gift.staff@example.com", "Sam")
+g_out = person("gift.out@example.com", "Otto")
+as_user(g_owner)
+grid = ok(P.create_restaurant("Gift Bistro", "America/Toronto", False))["id"]
+grow = T.restaurants.get_by_id(grid)
+ok(P.invite_member(grid, "gift.staff@example.com", "staff"))
+G0 = call("get_giftcards", grid)
+assert G0["manager"] and G0["owner"] and not G0["connected"] and not G0["platform"] and not G0["selling"]
+assert G0["settings"]["currency"] == "cad", "Montréal/Toronto restaurants default to dollars"
+bad(call("connect_stripe", grid)), "no platform keys: no connect"
+assert call("get_gift_shop", "gift-bistro")["error"] == "closed"
+as_user(g_out)
+assert denied("get_giftcards", grid) and denied("issue_giftcard", grid, {"amount": 50, "paid": "cash"})
+assert call("get_gift_card", "ABCD-EFGH-JKLM-NPQR")["ok"] is False
+
+# connect Stripe: owner only, a real round trip through /stripe/connect with the state check
+GSEC.update({"stripe_secret_key": "sk_test_platform", "stripe_connect_client_id": "ca_test"})
+as_user(g_staff)
+assert denied("connect_stripe", grid), "staff can't connect Stripe"
+as_user(g_owner)
+url = ok(call("connect_stripe", grid))["url"]
+assert url.startswith("https://connect.stripe.com/oauth/authorize?") and "client_id=ca_test" in url and "Gift+Bistro" in url
+import urllib.parse as _up
+qs = dict(_up.parse_qsl(url.split("?", 1)[1]))
+assert qs["redirect_uri"] == "https://planplate-test.anvil.app/_/api/stripe/connect"
+back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"][:-2] + "xx")
+assert back.status == 302 and back.headers["Location"].endswith("/connect-expired"), "a wrong state is refused"
+url = ok(call("connect_stripe", grid))["url"]
+qs = dict(_up.parse_qsl(url.split("?", 1)[1]))
+back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"])
+assert back.headers["Location"].endswith("/connected"), back.headers
+assert grow["stripe_account"] == "acct_test123"
+again = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"])
+assert again.headers["Location"].endswith("/connect-expired"), "a state works once"
+G1 = call("get_giftcards", grid)
+assert G1["connected"] and G1["selling"] and G1["account"] == "est123"
+
+# settings
+bad(call("save_giftcard_settings", grid, {"amounts": ["x"]}))
+bad(call("save_giftcard_settings", grid, {"amounts": [25], "min": 50, "max": 10}))
+bad(call("save_giftcard_settings", grid, {"amounts": [25], "currency": "btc"}))
+bad(call("save_giftcard_settings", grid, {"amounts": [25], "expiry_months": 7}))
+bad(call("save_giftcard_settings", grid, {"amounts": [25], "bonus": {"on": True, "every": 100, "give": 150, "from": "2026-12-01", "to": "2026-12-31"}}))
+gtoday = B.local_now(grow).date()
+S1 = ok(call("save_giftcard_settings", grid, {"on": True, "amounts": [50, 25, 100], "custom": True, "min": 10, "max": 300,
+                                              "currency": "cad", "expiry_months": 0, "terms": "For food and drinks.",
+                                              "bonus": {"on": True, "every": 100, "give": 15, "from": (gtoday - dt.timedelta(days=1)).isoformat(),
+                                                        "to": (gtoday + dt.timedelta(days=10)).isoformat()}}))
+assert S1["settings"]["amounts"] == [25, 50, 100] and S1["symbol"] == "$"
+as_user(g_staff)
+assert denied("save_giftcard_settings", grid, {"amounts": [25]}), "staff can't change settings"
+assert call("get_giftcards", grid)["cards"] == [] and call("get_giftcards", grid)["totals"] is None, "staff don't see the sales list"
+
+# buying online: checkout on the restaurant's own account, then the thank-you page makes the card
+as_user(None)
+shop = call("get_gift_shop", "gift-bistro")
+assert shop["ok"] and shop["shop"]["bonus"]["give"] == 15 and "No expiry" in shop["shop"]["terms"]
+assert bad(call("start_gift_checkout", "gift-bistro", {"amount": 5, "buyer_name": "B", "buyer_email": "b@example.com", "agree": True}))["error"] == "bad_amount"
+assert bad(call("start_gift_checkout", "gift-bistro", {"amount": 50, "buyer_name": "", "buyer_email": "b@example.com", "agree": True}))["error"] == "bad_buyer"
+assert bad(call("start_gift_checkout", "gift-bistro", {"amount": 50, "buyer_name": "B", "buyer_email": "b@example.com"}))["error"] == "agree"
+later = (gtoday + dt.timedelta(days=5)).isoformat()
+ck = ok(call("start_gift_checkout", "gift-bistro", {"amount": "200", "buyer_name": "Bea Buyer", "buyer_email": "bea@example.com",
+                                                    "to_name": "Ray", "to_email": "ray@example.com", "message": "Merry Christmas!",
+                                                    "send_on": later, "agree": True, "lang": "fr"}))
+m, path, sent, acct = GS["calls"][-1]
+assert path == "checkout/sessions" and acct == "acct_test123", "a direct charge on the restaurant's account"
+assert sent["line_items"][0]["price_data"]["unit_amount"] == 20000 and sent["line_items"][0]["price_data"]["currency"] == "cad"
+assert "payment_intent_data" in sent and "application_fee_amount" not in sent["payment_intent_data"], "no PlanPlate fee by default"
+order = T.gift_orders.get(session=ck["url"].split("/")[-1])
+assert call("gift_order_status", order["token"])["state"] == "waiting"
+GS["sessions"][order["session"]].update(payment_status="paid", status="complete", payment_intent="pi_123")
+n_mail = len(anvil.email.OUTBOX)
+st = call("gift_order_status", order["token"])
+assert st["state"] == "paid" and len(st["cards"]) == 2, st
+main, bonus = st["cards"]
+assert main["amount"] == 20000 and main["balance_text"] == "$200" and main["kind"] == "online" and len(main["code"]) == 16
+assert bonus["kind"] == "bonus" and bonus["amount"] == 3000 and bonus["state"] == "later", "2 x $15 bonus, usable after the offer"
+mails = anvil.email.OUTBOX[n_mail:]
+assert [x["to"] for x in mails] == ["bea@example.com", "gift.owner@example.com"], "buyer + restaurant now; Ray on the chosen day"
+assert st == call("gift_order_status", order["token"]), "the thank-you page can be reloaded: no second card"
+assert len(T.gift_cards.search(order=order["token"])) == 2
+anvil.server.ENDPOINTS["/stripe/giftcards"]()  # an empty webhook call is harmless
+code = main["code"]
+# the scheduled task sends Ray's card on the day
+card_row = T.gift_cards.get(code=code)
+anvil.server.launch_background_task("giftcards_hourly")
+assert card_row["sent_at"] is None
+card_row["send_on"] = gtoday
+anvil.server.launch_background_task("giftcards_hourly")
+assert card_row["sent_at"] is not None and anvil.email.OUTBOX[-1]["to"] == "ray@example.com"
+assert "Merry Christmas" in anvil.email.OUTBOX[-1]["html"] and GC.pretty(code) in anvil.email.OUTBOX[-1]["text"]
+
+# the card page: anyone with the code sees it; staff of the restaurant may take money off it
+pub = call("get_gift_card", code.lower())
+assert pub["ok"] and pub["staff"] is False and "rid" not in pub and pub["card"]["balance_text"] == "$200"
+assert call("get_gift_card", "https://planplate-test.anvil.app/#gift/" + GC.pretty(code))["ok"]
+as_user(g_staff)
+assert call("get_gift_card", code)["staff"] is True
+bad(call("lookup_giftcard", grid, "nope"))
+assert ok(call("lookup_giftcard", grid, GC.pretty(code)))["card"]["last4"] == code[-4:]
+bad(call("redeem_giftcard", grid, code, "250"))
+r1 = ok(call("redeem_giftcard", grid, code, "84,50"))
+assert r1["card"]["balance"] == 11550 and r1["taken"] == "$84.50"
+bad(call("redeem_giftcard", grid, GC.pretty(bonus["code"]), 10)), "a bonus card waits for its first day"
+as_user(g_out)
+assert denied("redeem_giftcard", grid, code, 1)
+
+# at the till: staff sell, only managers give cards away
+as_user(g_staff)
+bad(call("issue_giftcard", grid, {"amount": 50}))
+bad(call("issue_giftcard", grid, {"amount": 50, "paid": "free"}))
+till = ok(call("issue_giftcard", grid, {"amount": 50, "paid": "cash", "to_name": "Mia", "from_name": "Leo"}))["card"]
+assert till["kind"] == "till" and till["balance"] == 5000 and till["code_text"].count("-") == 3
+assert T.gift_ledger.search(card=T.gift_cards.get(code=till["code"]))[0]["by"] == g_staff
+ok(call("redeem_giftcard", grid, till["code"], 50))
+assert bad(call("redeem_giftcard", grid, till["code"], 1))["error"] == "This card is used up."
+as_user(g_owner)
+G2 = call("get_giftcards", grid)
+assert G2["totals"]["count"] == 2 and G2["totals"]["sold"] == "$250" and G2["totals"]["used"] == "$134.50" and G2["totals"]["left"] == "$115.50"
+assert call("get_giftcards", grid, "ray")["cards"][0]["last4"] == code[-4:]
+det = ok(call("get_giftcard_detail", grid, main["id"]))["card"]
+assert [h["kind"] for h in det["history"]] == ["used", "sold"] and det["refundable"] is False
+# refund an unused online card; cancel another
+GS["sessions"]["cs_x"] = {"id": "cs_x", "payment_status": "paid", "status": "complete", "payment_intent": "pi_999"}
+o2 = T.gift_orders.add_row(restaurant=grow, token="tok2", session="cs_x", account="acct_test123", amount=5000, currency="cad",
+                           status="open", data={"buyer_name": "Al", "buyer_email": "al@example.com"}, cards=[], created=now, updated=now)
+c2 = GC.settle(o2)[0]
+assert ok(call("get_giftcard_detail", grid, c2.get_id()))["card"]["refundable"]
+vd = ok(call("void_giftcard", grid, c2.get_id(), "changed mind", True))["card"]
+assert vd["state"] == "void" and vd["balance"] == 0 and GS["calls"][-1][1] == "refunds" and GS["calls"][-1][3] == "acct_test123"
+bad(call("void_giftcard", grid, c2.get_id()))
+assert ok(call("resend_giftcard", grid, main["id"], "ray2@example.com"))["sent_to"] == "ray2@example.com"
+as_user(g_staff)
+assert denied("void_giftcard", grid, main["id"]) and denied("get_giftcard_detail", grid, main["id"])
+# PlanPlate's fee, when set, goes on the payment as an application fee
+GSEC["giftcard_fee_percent"] = "2"
+as_user(None)
+ok(call("start_gift_checkout", "gift-bistro", {"amount": 100, "buyer_name": "C", "buyer_email": "c@example.com", "agree": True}))
+assert GS["calls"][-1][2]["payment_intent_data"]["application_fee_amount"] == 200
+# disconnect
+as_user(g_owner)
+assert ok(call("disconnect_stripe", grid))["connected"] is False and call("get_gift_shop", "gift-bistro")["error"] == "closed"
+GSEC.clear()
+as_user(None)
+
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
 PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "legal_state", "legal_accept", "get_pricing",
           "get_booking_form", "get_slots", "book", "get_reservation", "change_reservation", "cancel_reservation", "get_menu",
-          "set_guest_news", "confirm_coming", "join_waitlist"}
+          "set_guest_news", "confirm_coming", "join_waitlist", "get_gift_shop", "start_gift_checkout", "gift_order_status",
+          "get_gift_card"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

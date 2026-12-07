@@ -140,6 +140,37 @@
     return Array.prototype.some.call(document.querySelectorAll('.anvil-modal-content, .modal-content'), function (e) { return e.getBoundingClientRect().width > 0; });
   };
 
+  // Gift cards: scan a QR code with the device camera (BarcodeDetector: Chrome/Edge/Android; Safari has no detector,
+  // there staff open the card by pointing the phone's own camera at the code). PP.scanQr(cb) calls cb(text) once.
+  PP.canScan = function () { return !!(window.BarcodeDetector && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); };
+  PP.scanQr = function (cb) {
+    if (!PP.canScan()) { PP.toast('This browser cannot scan. Type the code instead.', true); return; }
+    var o = document.createElement('div'); o.className = 'pp-scan'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Scan a gift card');
+    o.innerHTML = '<video playsinline muted></video><div class="pp-scan-frame" aria-hidden="true"></div>' +
+      '<p>Point the camera at the QR code</p><button type="button" class="ui-btn">Cancel</button>';
+    document.body.appendChild(o);
+    var video = o.querySelector('video'), stream = null, done = false, det;
+    try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
+    function stop() {
+      done = true;
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      o.remove();
+    }
+    o.querySelector('button').onclick = stop;
+    function tick() {
+      if (done || !det) return;
+      det.detect(video).then(function (codes) {
+        if (done) return;
+        if (codes && codes.length) { var v = codes[0].rawValue; stop(); cb(v); }
+        else setTimeout(tick, 250);
+      }).catch(function () { setTimeout(tick, 400); });
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+      stream = s; video.srcObject = s;
+      video.play().then(tick, tick);
+    }).catch(function () { stop(); PP.toast('The camera is blocked. Allow it in the browser, or type the code.', true); });
+  };
+
   PP.appUrl = function () { return location.origin + location.pathname; };
   PP.menuUrl = function (slug) { return PP.appUrl() + '#menu/' + slug; };
 

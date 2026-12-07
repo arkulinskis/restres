@@ -365,13 +365,17 @@ def confirm_coming(token):
 # Google" button: the restaurant can't restyle it by accident, but can pick a style), and opens the booking form in a
 # window over the page. Options in the address: style=ink|brass|light|outline, shape=pill|rounded, size=sm|md|lg,
 # lang=en|fr|lv, label=<own words>, button=none (no button: only elements with data-planplate-open open the form).
-# Elements with data-planplate-open always open it too. Loading the script twice never binds an element twice.
+# Elements with data-planplate-open always open it too. kind=gift: the same button for gift cards ("Buy a gift card",
+# opens #giftcard/<slug>; own elements use data-planplate-gift). Loading the script twice never binds an element twice.
 EMBED_LABELS = {"en": "Reserve a table", "fr": "Réserver une table", "lv": "Rezervēt galdiņu"}
+GIFT_LABELS = {"en": "Buy a gift card", "fr": "Offrir une carte-cadeau", "lv": "Dāvanu karte"}  # kind=gift: the gift card button
 EMBED_CLOSE = {"en": "Close", "fr": "Fermer", "lv": "Aizvērt"}
 EMBED_JS = r"""(function(){
   var ORIGIN=__ORIGIN__, SLUG=__SLUG__, LABEL=__LABEL__, OPT=__OPT__, CLOSE=__CLOSE__;
   var me=document.currentScript;
-  var MARK='<svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke-width="1.6"/><circle cx="16" cy="16" r="8.2" stroke-width="1.2"/><path d="M16 10.8v10.4" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  var GIFT=OPT.kind==='gift', PAGE=GIFT?'giftcard':'book', HOOK=GIFT?'[data-planplate-gift]':'[data-planplate-open]';
+  var GMARK='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 3.5 8 4.2C6 4.8 7 8 12 8zM12 8s1.5-4.5 4-3.8C18 4.8 17 8 12 8z"/></svg>';
+  var MARK=GIFT?GMARK:'<svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke-width="1.6"/><circle cx="16" cy="16" r="8.2" stroke-width="1.2"/><path d="M16 10.8v10.4" stroke-width="1.7" stroke-linecap="round"/></svg>';
   function css(){
     if(document.getElementById('pp-embed-css'))return;
     var s=document.createElement('style');s.id='pp-embed-css';
@@ -411,7 +415,7 @@ EMBED_JS = r"""(function(){
     var x=document.createElement('button');x.type='button';x.className='pp-modal-x';x.setAttribute('aria-label',CLOSE);
     x.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
     var f=document.createElement('iframe');
-    f.src=ORIGIN+'/#book/'+encodeURIComponent(SLUG)+(OPT.lang?'/'+OPT.lang:'');f.title=LABEL;f.setAttribute('allow','clipboard-write');
+    f.src=ORIGIN+'/#'+PAGE+'/'+encodeURIComponent(SLUG)+(OPT.lang?'/'+OPT.lang:'');f.title=LABEL;f.setAttribute('allow','clipboard-write');
     f.addEventListener('load',function(){wait.style.display='none';});
     var lock=document.documentElement.style.overflow;
     function close(){o.remove();document.removeEventListener('keydown',esc);window.removeEventListener('message',msg);document.documentElement.style.overflow=lock;if(opener&&opener.focus)opener.focus();}
@@ -424,12 +428,12 @@ EMBED_JS = r"""(function(){
     x.focus();
   }
   function bind(root){
-    (root||document).querySelectorAll('[data-planplate-open]').forEach(function(h){
+    (root||document).querySelectorAll(HOOK).forEach(function(h){
       if(h.__ppBound)return;h.__ppBound=true;
       h.addEventListener('click',function(e){e.preventDefault();open();});
     });
   }
-  var hooks=document.querySelectorAll('[data-planplate-open]').length;
+  var hooks=document.querySelectorAll(HOOK).length;
   var wantButton=OPT.button==='none'?false:(OPT.button==='show'||!hooks);
   if(wantButton&&me&&me.parentNode){
     css();
@@ -441,13 +445,13 @@ EMBED_JS = r"""(function(){
   }
   bind();
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bind();});
-  window.PlanPlate=window.PlanPlate||{};window.PlanPlate.open=open;
+  window.PlanPlate=window.PlanPlate||{};window.PlanPlate[GIFT?'gift':'open']=open;
 })();
 """
 
 
 @anvil.server.http_endpoint("/embed.js")
-def embed_js(r=None, label=None, style=None, shape=None, size=None, lang=None, button=None, **kw):
+def embed_js(r=None, label=None, style=None, shape=None, size=None, lang=None, button=None, kind=None, **kw):
     slug = str(r or "").strip().lower()
     lang = lang if lang in B.LANGS else ""
     rest = _find(slug)
@@ -456,8 +460,9 @@ def embed_js(r=None, label=None, style=None, shape=None, size=None, lang=None, b
     opt = {"style": style if style in ("ink", "brass", "light", "outline") else "ink",
            "shape": "rounded" if shape == "rounded" else "pill", "size": size if size in ("sm", "md", "lg") else "md",
            "lang": lang if lang and (rest is None or lang in B.languages(rest)) else "",
-           "button": button if button in ("none", "show") else ""}
-    text = str(label or "").strip()[:40] or EMBED_LABELS.get(lang or "en", EMBED_LABELS["en"])
+           "button": button if button in ("none", "show") else "", "kind": "gift" if kind == "gift" else "book"}
+    labels = GIFT_LABELS if kind == "gift" else EMBED_LABELS
+    text = str(label or "").strip()[:40] or labels.get(lang or "en", labels["en"])
     body = (EMBED_JS.replace("__ORIGIN__", json.dumps(anvil.server.get_app_origin())).replace("__SLUG__", json.dumps(slug))
             .replace("__LABEL__", json.dumps(text)).replace("__OPT__", json.dumps(opt))
             .replace("__CLOSE__", json.dumps(EMBED_CLOSE.get(lang or "en", "Close"))))

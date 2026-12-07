@@ -1,0 +1,110 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pp-gift">
+      <anvil-component type="PlanPlate_2_0.Components.RestaurantNav" name="rnav" prop:tab="giftcards"></anvil-component>
+
+      <section class="ui-card pp-sec pp-gift-take">
+        <h2>Take a gift card</h2>
+        <p class="pp-lead">Scan the guest's QR code or type the code from the card. Then type what the card pays.</p>
+        <div class="ui-row pp-gift-find">
+          <anvil-component type="TextBox" name="code_box" prop:placeholder="ABCD-EFGH-JKLM-NPQR"></anvil-component>
+          <anvil-component type="Button" name="find_button" prop:text="Find" prop:role='["btn", "btn-primary", "ic-search"]'></anvil-component>
+          <anvil-component type="Button" name="scan_button" prop:text="Scan" prop:role='["btn", "ic-camera"]'></anvil-component>
+        </div>
+        <anvil-component type="Label" name="find_msg" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+        <div class="pp-gift-found" anvil:name="found_box">
+          <div anvil:dom-node="found_card"></div>
+          <div class="pp-gift-use" anvil:name="use_row">
+            <label class="ui-field"><span>Amount to take off</span><anvil-component type="TextBox" name="amount_box" prop:type="number"></anvil-component></label>
+            <div class="ui-row">
+              <anvil-component type="Button" name="use_button" prop:text="Use" prop:role='["btn", "btn-primary", "btn-lg"]'></anvil-component>
+              <anvil-component type="Button" name="all_button" prop:text="Use all" prop:role='["btn", "btn-lg"]'></anvil-component>
+            </div>
+          </div>
+          <anvil-component type="Label" name="use_msg" prop:visible="false"></anvil-component>
+        </div>
+        <div class="ui-row pp-gift-sell">
+          <anvil-component type="Button" name="sell_button" prop:text="Sell a card at the till" prop:role='["btn", "ic-plus"]'></anvil-component>
+          <span class="ui-hint">Paid in cash or on your card terminal: PlanPlate makes the card and its code.</span>
+        </div>
+      </section>
+
+      <div class="pp-stats" anvil:name="stats_box">
+        <div class="ui-card pp-stat"><anvil-component type="Label" name="n_cards" prop:role='["num"]'></anvil-component><span>Cards sold</span></div>
+        <div class="ui-card pp-stat"><anvil-component type="Label" name="n_sold" prop:role='["num"]'></anvil-component><span>Sold for</span></div>
+        <div class="ui-card pp-stat"><anvil-component type="Label" name="n_used" prop:role='["num"]'></anvil-component><span>Spent so far</span></div>
+        <div class="ui-card pp-stat"><anvil-component type="Label" name="n_left" prop:role='["num"]'></anvil-component><span>Still on cards</span></div>
+      </div>
+
+      <section class="ui-card pp-sec" anvil:name="online_box">
+        <h2>Sell online</h2>
+        <div anvil:name="platform_off">
+          <p class="pp-lead">Online sales aren't switched on for PlanPlate yet. You can already sell cards at the till.</p>
+        </div>
+        <div anvil:name="connect_box">
+          <p class="pp-lead">Guests buy cards on your own gift card page and pay by card, Apple Pay or Google Pay. The money goes straight into <b>your</b> Stripe account: PlanPlate never holds it.</p>
+          <ol class="pp-gift-steps"><li>Press <b>Connect Stripe</b>.</li><li>Sign in to Stripe (or create a free account) and press <b>Connect</b>.</li><li>You're back here, ready to sell.</li></ol>
+          <anvil-component type="Button" name="connect_button" prop:text="Connect Stripe" prop:role='["btn", "btn-primary", "btn-lg", "ic-link"]'></anvil-component>
+          <anvil-component type="Label" name="owner_note" prop:role='["hint"]' prop:text="Only the restaurant's owner can connect the Stripe account." prop:visible="false"></anvil-component>
+        </div>
+        <div anvil:name="connected_box">
+          <p class="pp-gift-ok"><i class="ic ic-check"></i><anvil-component type="Label" name="connected_label"></anvil-component></p>
+          <div class="pp-code"><anvil-component type="Label" name="shop_url_label" prop:role='["pp-pre-code"]'></anvil-component>
+            <anvil-component type="Button" name="shop_copy" prop:text="Copy" prop:role='["btn", "btn-sm", "btn-primary", "ic-copy"]'></anvil-component></div>
+          <div class="ui-row">
+            <a class="ui-btn sm" anvil:name="shop_link" href="#" target="_blank" rel="noopener"><i class="ic ic-ext"></i><span>Open your gift card page</span></a>
+            <a class="ui-btn sm" anvil:name="elements_link" href="#"><i class="ic ic-link"></i><span>Gift card button for your website</span></a>
+            <anvil-component type="Button" name="shop_qr" prop:text="QR code" prop:role='["btn", "btn-sm", "ic-qr"]'></anvil-component>
+            <span class="ui-spacer"></span>
+            <anvil-component type="Button" name="disconnect_button" prop:text="Disconnect Stripe" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+          </div>
+        </div>
+      </section>
+
+      <section class="ui-card pp-sec" anvil:name="settings_box">
+        <h2>Your gift cards</h2>
+        <div class="ui-stack">
+          <anvil-component type="CheckBox" name="on_box" prop:text="Sell gift cards online"></anvil-component>
+          <div class="pp-split">
+            <label class="ui-field"><span>Amounts to pick from</span><anvil-component type="TextBox" name="amounts_box" prop:placeholder="25, 50, 100, 150"></anvil-component>
+              <span class="ui-hint">Up to six, with commas.</span></label>
+            <label class="ui-field"><span>Currency</span><anvil-component type="DropDown" name="currency_dd"></anvil-component></label>
+          </div>
+          <anvil-component type="CheckBox" name="custom_box" prop:text="Guests may type their own amount"></anvil-component>
+          <div class="pp-split" anvil:name="range_row">
+            <label class="ui-field"><span>Smallest</span><anvil-component type="TextBox" name="min_box" prop:type="number"></anvil-component></label>
+            <label class="ui-field"><span>Largest</span><anvil-component type="TextBox" name="max_box" prop:type="number"></anvil-component></label>
+          </div>
+          <label class="ui-field"><span>Cards are valid for</span><anvil-component type="DropDown" name="expiry_dd"></anvil-component>
+            <span class="ui-hint">In Québec (and most of Canada) gift cards may not expire: keep “No expiry date”. In the EU an expiry date is allowed if it is printed on the card.</span></label>
+          <label class="ui-field"><span>Your own terms (optional)</span><anvil-component type="TextArea" name="terms_box" prop:height="70" prop:placeholder="For food and drinks. Not valid for private events."></anvil-component>
+            <anvil-component type="Label" name="terms_hint" prop:role='["hint"]'></anvil-component></label>
+          <details class="pp-gift-bonus" anvil:name="bonus_details">
+            <summary>Bonus offer (for example: buy 100, get a 15 bonus card for January)</summary>
+            <anvil-component type="CheckBox" name="bonus_box" prop:text="Give a bonus card with online sales"></anvil-component>
+            <div class="pp-split">
+              <label class="ui-field"><span>For every</span><anvil-component type="TextBox" name="every_box" prop:type="number" prop:placeholder="100"></anvil-component></label>
+              <label class="ui-field"><span>Bonus card of</span><anvil-component type="TextBox" name="give_box" prop:type="number" prop:placeholder="15"></anvil-component></label>
+            </div>
+            <div class="pp-split">
+              <label class="ui-field"><span>Offer starts</span><anvil-component type="DatePicker" name="from_picker" prop:format="D MMM YYYY"></anvil-component></label>
+              <label class="ui-field"><span>Offer ends</span><anvil-component type="DatePicker" name="to_picker" prop:format="D MMM YYYY"></anvil-component></label>
+            </div>
+            <label class="ui-field"><span>Bonus cards can be used until</span><anvil-component type="DatePicker" name="until_picker" prop:format="D MMM YYYY"></anvil-component>
+              <span class="ui-hint">Bonus cards work from the day after the offer ends, so a Christmas offer fills January. Free bonus cards may have an end date.</span></label>
+          </details>
+          <anvil-component type="Label" name="save_msg" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+          <div class="ui-row end"><anvil-component type="Button" name="save_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component></div>
+        </div>
+      </section>
+
+      <section class="ui-card pp-sec" anvil:name="list_box">
+        <div class="ui-row"><h2>Cards</h2><span class="ui-spacer"></span>
+          <anvil-component type="TextBox" name="search_box" prop:placeholder="Name, email or last 4 of the code"></anvil-component>
+          <anvil-component type="Button" name="search_button" prop:text="Search" prop:role='["btn", "btn-sm", "ic-search"]'></anvil-component></div>
+        <anvil-component type="RepeatingPanel" name="cards_panel" prop:item_template="PlanPlate_2_0.Items.GiftRow"></anvil-component>
+        <anvil-component type="Label" name="empty_label" prop:role='["muted"]' prop:text="No gift cards yet."></anvil-component>
+      </section>
+    </div>
+  </anvil-block>
+</anvil-form>

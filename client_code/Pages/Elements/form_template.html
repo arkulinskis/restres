@@ -7,6 +7,7 @@
         <p class="pp-lead">Pieces of PlanPlate to paste into your own website: in WordPress a “Custom HTML” block, in Wix “Embed code”, in Squarespace a “Code” block. They always show what is in PlanPlate right now, so you paste each one once.</p>
         <nav class="pp-el-toc" aria-label="Element types">
           <a href="#" anvil:name="toc_booking" data-t="el-booking" anvil:on-dom:click="self.toc_click">Booking</a>
+          <a href="#" anvil:name="toc_gift" data-t="el-gift" anvil:on-dom:click="self.toc_click">Gift cards</a>
           <a href="#" anvil:name="toc_menu" data-t="el-menu" anvil:on-dom:click="self.toc_click">Menu</a>
           <a href="#" anvil:name="toc_hours" data-t="el-hours" anvil:on-dom:click="self.toc_click">Opening hours</a>
           <a href="#" anvil:name="toc_photos" data-t="el-photos" anvil:on-dom:click="self.toc_click">Photos</a>
@@ -42,6 +43,19 @@
           <p class="muted small">Only if your site already has a button or link you want to keep. Paste this <b>instead of</b> the Reserve button above, not as well: your own element opens the same booking window.</p>
           <anvil-component type="RepeatingPanel" name="own_panel" prop:item_template="PlanPlate_2_0.Items.CodeBlock"></anvil-component>
         </details>
+      </section>
+
+      <section class="ui-card pp-el-group" id="el-gift">
+        <div class="pp-el-gh"><i class="ic ic-gift"></i><h2>Gift cards</h2></div>
+        <p class="muted small" anvil:name="gift_off">Connect Stripe on the <a anvil:name="gift_link" href="#">Gift cards</a> tab first. Until then the button shows a “not on sale online” page.</p>
+        <div class="pp-el-item">
+          <div class="pp-el-ih"><h3>Gift card button</h3></div>
+          <p class="muted small">The same kind of button as the Reserve button, in the style you picked above. Guests choose an amount, write a message and pay, without leaving your site. Paste it <b>once</b>.</p>
+          <div class="pp-rb-prev"><div anvil:dom-node="gift_slot"></div></div>
+          <div class="pp-code"><anvil-component type="Label" name="gift_code" prop:role='["pp-pre-code"]'></anvil-component>
+            <anvil-component type="Button" name="gift_copy" prop:text="Copy" prop:role='["btn", "btn-sm", "btn-primary", "ic-copy"]'></anvil-component></div>
+        </div>
+        <anvil-component type="RepeatingPanel" name="gift_panel" prop:item_template="PlanPlate_2_0.Items.CodeBlock"></anvil-component>
       </section>
 
       <section class="ui-card pp-el-group" id="el-menu">
