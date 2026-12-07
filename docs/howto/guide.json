@@ -287,13 +287,21 @@
         "client_code/Dialogs/SectionEditor",
         "client_code/Items/EdDish",
         "client_code/Items/EdSection",
-        "client_code/Items/MenuFileRow"
+        "client_code/Items/MenuFileRow",
+        "client_code/Pages/MenuDesign",
+        "server_code/MenuDesign.py",
+        "theme/assets/pp-menucard.js"
       ],
       "shots": [
         {
           "name": "menu-page",
           "as": "manager",
           "go": "#dishes/{rid}"
+        },
+        {
+          "name": "menu-designer",
+          "as": "manager",
+          "go": "#menudesign/{rid}"
         }
       ]
     },

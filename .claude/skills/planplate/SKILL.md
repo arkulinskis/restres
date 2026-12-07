@@ -353,3 +353,14 @@ The design is in the header comment of `server_code/GiftCards.py`; the map's Not
 - A card is made only after Stripe's API says the Checkout Session is paid (`settle`): the webhook body is never trusted.
 - Every balance change is a `gift_ledger` row with who did it. Staff may sell at the till (cash/terminal) and redeem;
   "Gift from us" (free), settings, cancel and refund are managers only; Stripe connect/disconnect is owner only.
+
+## Menu designer (2026-12-07)
+
+`#menudesign/<rid>` (managers; button "Design a printable menu" on the Menu page) lays the dishes out on a background
+in 10 formats (A4, A5, Letter, DL, table card, A4 landscape, Instagram post, story, TV, square), without Canva.
+- All drawing is in `theme/assets/pp-menucard.js` (`window.PPMenu`, loaded lazily): auto-fit text size + columns,
+  the 10 suggested backgrounds drawn in code (no image licences), PNG, a one-page PDF writer (JPEG inside, 300 dpi), print.
+- `server_code/MenuDesign.py` only stores the design (`restaurants.menu_design`, cleaned by `clean()`) and uploaded empty
+  backgrounds (`menu_backgrounds`, served same-origin at `/_/api/menubg/<key>` so the canvas can export them).
+  "Put it on the guest menu" saves the file through `Legacy.add_menu_file`.
+- Keep the preview and the export the same drawing: change layout only inside pp-menucard.js.

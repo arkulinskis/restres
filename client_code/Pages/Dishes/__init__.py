@@ -2,7 +2,7 @@ from anvil import *
 import anvil.server
 
 from ._anvil_designer import DishesTemplate
-from ... import pp, state
+from ... import pp, router, state
 
 
 class Dishes(DishesTemplate):
@@ -30,6 +30,7 @@ class Dishes(DishesTemplate):
         D = self.D
         self.rnav.show(D["nav"])
         state.set_attr(self.public_link, "href", pp.menu_url(D["nav"]["restaurant"]["slug"]))
+        state.set_attr(self.design_link, "href", router.href("menudesign", self.rid))
         n = len(D["sections"])
         self.sections_panel.items = [dict(s, _tags=D["tags"], _first=k == 0, _last=k == n - 1) for k, s in enumerate(D["sections"])]
         self.empty.visible = not D["sections"]

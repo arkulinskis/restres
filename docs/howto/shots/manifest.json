@@ -69,6 +69,11 @@
   "taken": "2026-11-17T13:27:54-05:00",
   "commit": "fa78ed4"
  },
+ "menu-designer": {
+  "section": "menu",
+  "taken": "2026-12-07T12:03:01-05:00",
+  "commit": "3c0b2d7"
+ },
  "menu-page": {
   "section": "menu",
   "taken": "2026-11-17T13:27:55-05:00",

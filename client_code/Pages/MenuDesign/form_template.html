@@ -1,0 +1,81 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pp-mc">
+      <anvil-component type="PlanPlate_2_0.Components.RestaurantNav" name="rnav" prop:tab="dishes"></anvil-component>
+      <div class="ui-row" style="margin-bottom:8px"><h2 style="margin:0">Menu designer</h2><span class="ui-spacer"></span>
+        <a class="ui-btn sm" anvil:name="dishes_link" href="#"><i class="ic ic-edit"></i>Change the dishes</a></div>
+      <p class="pp-intro">Your dishes, laid out on a background in the size you need: a printed page, a table card, an Instagram post or story, or a TV screen. Upload an empty background (a picture with room in the middle) or pick one of the ten below, and PlanPlate places the text. Change a dish on the Menu tab and make the file again: no Canva needed.</p>
+
+      <div class="pp-mc-grid">
+        <div class="pp-mc-side">
+          <div class="ui-card pp-mc-card">
+            <h3>1. Format</h3>
+            <anvil-component type="RepeatingPanel" name="format_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component>
+            <anvil-component type="Label" name="format_hint" prop:role='["muted", "small"]'></anvil-component>
+          </div>
+
+          <div class="ui-card pp-mc-card">
+            <h3>2. Background</h3>
+            <p class="muted small" style="margin-top:0">Upload your own empty background (JPEG, PNG or WebP, up to 15 MB), or start from one of the ten suggestions. Pictures are cropped to fill the format.</p>
+            <div class="ui-row">
+              <anvil-component type="FileLoader" name="bg_loader" prop:text="Upload a background" prop:file_types="image/jpeg,image/png,image/webp" prop:role='["btn", "btn-primary", "ic-upload"]'></anvil-component>
+              <anvil-component type="Button" name="empty_button" prop:text="Download it empty" prop:role='["btn", "btn-ghost", "btn-sm", "ic-download"]' prop:tooltip="The chosen background with no text, in full size"></anvil-component>
+            </div>
+            <div class="pp-mc-bgs" anvil:dom-node="bg_grid"></div>
+            <p class="muted small" style="margin-bottom:0">More ideas: free empty backgrounds on <a href="https://unsplash.com/s/photos/menu-background" target="_blank" rel="noopener">Unsplash</a> and <a href="https://www.pexels.com/search/menu%20background/" target="_blank" rel="noopener">Pexels</a> (search “menu background”, “blank chalkboard” or “paper texture”).</p>
+          </div>
+
+          <div class="ui-card pp-mc-card">
+            <h3>3. Text</h3>
+            <label class="ui-field"><span>Title</span><anvil-component type="TextBox" name="title_box" prop:placeholder="Restaurant name"></anvil-component></label>
+            <label class="ui-field"><span>Line under the title <em>(optional)</em></span><anvil-component type="TextBox" name="subtitle_box" prop:placeholder="Dinner menu · Winter 2026"></anvil-component></label>
+            <label class="ui-field"><span>Small print at the bottom <em>(optional)</em></span><anvil-component type="TextBox" name="footer_box" prop:placeholder="Address · phone · Prices include VAT"></anvil-component></label>
+            <div class="pp-mc-l">Sections on this menu</div>
+            <anvil-component type="RepeatingPanel" name="sections_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component>
+            <div class="ui-empty" anvil:name="no_dishes">No dishes yet: add them on the Menu tab first.</div>
+            <div class="pp-mc-l">Show</div>
+            <anvil-component type="RepeatingPanel" name="flags_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component>
+          </div>
+
+          <div class="ui-card pp-mc-card">
+            <h3>4. Look</h3>
+            <anvil-component type="RepeatingPanel" name="options_panel" prop:item_template="PlanPlate_2_0.Items.OptionRow"></anvil-component>
+            <div class="pp-split">
+              <label class="ui-field"><span>Text colour</span><input type="color" anvil:name="ink_in" anvil:on-dom:input="self.color_input" data-k="color"></label>
+              <label class="ui-field"><span>Highlights (prices, headings)</span><input type="color" anvil:name="accent_in" anvil:on-dom:input="self.color_input" data-k="accent"></label>
+            </div>
+            <anvil-component type="Button" name="auto_colors" prop:text="Pick the colours for me" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component>
+          </div>
+
+          <div class="ui-card pp-mc-card">
+            <h3>5. Where the text goes</h3>
+            <p class="muted small" style="margin-top:0">Keep the text off the drawings or the busy part of your picture. The dashed box on the preview shows the space.</p>
+            <div class="pp-mc-box">
+              <label><span>Top</span><input type="range" min="0" max="45" step="0.5" anvil:name="box_t" anvil:on-dom:input="self.box_input" data-k="t"></label>
+              <label><span>Bottom</span><input type="range" min="0" max="45" step="0.5" anvil:name="box_b" anvil:on-dom:input="self.box_input" data-k="b"></label>
+              <label><span>Left</span><input type="range" min="0" max="45" step="0.5" anvil:name="box_l" anvil:on-dom:input="self.box_input" data-k="l"></label>
+              <label><span>Right</span><input type="range" min="0" max="45" step="0.5" anvil:name="box_r" anvil:on-dom:input="self.box_input" data-k="r"></label>
+            </div>
+            <div class="ui-row">
+              <anvil-component type="Button" name="guide_button" prop:text="Show the text area" prop:role='["btn", "btn-sm"]'></anvil-component>
+              <anvil-component type="Button" name="box_reset" prop:text="Back to the background's own" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component>
+            </div>
+          </div>
+        </div>
+
+        <div class="pp-mc-main">
+          <div class="pp-mc-prev" anvil:dom-node="prev"><canvas anvil:dom-node="canvas" role="img" aria-label="Preview of the menu"></canvas></div>
+          <anvil-component type="Label" name="fit_label" prop:role='["small", "muted"]'></anvil-component>
+          <div class="pp-mc-actions">
+            <anvil-component type="Button" name="pdf_button" prop:text="Download PDF" prop:role='["btn", "btn-primary", "ic-download"]'></anvil-component>
+            <anvil-component type="Button" name="png_button" prop:text="Download picture (PNG)" prop:role='["btn", "ic-image"]'></anvil-component>
+            <anvil-component type="Button" name="print_button" prop:text="Print" prop:role='["btn", "ic-print"]'></anvil-component>
+            <anvil-component type="Button" name="guest_button" prop:text="Put it on the guest menu" prop:role='["btn", "ic-qr"]' prop:tooltip="Adds it as a menu file: guests see it on the menu page the table QR code opens"></anvil-component>
+            <anvil-component type="Button" name="save_button" prop:text="Save this design" prop:role='["btn", "btn-ghost"]'></anvil-component>
+          </div>
+          <p class="muted small">Print sizes are made at 300 dpi, ready for a print shop. Screen sizes are made in the exact pixels each place asks for.</p>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

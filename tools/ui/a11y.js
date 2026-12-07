@@ -111,7 +111,7 @@
     if (!seed || !seed.rid) throw new Error('could not sign in: ' + JSON.stringify(seed));
     const rid = encodeURIComponent(seed.rid);
     await scan('#dashboard');
-    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
+    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'menudesign', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
     await scan('#profile');
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };

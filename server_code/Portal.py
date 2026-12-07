@@ -242,7 +242,8 @@ def delete_restaurant(rid, confirm_name):
         return {"ok": False, "error": "Type the restaurant's name exactly to confirm."}
     for table in (app_tables.reservations, app_tables.periods, app_tables.special_days, app_tables.dining_tables, app_tables.table_joins,
                   app_tables.members, app_tables.menu_items, app_tables.menu_sections, app_tables.specials, app_tables.posts,
-                  app_tables.events, app_tables.sites, app_tables.photos, app_tables.guests, app_tables.menu_files):
+                  app_tables.events, app_tables.sites, app_tables.photos, app_tables.guests, app_tables.menu_files,
+                  app_tables.menu_backgrounds):
         for row in list(table.search(restaurant=r)):
             row.delete()
     from . import Waitlist

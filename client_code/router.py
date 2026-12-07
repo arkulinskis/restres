@@ -27,6 +27,7 @@ PAGES = {
     "tables": ("user", "Tables & layout"),
     "events": ("user", "Events"),
     "dishes": ("user", "Menu"),
+    "menudesign": ("user", "Menu designer"),
     "gallery": ("user", "Gallery"),
     "website": ("user", "Website"),
     "elements": ("user", "Website elements"),
@@ -43,7 +44,7 @@ PAGES = {
 }
 NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
 PUBLIC = ("book", "r", "menu", "giftcard", "gift")
-RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "tables", "events", "dishes", "gallery", "website", "elements", "share", "settings")
+RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
 _r: dict = {"after": "", "listening": False, "page": ""}
 
@@ -89,6 +90,9 @@ def _form(name):
     if name == "dishes":
         from .Pages.Dishes import Dishes
         return Dishes
+    if name == "menudesign":
+        from .Pages.MenuDesign import MenuDesign
+        return MenuDesign
     if name == "gallery":
         from .Pages.Gallery import Gallery
         return Gallery

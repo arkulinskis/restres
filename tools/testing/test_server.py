@@ -1592,6 +1592,42 @@ assert ok(call("disconnect_stripe", grid))["connected"] is False and call("get_g
 GSEC.clear()
 as_user(None)
 
+# ---------------------------------------------------------------------------------- menu designer (MenuDesign.py)
+as_user(g_owner)
+md = ok(call("get_menu_design", grid))
+assert md["design"]["format"] == "a4" and md["design"]["bg"] == "paper" and md["design"]["title"] == md["name"] and not md["saved"]
+ok(call("save_section", grid, {"title": "Mains"}))
+sec_id = ok(call("get_menu_admin", grid))["sections"][0]["id"]
+ok(call("save_item", grid, {"section_id": sec_id, "name": "Grey peas", "price": "9", "tags": ["V"], "available": True}))
+md = ok(call("get_menu_design", grid))
+assert md["sections"][0]["items"][0]["name"] == "Grey peas" and md["backgrounds"] == []
+sv = ok(call("save_menu_design", grid, {"format": "story", "bg_kind": "preset", "bg": "chalk", "font": "bistro", "columns": "2", "fill": "0.85",
+                                        "panel": "dark", "color": "#ffEE00", "accent": "red", "title": "x" * 200, "sections": [sec_id],
+                                        "box": {"t": 10, "r": 99, "b": "5", "l": -3}, "show_desc": False, "evil": "<script>"}))["design"]
+assert sv["format"] == "story" and sv["bg"] == "chalk" and sv["font"] == "bistro" and sv["color"] == "#ffEE00" and sv["accent"] == ""
+assert len(sv["title"]) == 80 and sv["box"] == {"t": 10.0, "r": 45.0, "b": 5.0, "l": 0.0} and sv["show_desc"] is False and "evil" not in sv
+assert ok(call("get_menu_design", grid))["saved"] and ok(call("get_menu_design", grid))["design"]["bg"] == "chalk"
+assert ok(call("save_menu_design", grid, {"format": "huge", "bg_kind": "preset", "bg": "nope"}))["design"]["format"] == "a4"
+bad(call("add_menu_background", grid, anvil.BlobMedia("application/pdf", b"%PDF", name="x.pdf")))
+bad(call("add_menu_background", grid, None))
+bg = ok(call("add_menu_background", grid, anvil.BlobMedia("image/jpeg", bytes([255, 216]) + b"jpeg", name="slate.jpg")))
+bid = bg["background"]["id"]
+assert bg["background"]["name"] == "slate" and len(bg["backgrounds"]) == 1
+bgr = anvil.server.ENDPOINTS["/menubg/:key"](key=bg["background"]["url"].rsplit("/", 1)[1])
+assert bgr.status == 200 and bgr.headers["Content-Type"] == "image/jpeg"
+assert anvil.server.ENDPOINTS["/menubg/:key"](key="nope").status == 404
+assert ok(call("save_menu_design", grid, {"bg_kind": "image", "bg": bid}))["design"]["bg"] == bid
+assert ok(call("save_menu_design", grid, {"bg_kind": "image", "bg": "[1,2]"}))["design"]["bg"] == "paper", "someone else's picture is not used"
+ok(call("save_menu_design", grid, {"bg_kind": "image", "bg": bid}))
+assert ok(call("delete_menu_background", grid, bid))["backgrounds"] == []
+assert ok(call("get_menu_design", grid))["design"]["bg_kind"] == "preset", "deleting the chosen picture goes back to a drawn background"
+ex = ok(call("save_menu_export", grid, anvil.BlobMedia("application/pdf", b"%PDF-1.4 menu", name="m.pdf"), "Winter menu", ""))
+assert any(f["title"] == "Winter menu" for f in ex["files"])
+as_user(g_staff)
+for fn, args in (("get_menu_design", (grid,)), ("save_menu_design", (grid, {})), ("add_menu_background", (grid, None)), ("save_menu_export", (grid, None, "x"))):
+    assert denied(fn, *args), fn + " is for managers"
+as_user(None)
+
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
 PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "legal_state", "legal_accept", "get_pricing",

@@ -205,6 +205,20 @@
     ok(true, 'events: an event room set-up opens on the floor plan');
     await page('#dishes/' + rid, () => $$('.pp-eddish').length > 5);
     ok(true, 'menu editor: sections and dishes');
+    ok($$('.pp-menued a').some((x) => /Design a printable menu/.test(x.textContent)), 'menu editor: a link to the menu designer');
+    // menu designer: 10 suggested backgrounds, formats, the live preview, and the finished menu onto the guest menu
+    await page('#menudesign/' + rid, () => $$('.pp-mc-bg').length >= 10 && $('.pp-mc-prev canvas').width > 100);
+    ok(/Everything fits/.test(document.body.textContent), 'menu designer: the dishes fit an A4 page');
+    $$('.pp-mc-bg').find((b) => /Chalkboard/.test(b.textContent)).click();
+    await until(() => $('.pp-mc-bg.on') && /Chalkboard/.test($('.pp-mc-bg.on').textContent), 'chalkboard chosen');
+    btn('.pp-mc', 'TV screen').click();
+    await until(() => { const c = $('.pp-mc-prev canvas'); return c.width > c.height * 1.6; }, 'the preview turns into a TV screen');
+    ok(true, 'menu designer: a background and a format change the preview');
+    btn('.pp-mc', 'Put it on the guest menu').click();
+    await until(() => /Added to the guest menu/.test(document.body.textContent), 'added to the guest menu', 60000);
+    ok(true, 'menu designer: the made menu goes onto the guest menu as a menu file');
+    btn('.pp-mc', 'A4 page').click();
+    await until(() => { const c = $('.pp-mc-prev canvas'); return c.height > c.width; }, 'back to A4');
     await page('#gallery/' + rid, () => $('.pp-gallery') && $$('.pp-lay').length);
     ok(/Stored/.test(document.body.textContent), 'gallery: the photo storage is shown');
     ok($$('.pp-lay').length === 8, 'gallery: eight layouts to choose from');
@@ -227,6 +241,7 @@
     $$('.pp-rb-opts button').find((b) => b.textContent.trim() === 'Brass').click();
     await until(() => $('.pp-rb-prev .pp-reserve.pp-brass') && /style=brass/.test($('.pp-el-hero .anvil-role-pp-pre-code').textContent), 'brass button');
     ok(true, 'elements: the Reserve button style picker updates the preview and the code');
+    await until(() => $('#el-gift .pp-rb-prev .pp-reserve'), 'the gift card button preview', 20000);
     ok($('#el-gift .pp-rb-prev .pp-reserve') && /kind=gift/.test($('#el-gift .anvil-role-pp-pre-code').textContent), 'elements: the gift card button and its code');
     // gift cards: sell one at the till, find it by its code, take 10 off, then open its public page
     await page('#giftcards/' + rid, () => $('.pp-gift-take'));
