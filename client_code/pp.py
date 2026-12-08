@@ -37,6 +37,13 @@ def kit():
     return window.PP
 
 
+def special_text(sp, T):
+    """ "Special menu: Valentine's tasting menu, 65 € per person" for a booking on a special menu day (or "")."""
+    if not sp:
+        return ""
+    return "★ %s: %s%s" % (T("spBooked"), sp.get("title") or "", (", " + sp["price"]) if sp.get("price") else "")
+
+
 def time_input(*boxes):
     """Give TextBoxes the browser's time picker (Anvil's TextBox has no "time" type)."""
     for box in boxes:

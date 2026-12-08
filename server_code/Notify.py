@@ -24,6 +24,7 @@ TEXT = {
         "hello": "Dear {n},", "date": "Date", "time": "Time", "guests": "Guests",
         "manage": "View, change or cancel your reservation", "private": "This link is private: anyone who has it can change your reservation.",
         "book_again": "Book another time",
+        "special": "Please note: on this day the restaurant serves a special menu, {t}. You confirmed you understand this when you booked.",
     },
     "fr": {
         "days": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
@@ -40,6 +41,7 @@ TEXT = {
         "hello": "Bonjour {n},", "date": "Date", "time": "Heure", "guests": "Personnes",
         "manage": "Voir, modifier ou annuler votre réservation", "private": "Ce lien est personnel : toute personne qui l'a peut modifier votre réservation.",
         "book_again": "Réserver un autre horaire",
+        "special": "À noter : ce jour-là, le restaurant sert un menu spécial, {t}. Vous avez confirmé l'avoir compris en réservant.",
     },
     "lv": {
         "days": ["pirmdiena", "otrdiena", "trešdiena", "ceturtdiena", "piektdiena", "sestdiena", "svētdiena"],
@@ -56,6 +58,7 @@ TEXT = {
         "hello": "Labdien, {n}!", "date": "Datums", "time": "Laiks", "guests": "Viesi",
         "manage": "Skatīt, mainīt vai atcelt rezervāciju", "private": "Šī saite ir personīga: ikviens, kam tā ir, var mainīt jūsu rezervāciju.",
         "book_again": "Rezervēt citu laiku",
+        "special": "Lūdzu, ņemiet vērā: šajā dienā restorāns piedāvā īpašu ēdienkarti, {t}. Rezervējot jūs apstiprinājāt, ka to saprotat.",
     },
 }
 
@@ -140,6 +143,13 @@ def guest_email(res, event):
     custom = {"confirmed": r["msg_confirmed"], "pending": r["msg_pending"], "declined": r["msg_declined"]}.get(key) or ""
     paras = [_esc(t["hello"].format(n=res["name"])), _esc(t["b_" + key])] + ([_esc(custom).replace("\n", "<br>")] if custom else [])
     d, start = res["date"], int(res["start_min"] or 0)
+    sp_text = ""
+    if key not in ("declined", "cancelled") and d is not None:
+        sp = B.special_at(B.special_menus(r), d, start)
+        if sp is not None:
+            name = (sp["title"] or "") + ((" (%s)" % sp["price"]) if sp["price"] else "")
+            sp_text = t["special"].format(t=name) + (("\n" + sp["description"]) if sp["description"] else "")
+            paras.append("<strong>%s</strong>" % _esc(sp_text).replace("\n", "<br>"))
     facts = [(t["date"], fmt_date(d, lang)), (t["time"], B.hm(start)), (t["guests"], str(int(res["party"] or 0)))]
     link = origin() + "/#r/" + res["token"]
     if key in ("declined", "cancelled"):
@@ -150,7 +160,7 @@ def guest_email(res, event):
     news = _news_line(res)  # only for guests on PlanPlate's news list: how to stop it
     foot = "<br>".join(x for x in (_esc(footer), _esc(contact), _link_text(news)) if x)
     html = _page(r["name"], paras, facts, button, foot)
-    text = "\n\n".join([t["hello"].format(n=res["name"]), t["b_" + key]] + ([custom] if custom else []) +
+    text = "\n\n".join([t["hello"].format(n=res["name"]), t["b_" + key]] + ([custom] if custom else []) + ([sp_text] if sp_text else []) +
                        ["%s: %s\n%s: %s\n%s: %s" % (facts[0] + facts[1] + facts[2]), "%s:\n%s" % button, footer, contact, news])
     return subject, text.strip(), html
 
@@ -186,6 +196,9 @@ def staff_alert(res):
              _esc(res["review_reason"] or "It needs a manager's approval."),
              "%s · %s · %s" % (_esc(res["name"]), _esc(res["phone"]), _esc(res["email"]))] + (
         ["“%s”" % _esc(res["notes"])] if res["notes"] else [])
+    sp = B.special_at(B.special_menus(r), res["date"], int(res["start_min"] or 0)) if res["date"] else None
+    if sp is not None:
+        paras.append(_esc(B.special_line(sp) + ". The guest confirmed they understand."))
     html = _page("Approval needed", paras, [("Date", fmt_date(res["date"], "en")), ("Time", B.hm(res["start_min"])),
                                             ("Guests", str(int(res["party"] or 0)))],
                  ("Open PlanPlate to approve or decline", origin() + "/"), "Sent by PlanPlate because this booking needs approval.")

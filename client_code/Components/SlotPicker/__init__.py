@@ -17,6 +17,11 @@ class SlotPicker(SlotPickerTemplate):
         self.slug, self.token, self.days, self.today, self.max_party = "", None, [], None, 8
         self.party, self.date, self.time, self.review = 2, None, None, False
         self.waitlist = False  # the booking form sets it when the restaurant has the waitlist (Waitlist.available)
+        self.special = None  # the special menu at the chosen time (Booking.special_view), or None
+        self.special_ok = True  # no special menu, or the guest ticked "I understand"
+        self.known_special = None  # the guest's own booking already agreed to this special menu (its id)
+        self.open: dict = {}
+        self.sp_days: set = set()  # dates with a special menu (a dot on the calendar)
         self.month = ""
         self.slots: dict = {}
         self.error = ""
@@ -28,10 +33,13 @@ class SlotPicker(SlotPickerTemplate):
         self.days_panel.add_event_handler("x-day", self._day)
         self.alt_panel.add_event_handler("x-chip", self._alt)
 
-    def setup(self, slug, days, today=None, max_party=8, party=2, date=None, time=None, token=None):
-        """days = [{date, open}] from the server; token = the guest's own booking (left out of the availability)."""
+    def setup(self, slug, days, today=None, max_party=8, party=2, date=None, time=None, token=None, known_special=None):
+        """days = [{date, open, special?}] from the server; token = the guest's own booking (left out of the availability);
+        known_special = the id of the special menu that booking already agreed to."""
         self.slug, self.days, self.today, self.max_party, self.token = slug, days, today, max_party or 8, token
+        self.known_special = known_special
         self.open = {d["date"]: d["open"] for d in days}
+        self.sp_days = {d["date"] for d in days if d.get("special")}
         self.party, self.time = party or 2, time
         self.date = date if date in self.open else None
         if not self.date:
@@ -63,7 +71,8 @@ class SlotPicker(SlotPickerTemplate):
         d = first
         while d.month == m:
             iso = d.isoformat()
-            cells.append({"date": iso, "day": d.day, "open": self.open.get(iso) is True, "on": iso == self.date, "today": iso == self.today})
+            cells.append({"date": iso, "day": d.day, "open": self.open.get(iso) is True, "on": iso == self.date, "today": iso == self.today,
+                          "special": iso in self.sp_days})
             d += datetime.timedelta(days=1)
         self.days_panel.items = cells
         dates = [x["date"] for x in self.days]
@@ -102,10 +111,53 @@ class SlotPicker(SlotPickerTemplate):
             self.review_note.visible, self.review_note.text = rev, "• " + T("reviewNote")
             self.walk_note.visible, self.walk_note.text = walk, T("walkNote")
             self._draw_full_day(r, any_open, slots)
+        self._draw_special()
         self.times_msg.visible = bool(msg)
         self.times_msg.text = msg
         free = len([x for x in self.times_panel.items or [] if x.get("value")])
         self.sr_status.text = msg or (T("timesFree", n=free, d=pp.fmt_date(self.date)) if self.date else "")
+
+    def _specials(self):
+        r: dict = self.slots or {}
+        return list(r.get("specials") or []) if not r.get("closed") else []
+
+    def _special_for(self, t):
+        for s in self._specials():
+            if not s.get("start") or (s["start"] <= t < s["end"]):
+                return s
+        return None
+
+    def _set_special(self):
+        """After a new date or time: which special menu applies, and does it still need the tick?"""
+        sp = self._special_for(self.time) if self.time else None
+        if (sp or {}).get("id") != (self.special or {}).get("id"):
+            self.sp_ok_box.checked = False
+        self.special = sp
+        self.special_ok = sp is None or sp.get("id") == self.known_special or bool(self.sp_ok_box.checked)
+
+    def _draw_special(self):
+        """The special menu box: the chosen time's special menu with the tick, or (no time yet) the day's ones."""
+        self._set_special()
+        sp = self.special
+        day = self._specials()
+        show = [sp] if sp else ([] if self.time else day)
+        self.sp_box.visible = bool(show)
+        if not show:
+            return
+        def when(s):
+            return "%s–%s" % (s["start"], s["end"]) if s.get("start") else T("spAllDay")
+        self.sp_head.text = T("spAt") if sp else T("spDay")
+        self.sp_title.text = " · ".join("%s (%s)%s" % (s["title"], when(s), (", " + s["price"]) if s.get("price") else "") for s in show)
+        self.sp_text.text = sp.get("description") or "" if sp else ""
+        self.sp_text.visible = bool(sp and sp.get("description"))
+        need = bool(sp) and sp.get("id") != self.known_special
+        self.sp_ok_box.visible = need
+        self.sp_ok_box.text = T("spOk")
+
+    @handle("sp_ok_box", "change")
+    def sp_ok_box_change(self, **event_args):
+        self._set_special()
+        self.raise_event("change")
 
     def _draw_full_day(self, r, any_open, slots):
         """A full day is no dead end: the nearest days with room, and the waitlist (when the restaurant has it)."""

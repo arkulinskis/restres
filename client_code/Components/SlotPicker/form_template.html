@@ -13,6 +13,8 @@ help_text: |
   Used by the booking form (#book) and the guest's reservation page (#r). Call setup(...) once the restaurant is loaded.
   A full day shows the nearest days with room (Public.get_slots alt_days); with .waitlist True it also offers the
   waitlist ("None of these times? Join the waitlist") and raises `waitlist`.
+  Special menu days (Menu tab): the day gets a dot, the chosen time shows the special menu and an "I understand" tick;
+  .special is the special menu for the chosen time (or None) and .special_ok is True when there is none or it's ticked.
 ---
 <div class="pp-pick">
   <div class="pp-step">
@@ -42,6 +44,12 @@ help_text: |
     <anvil-component type="RepeatingPanel" name="times_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips", "pp-times"]'></anvil-component>
     <anvil-component type="Label" name="review_note" prop:role='["pp-tnote", "pp-tnote-dot"]' prop:visible="false"></anvil-component>
     <anvil-component type="Label" name="walk_note" prop:role='["pp-tnote"]' prop:visible="false"></anvil-component>
+    <div class="pp-spm" anvil:name="sp_box" role="note">
+      <div class="pp-spm-h"><i class="ic ic-star" aria-hidden="true"></i><anvil-component type="Label" name="sp_head"></anvil-component></div>
+      <anvil-component type="Label" name="sp_title" prop:role='["pp-spm-title"]'></anvil-component>
+      <anvil-component type="Label" name="sp_text" prop:role='["pp-spm-t"]'></anvil-component>
+      <anvil-component type="CheckBox" name="sp_ok_box" prop:role='["pp-spm-ok"]'></anvil-component>
+    </div>
     <div class="pp-alt" anvil:name="alt_box">
       <anvil-component type="Label" name="alt_label" prop:role='["pp-tnote"]'></anvil-component>
       <anvil-component type="RepeatingPanel" name="alt_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips", "pp-alt-days"]'></anvil-component>

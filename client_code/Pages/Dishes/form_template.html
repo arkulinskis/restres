@@ -10,6 +10,14 @@
       <anvil-component type="RepeatingPanel" name="sections_panel" prop:item_template="PlanPlate_2_0.Items.EdSection"></anvil-component>
       <div class="ui-empty" anvil:name="empty">No menu yet. Start with a section, such as Starters.</div>
 
+      <div class="pp-sec-head" id="special-menus"><h2>Special menu days</h2><span class="ui-spacer"></span>
+        <anvil-component type="Button" name="new_special_button" prop:text="Add a special menu day" prop:role='["btn", "btn-sm", "ic-plus"]'></anvil-component></div>
+      <p class="muted small" style="margin-top:-4px">Valentine's Day, Christmas Eve, a tasting week: days when only a special menu is served. Guests booking a table on those days (or at those times) see it, and must tick that they understand before they can book. The confirmation email repeats it.</p>
+      <div class="ui-card pp-sec">
+        <anvil-component type="RepeatingPanel" name="specials_panel" prop:item_template="PlanPlate_2_0.Items.SpecialMenuRow"></anvil-component>
+        <div class="ui-empty" anvil:name="no_specials">No special menu days. The regular menu applies every day.</div>
+      </div>
+
       <div class="pp-sec-head"><h2>Menu files</h2><span class="muted small">PDFs or photos of a menu, per language (Food, Drinks, Wine list…). Guests see them on the menu page and in the old PlanPlate menu box.</span></div>
       <div class="ui-card pp-sec">
         <anvil-component type="RepeatingPanel" name="files_panel" prop:item_template="PlanPlate_2_0.Items.MenuFileRow"></anvil-component>

@@ -218,6 +218,7 @@ class Ctx(object):
         self.total_seats = sum(int(t["seats"] or 0) for t in self.tables)
         self.events = sorted(app_tables.events.search(restaurant=r), key=lambda e: (e["date"], int(e["start_min"] or 0)))
         self._res = {}
+        self._sm = None  # special menus, loaded when first needed (reservation_view)
 
     def reservations(self, d):
         """Reservations on date d that hold a table (pending or confirmed)."""
@@ -260,6 +261,44 @@ def day_hours(ctx, d):
 
 def is_open_at(ctx, d, t):
     return any(o <= t < c for o, c in day_hours(ctx, d)[0])
+
+
+# ---------------------------------------------------------------- special menu days
+# (Menu tab, 2026-12-08) A special menu (Valentine's tasting menu, Christmas Eve set menu...) runs on a
+# date or a span of dates, all day or between two times. Guests booking a table then see it, and must tick
+# "I understand" (Public.book, Public.change_reservation).
+def special_menus(r):
+    """The restaurant's special menu rows, by first day. [] while the special_menus table isn't accepted yet."""
+    try:
+        return sorted(app_tables.special_menus.search(restaurant=r), key=lambda s: (s["date_from"], int(s["start_min"] or 0)))
+    except Exception:
+        return []
+
+
+def special_view(s, today=None):
+    sm, em = s["start_min"], s["end_min"]
+    return {"id": s.get_id(), "title": s["title"] or "", "description": s["description"] or "", "price": s["price"] or "",
+            "from": iso(s["date_from"]), "to": iso(s["date_to"] or s["date_from"]),
+            "start": hm(int(sm)) if sm is not None else "", "end": hm(int(em)) if em is not None else "",
+            "past": bool(today and (s["date_to"] or s["date_from"]) < today)}
+
+
+def specials_on(rows, d):
+    return [s for s in rows if s["date_from"] <= d <= (s["date_to"] or s["date_from"])]
+
+
+def special_at(rows, d, t):
+    """The special menu served at minute t of date d, or None. A menu without times covers the whole day."""
+    for s in specials_on(rows, d):
+        sm, em = s["start_min"], s["end_min"]
+        if sm is None or em is None or int(sm) <= int(t) < int(em):
+            return s
+    return None
+
+
+def special_line(s):
+    """One line for staff: "Special menu: Valentine's tasting menu (65 per person)"."""
+    return "Special menu: %s%s" % (s["title"] or "", (" (%s)" % s["price"]) if s["price"] else "")
 
 
 # ---------------------------------------------------------------- events
@@ -620,6 +659,11 @@ def reservation_view(res, ctx=None, staff=False):
             "consent": bool(res["consent"]), "consent_at": iso(res["consent_at"]),
             "plan": (plan_of(res) or {}).get("text") or "",
         })
+        if ctx is not None and res["date"] is not None:  # a special menu that day/time (Menu tab), for the staff view
+            if getattr(ctx, "_sm", None) is None:
+                ctx._sm = special_menus(ctx.r)
+            sp = special_at(ctx._sm, res["date"], t)
+            v["special"] = special_line(sp) if sp is not None else ""
     return v
 
 

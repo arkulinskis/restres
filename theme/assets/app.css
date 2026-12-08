@@ -1774,3 +1774,16 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 @keyframes pp-gs-pulse { 50% { opacity: .25; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .pp-gs-dot { animation: none; } }
 @media (max-width: 560px) { .pp-gs-ways { grid-template-columns: 1fr; } }
+/* Special menu days (Menu tab -> booking form): the calendar dot, the notice with its "I understand" tick */
+.pp-pd { position: relative; }
+.pp-pd.sp::after { content: ""; position: absolute; bottom: 12%; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--c-accent); }
+.pp-pd.sp.on::after { background: var(--c-brand-ink); }
+.pp-spm { margin-top: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--c-accent) 45%, transparent); border-radius: 12px; background: var(--c-accent-soft); display: flex; flex-direction: column; gap: 6px; }
+.pp-spm-h { display: flex; align-items: center; gap: 6px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink); font-weight: 600; }
+.pp-spm-h .ic { width: 14px; height: 14px; }
+.anvil-role-pp-spm-title { font-weight: 600; }
+.anvil-role-pp-spm-t { white-space: pre-line; font-size: .92rem; }
+.anvil-role-pp-spm-ok { margin-top: 4px; font-weight: 600; }
+.anvil-role-pp-spm-line { display: block; margin-top: 8px; font-weight: 600; color: var(--c-accent); }
+.pp-smrow.past { opacity: .6; }
+.anvil-role-pp-smrow-desc { display: block; white-space: pre-line; max-height: 3.2em; overflow: hidden; }

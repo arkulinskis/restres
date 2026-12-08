@@ -287,6 +287,56 @@ assert g['reservation']['status'] == 'cancelled' and not g['can_change'] and not
 assert not G.cancel_reservation(b1['token'])['ok']
 assert not G.change_reservation(b1['token'], dict(guest, date=sat.isoformat(), time='20:00', party=3))['ok']
 
+# ---- special menu days (Menu tab): guests booking then see the special menu and must tick "I understand"
+SM = MODS["Menu"]
+anvil.users.CURRENT[0] = ana
+assert SM.get_menu_admin(rid)['specials'] == []
+assert not SM.save_special_menu(rid, {'title': '', 'from': sat.isoformat()})['ok'], 'a name is needed'
+assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'to': fri.isoformat()})['ok'], 'last day before first'
+assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'start': '18:00'})['ok'], 'both times or none'
+assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'start': '20:00', 'end': '18:00'})['ok']
+A = ok(SM.save_special_menu(rid, {'title': 'Tasting night', 'from': sat.isoformat(), 'start': '18:00', 'end': '23:00',
+                                  'description': 'Five courses, set menu only.', 'price': '65 per person'}))
+json.dumps(A)
+spm = A['specials'][0]
+assert spm['start'] == '18:00' and spm['end'] == '23:00' and spm['to'] == sat.isoformat() and not spm['past']
+anvil.users.CURRENT[0] = None
+assert denied('save_special_menu', rid, {'title': 'Nope', 'from': sat.isoformat()}), 'guests cannot add special menus'
+assert [d for d in G.get_booking_form('le-petit-jardin')['days'] if d['date'] == sat.isoformat()][0].get('special'), 'a dot on the calendar'
+assert not [d for d in G.get_booking_form('le-petit-jardin')['days'] if d['date'] == fri.isoformat()][0].get('special')
+assert ok(G.get_slots('le-petit-jardin', sat.isoformat(), 2))['specials'][0]['title'] == 'Tasting night'
+assert ok(G.get_slots('le-petit-jardin', fri.isoformat(), 2))['specials'] == []
+nb = G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='19:00', party=2))
+assert nb['ok'] is False and nb['error'] == 'special_menu' and nb['special']['price'] == '65 per person', 'no tick, no booking'
+n0 = len(anvil.email.OUTBOX)
+b2 = ok(G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='19:00', party=2, special_ok=True)))
+assert b2['special']['title'] == 'Tasting night'
+row2 = T.reservations.get(token=b2['token'])
+assert 'Agreed to the special menu: Tasting night' in row2['history'][-1]['what'], row2['history']
+gm = [m for m in anvil.email.OUTBOX[n0:] if m['to'] == guest['email']]
+assert gm and 'Tasting night (65 per person)' in gm[-1]['text'] and 'Five courses' in gm[-1]['html'], 'the confirmation email repeats it'
+lunch = ok(G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='12:30', party=2)))
+assert lunch['special'] is None, 'outside the special times: no tick needed'
+assert ok(G.get_reservation(b2['token']))['special']['title'] == 'Tasting night' and ok(G.get_reservation(lunch['token']))['special'] is None
+# changing: moving into the special evening asks again; staying on the same special menu doesn't
+assert G.change_reservation(lunch['token'], dict(guest, consent=True, date=sat.isoformat(), time='19:30', party=2))['error'] == 'special_menu'
+ok(G.change_reservation(lunch['token'], dict(guest, consent=True, date=sat.isoformat(), time='19:30', party=2, special_ok=True)))
+assert 'Agreed to the special menu' in T.reservations.get(token=lunch['token'])['history'][-1]['what']
+ok(G.change_reservation(b2['token'], dict(guest, consent=True, date=sat.isoformat(), time='19:15', party=2)))
+# staff see it on the booking
+anvil.users.CURRENT[0] = ana
+day = P.get_day(rid, sat.isoformat())
+mine = [x for x in day['reservations'] if x['token'] == b2['token']][0]
+assert mine['special'] == 'Special menu: Tasting night (65 per person)', mine.get('special')
+for tk in (b2['token'], lunch['token']):
+    ok(P.set_status(rid, T.reservations.get(token=tk).get_id(), 'cancelled'))
+assert ok(SM.delete_special_menu(rid, spm['id']))['specials'] == []
+anvil.users.CURRENT[0] = None
+b3 = ok(G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='19:00', party=2)))
+assert b3['special'] is None, 'deleted: no tick'
+anvil.users.CURRENT[0] = ana
+ok(P.set_status(rid, T.reservations.get(token=b3['token']).get_id(), 'cancelled'))
+
 # ---- walk-in mode: past the threshold, online booking stops and the form suggests walking in
 anvil.users.CURRENT[0] = ana
 ok(P.set_status(rid, T.reservations.get(name='Phone Pat').get_id(), 'cancelled'))  # frees T1

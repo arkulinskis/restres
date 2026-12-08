@@ -162,6 +162,9 @@ class Book(BookTemplate):
         self.f_time.text, self.f_party.text = res["time"], str(res["party"])
         self.f_date_l.text, self.f_time_l.text, self.f_party_l.text = T("date"), T("time"), T("guests")
         self.done_text.text = T("doneText") if ok else T("waitText")
+        sp = self.result.get("special")
+        self.special_label.visible = bool(sp)
+        self.special_label.text = pp.special_text(sp, T)
         self.manage_label.text = T("manage")
         state.set_attr(self.manage_link, "href", pp.manage_url(self.result["token"]))
         if self.embedded:
@@ -224,6 +227,10 @@ class Book(BookTemplate):
 
     @handle("next_button", "click")
     def next_button_click(self, **event_args):
+        if self.picker.time and not self.picker.special_ok:  # a special menu: the guest ticks "I understand" first
+            self.pick_error.visible, self.pick_error.text = True, T("spNeed")
+            self.picker.sp_ok_box.focus()
+            return
         if self.picker.time:
             self.step = "details"
             self._draw()
@@ -264,7 +271,7 @@ class Book(BookTemplate):
             return
         data = {"date": p.date, "time": p.time, "party": p.party, "name": name, "email": email, "phone": phone,
                 "notes": self.notes_box.text or "", "consent": True, "pp_consent": True, "pp_news": bool(self.pp_news_box.checked),
-                "website": self.website_box.text or "", "language": i18n.lang()}
+                "website": self.website_box.text or "", "language": i18n.lang(), "special_ok": bool(p.special and p.special_ok)}
         self.submit_button.enabled = False
         try:
             r = anvil.server.call("book", self.slug, data)
@@ -278,6 +285,12 @@ class Book(BookTemplate):
             getattr(anvil.js.get_dom_node(self.done_title), "focus")()  # screen readers start at "Your table is booked"
             return
         err = (r or {}).get("error") or "Something went wrong."
+        if err == "special_menu":  # the restaurant added a special menu meanwhile: show it and ask for the tick
+            self.step = "pick"
+            self.picker.setup(self.slug, self.D["days"], self.D.get("today"), self.R.get("max_party"), p.party, p.date, p.time)
+            self._draw()
+            self.pick_error.visible, self.pick_error.text = True, T("spNeed")
+            return
         self.error_label.visible, self.error_label.text = True, err
         if "taken" in err or "available" in err:
             self.step = "pick"

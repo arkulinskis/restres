@@ -40,6 +40,8 @@ class BookingEditor(BookingEditorTemplate):
         state.set_attr(self.mail_link, "href", "mailto:" + email)
         self.reason_label.visible = r["status"] == "pending" and bool(r.get("review_reason"))
         self.reason_label.text = r.get("review_reason") or ""
+        self.special_label.visible = bool(r.get("special"))
+        self.special_label.text = "★ " + (r.get("special") or "")
         g: dict = r.get("guest") or {}
         self.guest_box.visible = bool(g.get("visits") or g.get("no_shows") or g.get("note"))
         bits = []

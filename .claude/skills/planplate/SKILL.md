@@ -340,6 +340,16 @@ All texts live in `server_code/GuestNews.py` (`TEXT`, en/fr/lv) and reach the br
 `get_reservation` (`pp`), so what's stored is exactly what the guest saw. Staff-made and imported bookings have no PlanPlate
 tick (`pp_consent` empty): the guest never saw the form.
 
+## Special menu days (2026-12-08)
+
+Menu tab -> "Special menu days" (table `special_menus`: title, date_from/date_to, optional start_min/end_min, description,
+price). A booking whose date and time fall in one needs the guest's "I understand" tick: SlotPicker shows the box (and a dot
+on the calendar), Book/Manage send `special_ok`, and `Public.book` / `change_reservation` return error "special_menu"
+without it (a change that stays on the same special menu doesn't ask again). The agreement is a history line ("Agreed to
+the special menu: ..."); the guest email, the staff approval email, the done page, the guest page and the staff
+BookingEditor all mention it. All reads go through `Booking.special_menus`, which returns [] until the owner accepts the
+table. Don't confuse with `specials` (Board.py: the website's daily dishes).
+
 ## Gift cards (2026-12-07)
 
 Restaurants sell gift cards online and at the till, and staff take them as payment (tab **Gift cards**, `#giftcards/<rid>`).

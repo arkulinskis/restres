@@ -26,12 +26,16 @@ def _days(ctx):
     earliest, last = B.booking_window(ctx)
     d, out = earliest.date(), []
     soon = earliest.hour * 60 + earliest.minute
+    sm = B.special_menus(ctx.r)
     while d <= last:
         iv, src = B.day_hours(ctx, d)
         is_open = bool(iv)
         if is_open and d == earliest.date():  # the first day counts only while a start time is still bookable
             is_open = any(t >= soon for t in B.start_times(ctx, d))
-        out.append({"date": d.isoformat(), "open": is_open})
+        day = {"date": d.isoformat(), "open": is_open}
+        if sm and B.specials_on(sm, d):
+            day["special"] = True  # a dot on the guest's calendar
+        out.append(day)
         d += timedelta(days=1)
     return out
 
@@ -111,7 +115,8 @@ def get_slots(slug, day, party, token=None):
     iv, src = B.day_hours(ctx, d)
     slots = B.guest_slots(ctx, d, party, exclude)
     out = {"ok": True, "date": d.isoformat(), "party": party, "slots": slots,
-           "hours": B.intervals_text(iv), "closed": not iv, "label": src.get("label") if src.get("kind") == "special" else ""}
+           "hours": B.intervals_text(iv), "closed": not iv, "label": src.get("label") if src.get("kind") == "special" else "",
+           "specials": [B.special_view(s) for s in B.specials_on(B.special_menus(r), d)]}
     if iv and not token and not any(s["state"] == "open" for s in slots):
         out["alt_days"] = _alt_days(ctx, d, party)  # a full day is no dead end: the nearest days with room
     return out
@@ -190,18 +195,23 @@ def book(slug, data):
     if not data.get("pp_consent"):  # the guest booked under the "By booking you accept..." line (GuestNews)
         return {"ok": False, "error": GuestNews.t(lang)["need"]}
     consent_text = B.public_restaurant(r, lang)["privacy_text"]
+    special = B.special_at(B.special_menus(r), d, t)
+    if special is not None and not data.get("special_ok"):  # the form asks first; this is the server's own check
+        return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
     news = bool(data.get("pp_news"))
     pp = {"pp_consent": True, "pp_consent_text": GuestNews.consent_text(lang, r["name"]), "pp_consent_at": B.now_utc(), "pp_news": news}
     res, err = _book(r, d, t, party, guest, consent_text, lang, pp)
     if err:
         return {"ok": False, "error": err}
+    if special is not None:
+        B.add_history(res, "guest", "Agreed to the special menu: %s." % (special["title"] or ""))
     try:
         GuestNews.on_booking(res, news)
     except Exception as e:  # the news list must never break a booking
         print("news list failed:", e)
     _notify_new(res)
     return {"ok": True, "token": res["token"], "status": res["status"], "reservation": B.reservation_view(res),
-            "restaurant": B.public_restaurant(r)}
+            "restaurant": B.public_restaurant(r), "special": B.special_view(special) if special is not None else None}
 
 
 def _notify_new(res):
@@ -247,6 +257,8 @@ def _guest_reply(res):
            "can_change": can_change, "can_cancel": can_cancel, "can_confirm": _can_confirm(res),
            "guest": {"email": res["email"] or "", "phone": res["phone"] or ""},
            "news": GuestNews.subscribed(res["email"]), "pp": GuestNews.texts()}
+    special = B.special_at(B.special_menus(r), res["date"], int(res["start_min"] or 0)) if res["date"] else None
+    out["special"] = B.special_view(special) if special is not None else None
     if can_change:
         ctx = B.Ctx(r)
         out["days"] = _days(ctx)
@@ -313,10 +325,18 @@ def change_reservation(token, data):
     guest, err = _clean_guest(data, r, need_consent=False)
     if err:
         return {"ok": False, "error": err}
+    sm = B.special_menus(r)
+    special = B.special_at(sm, d, t)
+    old = B.special_at(sm, res["date"], int(res["start_min"] or 0)) if res["date"] else None
+    moved = special is not None and (old is None or old.get_id() != special.get_id())
+    if moved and not data.get("special_ok"):
+        return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
     before = res["status"]
     err = _change(res, d, t, party, guest)
     if err:
         return {"ok": False, "error": err}
+    if moved:
+        B.add_history(res, "guest", "Agreed to the special menu: %s." % (special["title"] or ""))
     try:
         from . import Notify
         Notify.reservation_event(res, "changed", before=before)

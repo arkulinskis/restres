@@ -22,6 +22,8 @@ class Dishes(DishesTemplate):
         p.add_event_handler("x-new-dish", self._new_dish)
         p.add_event_handler("x-toggle-dish", self._toggle_dish)
         self.files_panel.add_event_handler("x-delete-file", self._delete_file)
+        self.specials_panel.add_event_handler("x-edit-special", self._edit_special)
+        self.specials_panel.add_event_handler("x-delete-special", self._delete_special)
         self.files_panel.add_event_handler("x-upload-file", self._upload_file)
         self._draw()
         self._files(anvil.server.call("get_menu_files", self.rid))
@@ -34,6 +36,9 @@ class Dishes(DishesTemplate):
         n = len(D["sections"])
         self.sections_panel.items = [dict(s, _tags=D["tags"], _first=k == 0, _last=k == n - 1) for k, s in enumerate(D["sections"])]
         self.empty.visible = not D["sections"]
+        specials = D.get("specials") or []
+        self.specials_panel.items = [s for s in specials if not s.get("past")] + [s for s in specials if s.get("past")]
+        self.no_specials.visible = not specials
 
     def _apply(self, res, msg=None):
         if res:
@@ -70,6 +75,23 @@ class Dishes(DishesTemplate):
 
     def _new_dish(self, section_id, **event_args):
         self._dish_dialog(None, section_id)
+
+    # ---- special menu days (Menu.save_special_menu): guests booking then must tick "I understand"
+    def _special_dialog(self, special=None):
+        from ...Dialogs.SpecialMenuEditor import SpecialMenuEditor
+        self._apply(alert(SpecialMenuEditor(self.rid, special), buttons=[], role="app-dialog", dismissible=True), "Special menu saved")
+
+    @handle("new_special_button", "click")
+    def new_special_button_click(self, **event_args):
+        self._special_dialog()
+
+    def _edit_special(self, special, **event_args):
+        self._special_dialog(special)
+
+    def _delete_special(self, special, **event_args):
+        if confirm("Guests booking on those days won't be told about it any more.", title="Delete “%s”?" % special["title"],
+                   buttons=[("Keep it", False), ("Delete", True)]):
+            self._apply(state.call("delete_special_menu", self.rid, special["id"]), "Special menu deleted")
 
     # ---- menu files (PDFs or photos, per language)
     def _files(self, r):

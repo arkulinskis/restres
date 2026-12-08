@@ -1,5 +1,7 @@
 # Menu — Server Module. The restaurant's menu, and the live feeds for its website:
 #   managers: get_menu_admin, save_section, delete_section, save_item, delete_item, move_menu_row  (Portal access rules)
+#             save_special_menu, delete_special_menu: special menu days (table special_menus). Guests booking a table
+#             on one see it and tick "I understand" (Booking.special_at, Public.book / change_reservation).
 #   guests:   get_menu(slug) for the public menu page (#menu/<slug>, the menu QR code points here)
 #   website:  /_/api/menu?r=<slug>  (JSON)   /_/api/menu.js?r=<slug>  (draws the menu into [data-planplate-menu])
 #             /_/api/hours?r=<slug> (JSON)   /_/api/hours.js?r=<slug> (draws opening hours into [data-planplate-hours])
@@ -35,7 +37,54 @@ def _menu(r, include_hidden=False):
 
 # ---------------------------------------------------------------- manager
 def _admin(r):
-    return {"ok": True, "nav": _nav(r), "sections": _menu(r, include_hidden=True), "tags": TAGS, "slug": r["slug"]}
+    today = B.local_now(r).date()
+    return {"ok": True, "nav": _nav(r), "sections": _menu(r, include_hidden=True), "tags": TAGS, "slug": r["slug"],
+            "specials": [B.special_view(s, today) for s in B.special_menus(r)], "today": today.isoformat()}
+
+
+@anvil.server.callable(require_user=True)
+def save_special_menu(rid, data):
+    """A special menu day (or span of days): name, dates, optional times, what's served and the price."""
+    r = _rest(rid, "manager")
+    data = dict(data or {})
+    title = str(data.get("title") or "").strip()[:100]
+    if not title:
+        return {"ok": False, "error": "Give the special menu a name, e.g. Valentine's tasting menu."}
+    try:
+        d1 = B.parse_date(data.get("from"))
+        d2 = B.parse_date(data.get("to")) if data.get("to") else d1
+    except (ValueError, TypeError):
+        return {"ok": False, "error": "Pick the day (or the first and the last day)."}
+    if d2 < d1:
+        return {"ok": False, "error": "The last day is before the first day."}
+    if (d2 - d1).days > 366:
+        return {"ok": False, "error": "A special menu can run for a year at most."}
+    sm = em = None
+    if data.get("start") or data.get("end"):
+        try:
+            sm, em = B.parse_hm(data.get("start")), B.parse_hm(data.get("end"), closing=True)
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "Give both times (from and until), or leave both empty for the whole day."}
+        if em <= sm:
+            return {"ok": False, "error": "The end time must be after the start time."}
+    fields = {"title": title, "date_from": d1, "date_to": d2, "start_min": sm, "end_min": em,
+              "description": str(data.get("description") or "").strip()[:1500], "price": str(data.get("price") or "").strip()[:80]}
+    if data.get("id"):
+        _child(app_tables.special_menus, r, data["id"]).update(**fields)
+    else:
+        try:
+            app_tables.special_menus.add_row(restaurant=r, created=B.now_utc(), **fields)
+        except Exception as e:
+            print("special menu save failed:", e)
+            return {"ok": False, "error": "Special menus need the new table: accept the schema change in Anvil first."}
+    return _admin(r)
+
+
+@anvil.server.callable(require_user=True)
+def delete_special_menu(rid, sid):
+    r = _rest(rid, "manager")
+    _child(app_tables.special_menus, r, sid).delete()
+    return _admin(r)
 
 
 @anvil.server.callable(require_user=True)

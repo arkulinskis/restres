@@ -22,3 +22,14 @@ The text size adjusts itself so everything fits. If there are too many dishes, t
 ![The menu designer](shot:menu-designer)
 
 > Dishes of the day go in **Specials** on the Today page. They appear on your website when you add them and disappear when they end.
+
+### Special menu days
+
+Some days only a special menu is served: Valentine's Day, Christmas Eve, a tasting week. Add them at the bottom of the **Menu** tab, under **Special menu days**:
+
+1. Press **Add a special menu day**.
+2. Give it a name, the first day and (for several days) the last day.
+3. For part of a day only, add the times (for example 17:00 to 23:00). Leave them empty for the whole day.
+4. Write what guests should know (set menu only, number of courses, allergies) and the price, then **Save**.
+
+On the booking form, those days get a small dot in the calendar. When a guest picks a time on a special menu day, the form shows the special menu and an **I understand** tick: they can't book until they tick it. The confirmation email, the guest's reservation page and the booking in **Reservations** all mention the special menu, and the booking's history notes that the guest agreed. If a guest moves their booking onto a special menu day, they're asked again.

@@ -2,11 +2,14 @@ from anvil import *
 import anvil.js
 
 from ._anvil_designer import PickDayTemplate
-from ... import pp, state
+from ... import i18n, pp, state
+
+T = i18n.T
 
 
 class PickDay(PickDayTemplate):
-    """A day in the guest's booking calendar. item = {date, day, open, on, today} | {"blank": True} | {"head": "Mo"}."""
+    """A day in the guest's booking calendar. item = {date, day, open, on, today, special} | {"blank": True} | {"head": "Mo"}.
+    special = a special menu is served that day (a dot)."""
 
     def __init__(self, **properties):
         super().__init__(**properties)
@@ -24,9 +27,11 @@ class PickDay(PickDayTemplate):
             node.setAttribute("aria-hidden", "true")
             return
         self.num.text = str(i["day"])
-        self.classes.update({"on": bool(i["on"]), "today": bool(i["today"]), "shut": not i["open"]})
+        self.classes.update({"on": bool(i["on"]), "today": bool(i["today"]), "shut": not i["open"], "sp": bool(i.get("special"))})
         setattr(node, "disabled", not i["open"])
-        node.setAttribute("aria-label", pp.fmt_date(i["date"]))
+        node.setAttribute("aria-label", pp.fmt_date(i["date"]) + ((" · " + T("spBooked")) if i.get("special") else ""))
+        if i.get("special"):
+            node.setAttribute("title", T("spBooked"))
         node.setAttribute("aria-pressed", "true" if i["on"] else "false")
         node.setAttribute("data-key", i["date"])
         if i["today"]:

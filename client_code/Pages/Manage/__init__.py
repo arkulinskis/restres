@@ -59,6 +59,8 @@ class Manage(ManageTemplate):
         self.f_date.text, self.f_time.text, self.f_party.text = pp.fmt_date(r["date"], "short"), r["time"], str(r["party"])
         self.f_date_l.text, self.f_time_l.text, self.f_party_l.text = T("date"), T("time"), T("guests")
         self.who_label.text = r["name"] + ("  ·  “%s”" % r["notes"] if r.get("notes") else "")
+        self.special_label.visible = bool(D.get("special")) and live
+        self.special_label.text = pp.special_text(D.get("special"), T)
         # the no-show shield: "Yes, we're coming" (from 48 h before, or once the restaurant sent a reminder)
         coming = bool(r.get("coming")) and st == "confirmed"
         self.coming_box.visible = coming or bool(D.get("can_confirm"))
@@ -116,7 +118,8 @@ class Manage(ManageTemplate):
         r, R = self.D["reservation"], self.D["restaurant"]
         self.mode = "change"
         self.name_box.text = ""
-        self.picker.setup(R["slug"], self.D["days"], None, R.get("max_party"), r["party"], r["date"], r["time"], self.token)
+        self.picker.setup(R["slug"], self.D["days"], None, R.get("max_party"), r["party"], r["date"], r["time"], self.token,
+                          known_special=(self.D.get("special") or {}).get("id"))
         self._draw()
 
     @handle("back_button", "click")
@@ -130,8 +133,12 @@ class Manage(ManageTemplate):
         if not p.time:
             self.error_label.visible, self.error_label.text = True, T("pickDate")
             return
+        if not p.special_ok:
+            self.error_label.visible, self.error_label.text = True, T("spNeed")
+            p.sp_ok_box.focus()
+            return
         data = {"date": p.date, "time": p.time, "party": p.party, "name": self.name_box.text or "", "email": self.email_box.text or "",
-                "phone": self.phone_box.text or "", "notes": self.notes_box.text or ""}
+                "phone": self.phone_box.text or "", "notes": self.notes_box.text or "", "special_ok": bool(p.special and p.special_ok)}
         r = anvil.server.call("change_reservation", self.token, data)
         if r and r.get("ok"):
             self.D, self.mode = r, "view"
@@ -140,7 +147,12 @@ class Manage(ManageTemplate):
             self._draw()
             window.scrollTo(0, 0)
         else:
-            self.error_label.visible, self.error_label.text = True, (r or {}).get("error") or "Something went wrong."
+            err = (r or {}).get("error") or "Something went wrong."
+            self.error_label.visible, self.error_label.text = True, T("spNeed") if err == "special_menu" else err
+            if err == "special_menu":  # a special menu was added meanwhile: show it with its tick
+                R = self.D["restaurant"]
+                p.setup(R["slug"], self.D["days"], None, R.get("max_party"), p.party, p.date, p.time, self.token,
+                        known_special=(self.D.get("special") or {}).get("id"))
 
     @handle("cancel_button", "click")
     def cancel_button_click(self, **event_args):
