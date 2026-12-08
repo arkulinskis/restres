@@ -353,6 +353,12 @@ The design is in the header comment of `server_code/GiftCards.py`; the map's Not
 - A card is made only after Stripe's API says the Checkout Session is paid (`settle`): the webhook body is never trusted.
 - Every balance change is a `gift_ledger` row with who did it. Staff may sell at the till (cash/terminal) and redeem;
   "Gift from us" (free), settings, cancel and refund are managers only; Stripe connect/disconnect is owner only.
+- At the table (2026-12-08): "Card now (Stripe)" in Dialogs/GiftSell -> `start_till_payment` (a Checkout on the connected
+  account, `data.till`, expires in 30 min) -> QR for the customer's phone or "Pay on this device" (new tab) -> a Timer polls
+  `till_payment_status`; `cancel_till_payment` expires the session. Same `_claim` (kind "till", waiter on the ledger, no bonus).
+- Every paid sale calls `sale_emails`: the customer (email from the dialog or Stripe's customer_details) gets card + invoice,
+  the restaurant gets a note + invoice (never the card code). Checkout has `invoice_creation` on, so Stripe numbers the
+  invoice and its PDF link goes in both emails; cash/terminal sales get a PlanPlate number GC-<date>-<last4>.
 
 ## Menu designer (2026-12-07)
 

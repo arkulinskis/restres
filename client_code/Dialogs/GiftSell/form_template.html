@@ -10,13 +10,32 @@
       <label class="ui-field"><span>For (optional)</span><anvil-component type="TextBox" name="to_box"></anvil-component></label>
       <label class="ui-field"><span>From (optional)</span><anvil-component type="TextBox" name="from_box"></anvil-component></label>
     </div>
-    <label class="ui-field"><span>Email it to (optional)</span><anvil-component type="TextBox" name="email_box" prop:type="email"></anvil-component></label>
+    <label class="ui-field"><span>Customer's email, for the card and the invoice (optional)</span><anvil-component type="TextBox" name="buyer_box" prop:type="email"></anvil-component></label>
+    <label class="ui-field"><span>Email the card to someone else (optional)</span><anvil-component type="TextBox" name="email_box" prop:type="email"></anvil-component></label>
     <label class="ui-field"><span>Message (optional)</span><anvil-component type="TextArea" name="message_box" prop:height="60"></anvil-component></label>
     <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
     <div class="ui-row end">
       <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn"]'></anvil-component>
       <anvil-component type="Button" name="make_button" prop:text="Make the card" prop:role='["btn", "btn-primary"]'></anvil-component>
     </div>
+  </div>
+  <div class="ui-stack pp-gs-pay" anvil:name="pay_box">
+    <anvil-component type="Label" name="pay_amount" prop:role='["pp-gs-amount"]'></anvil-component>
+    <div class="pp-gs-ways">
+      <div class="pp-gs-way">
+        <div class="pp-gs-qr" anvil:dom-node="qr"></div>
+        <p><b>On the customer's phone</b><br><span class="muted small">They scan the code and pay on Stripe's page, with the card or by tapping Apple Pay / Google Pay.</span></p>
+      </div>
+      <div class="pp-gs-way">
+        <anvil-component type="Button" name="here_button" prop:text="Pay on this device" prop:role='["btn", "btn-primary", "ic-lock"]'></anvil-component>
+        <p class="muted small">Opens Stripe's secure page in a new tab: hand the device over and the customer types the card. Come back to this tab after.</p>
+      </div>
+    </div>
+    <div class="pp-gs-wait" role="status" aria-live="polite"><span class="pp-gs-dot" aria-hidden="true"></span><anvil-component type="Label" name="pay_status" prop:text="Waiting for the payment…"></anvil-component></div>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="pay_cancel" prop:text="Cancel the payment" prop:role='["btn"]'></anvil-component>
+    </div>
+    <anvil-component type="Timer" name="pay_timer" prop:interval="0"></anvil-component>
   </div>
   <div class="ui-stack" anvil:name="done_box">
     <div anvil:dom-node="card"></div>

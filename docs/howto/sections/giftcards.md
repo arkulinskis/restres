@@ -10,7 +10,11 @@
 
 **Selling a card at the till (everyone)**
 
-Press **Sell a card at the till**, tap the value, then say how it was paid: **Cash** or **Card terminal**. Add names, an email or a message if you like. PlanPlate makes the card and its code: print it or email it. Managers can also choose **Gift from us** for a card the restaurant gives away.
+Press **Sell a card at the till**, tap the value, then say how it was paid: **Cash** or **Card terminal**. Add names, the customer's email, someone else's email or a message if you like. PlanPlate makes the card and its code: print it or email it. Managers can also choose **Gift from us** for a card the restaurant gives away.
+
+**Card now (Stripe)**: once the restaurant's Stripe is connected, the customer can pay by card right there. Choose **Card now (Stripe)** and press **Take the payment**. Then either the customer scans the QR code and pays on their own phone (card, Apple Pay or Google Pay), or you press **Pay on this device** and hand it over so they can type their card on Stripe's secure page. The dialog waits, and the card appears as soon as the payment is in. **Cancel the payment** closes Stripe's page if they change their mind.
+
+**Emails and invoice**: after every sale (cash, card terminal or Stripe) the customer gets the gift card and an invoice by email, if you typed their email (for Stripe payments, the email they typed on Stripe's page is used too). The restaurant gets an email with the same invoice. Stripe payments also get Stripe's own numbered invoice (a PDF link in both emails).
 
 **Selling online (owner, once)**
 

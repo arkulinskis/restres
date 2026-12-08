@@ -262,19 +262,28 @@ TEXT = {
            "open": "Open the gift card", "show": "Show the card (or its code) when you pay. It works for several visits until it's used up.",
            "buyer_now": "We've sent the card to {e}.", "buyer_later": "We'll send the card to {e} on {d}.",
            "buyer_self": "Here is your gift card. Print it or forward this email to the lucky person.",
-           "bonus": "And a bonus card for you: {v}, to use from {f}{u}."},
+           "bonus": "And a bonus card for you: {v}, to use from {f}{u}.",
+           "inv": "Invoice", "inv_no": "Invoice no.", "inv_date": "Date", "inv_seller": "Sold by", "inv_item": "Gift card",
+           "inv_paid": "Paid", "inv_total": "Total paid", "inv_pdf": "Stripe invoice (PDF)",
+           "how_stripe": "Card (Stripe)", "how_cash": "Cash", "how_terminal": "Card at the restaurant"},
     "fr": {"s_gift": "Une carte-cadeau pour vous de {r}", "s_buyer": "Votre carte-cadeau pour {r}", "h_gift": "Une carte-cadeau pour vous",
            "h_buyer": "Merci pour votre cadeau", "from": "De la part de {n}", "value": "Valeur", "code": "Code", "until": "Valable jusqu'au",
            "open": "Ouvrir la carte-cadeau", "show": "Montrez la carte (ou son code) au moment de payer. Elle sert pour plusieurs visites jusqu'à épuisement.",
            "buyer_now": "Nous avons envoyé la carte à {e}.", "buyer_later": "Nous enverrons la carte à {e} le {d}.",
            "buyer_self": "Voici votre carte-cadeau. Imprimez-la ou transférez ce courriel à l'heureux élu.",
-           "bonus": "Et une carte bonus pour vous : {v}, à utiliser à partir du {f}{u}."},
+           "bonus": "Et une carte bonus pour vous : {v}, à utiliser à partir du {f}{u}.",
+           "inv": "Facture", "inv_no": "Facture n°", "inv_date": "Date", "inv_seller": "Vendu par", "inv_item": "Carte-cadeau",
+           "inv_paid": "Payé", "inv_total": "Total payé", "inv_pdf": "Facture Stripe (PDF)",
+           "how_stripe": "Carte (Stripe)", "how_cash": "Comptant", "how_terminal": "Carte au restaurant"},
     "lv": {"s_gift": "Dāvanu karte jums no {r}", "s_buyer": "Jūsu dāvanu karte: {r}", "h_gift": "Dāvanu karte jums",
            "h_buyer": "Paldies par dāvanu", "from": "No: {n}", "value": "Vērtība", "code": "Kods", "until": "Derīga līdz",
            "open": "Atvērt dāvanu karti", "show": "Parādiet karti (vai tās kodu), kad maksājat. To var izmantot vairākās reizēs, līdz summa beidzas.",
            "buyer_now": "Karti nosūtījām uz {e}.", "buyer_later": "Karti nosūtīsim uz {e} {d}.",
            "buyer_self": "Lūk, jūsu dāvanu karte. Izdrukājiet to vai pārsūtiet šo e-pastu laimīgajam.",
-           "bonus": "Un bonusa karte jums: {v}, izmantojama no {f}{u}."},
+           "bonus": "Un bonusa karte jums: {v}, izmantojama no {f}{u}.",
+           "inv": "Rēķins", "inv_no": "Rēķina nr.", "inv_date": "Datums", "inv_seller": "Pārdevējs", "inv_item": "Dāvanu karte",
+           "inv_paid": "Samaksāts", "inv_total": "Kopā samaksāts", "inv_pdf": "Stripe rēķins (PDF)",
+           "how_stripe": "Karte (Stripe)", "how_cash": "Skaidrā naudā", "how_terminal": "Karte restorānā"},
 }
 
 
@@ -285,8 +294,62 @@ def _t(lang, key, **kw):
     return s
 
 
-def _card_email(card, to, who, extra=""):
-    """who = "recipient" (the card itself) or "buyer" (receipt + card)."""
+def invoice_of(card, how, stripe_inv=None):
+    """The sale as an invoice: {"no", "date", "how", "url", "pdf"}. how = stripe | cash | terminal. stripe_inv = the Stripe
+    invoice Checkout made ({"number", "url", "pdf"}), whose number is used when there is one."""
+    si = stripe_inv or {}
+    made = card["created"] or C.now()
+    return {"no": si.get("number") or "GC-%s-%s" % (made.strftime("%Y%m%d"), card["code"][-4:]),
+            "date": made.date().isoformat(), "how": how, "url": si.get("url") or "", "pdf": si.get("pdf") or ""}
+
+
+def _invoice_html(card, inv, lang):
+    """The invoice as one email paragraph (lines), and the same as plain text."""
+    r = card["restaurant"]
+    amt = money(card["amount"], card["currency"])
+    seller = ", ".join(x for x in (r["name"], r["address"] or "") if x)
+    rows = [(_t(lang, "inv_no"), inv["no"]), (_t(lang, "inv_date"), N.fmt_date(B.parse_date(inv["date"]), lang)),
+            (_t(lang, "inv_seller"), seller), (_t(lang, "inv_item"), amt), (_t(lang, "inv_paid"), _t(lang, "how_" + inv["how"])),
+            (_t(lang, "inv_total"), amt)]
+    html = "<b>%s</b><br>" % N._esc(_t(lang, "inv")) + "<br>".join("%s: %s" % (N._esc(k), N._esc(v)) for k, v in rows)
+    link = inv.get("pdf") or inv.get("url")
+    if link:
+        html += '<br><a href="%s">%s</a>' % (N._esc(link), N._esc(_t(lang, "inv_pdf")))
+    text = _t(lang, "inv") + "\n" + "\n".join("%s: %s" % kv for kv in rows) + (("\n%s: %s" % (_t(lang, "inv_pdf"), link)) if link else "")
+    return html, text
+
+
+def sale_emails(cards, buyer_email, inv, online=False):
+    """After a paid sale: the customer gets the card(s) + the invoice, the restaurant gets a note with the invoice."""
+    main = cards[0]
+    r = main["restaurant"]
+    lang = B.language(r)
+    if buyer_email:
+        try:
+            _card_email(main, buyer_email, "buyer", extra=_bonus_line(cards, lang), invoice=inv)
+        except Exception as e:
+            print("buyer email failed:", e)
+    try:
+        to = r["notify_email"] or r["email"] or (r["owner"]["email"] if r["owner"] is not None else "")
+        if not to:
+            return
+        amt = money(main["amount"], main["currency"])
+        who = main["buyer_name"] or buyer_email or "A customer"
+        line = "%s bought a %s gift card%s%s." % (who, amt, (" for " + main["to_name"]) if main["to_name"] else "",
+                                                 " online" if online else " at the restaurant")
+        if inv["how"] == "stripe":
+            line += " The money is in your Stripe account."
+        ih, it = _invoice_html(main, inv, "en")
+        N._send(to, "Gift card sold%s: %s" % (" online" if online else "", amt),
+                "%s\n\n%s" % (line, it),
+                N._page("A gift card was sold", [N._esc(line), ih],
+                        button=("See your gift cards", "%s/#giftcards/%s" % (N.origin(), urllib.parse.quote(r.get_id(), safe="")))), r)
+    except Exception as e:
+        print("restaurant email failed:", e)
+
+
+def _card_email(card, to, who, extra="", invoice=None):
+    """who = "recipient" (the card itself) or "buyer" (receipt + card, and the invoice when given)."""
     r = card["restaurant"]
     lang = B.language(r)
     esc = N._esc
@@ -311,9 +374,14 @@ def _card_email(card, to, who, extra=""):
     paras.append(esc(_t(lang, "show")))
     if extra:
         paras.append(esc(extra))
+    inv_text = ""
+    if invoice and who == "buyer":
+        ih, inv_text = _invoice_html(card, invoice, lang)
+        paras.append(ih)
     html = N._page(title, paras, facts, (_t(lang, "open"), card_url(card["code"])), footer=esc(terms_text(r, card)))
-    text = "\n\n".join([title] + [p.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", "") for p in paras] +
-                       ["%s: %s" % kv for kv in facts] + [card_url(card["code"]), terms_text(r, card)])
+    plain = [p for p in paras if not (inv_text and p.startswith("<b>%s</b>" % esc(_t(lang, "inv"))))]
+    text = "\n\n".join([title] + [p.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", "") for p in plain] +
+                       ["%s: %s" % kv for kv in facts] + [card_url(card["code"])] + ([inv_text] if inv_text else []) + [terms_text(r, card)])
     N._send(to, subject, text, html, r)
 
 
@@ -545,15 +613,120 @@ def issue_giftcard(rid, data):
     if amount is None:
         return C.fail("Type the card's value (1 to 5000).")
     to_email = str(data.get("to_email") or "").strip()[:200]
-    if to_email and not EMAIL_OK(to_email):
+    buyer_email = str(data.get("buyer_email") or "").strip()[:200] if paid != "free" else ""
+    if (to_email and not EMAIL_OK(to_email)) or (buyer_email and not EMAIL_OK(buyer_email)):
         return C.fail("That email address doesn't look right.")
     card = _make(r, amount, "free" if paid == "free" else "till", by=u, buyer_name=str(data.get("from_name") or "").strip()[:100],
+                 buyer_email=buyer_email,
                  to_name=str(data.get("to_name") or "").strip()[:100], to_email=to_email,
                  message=str(data.get("message") or "").strip()[:300],
                  note={"cash": "Paid in cash", "terminal": "Paid by card at the till", "free": "Given by the restaurant"}[paid])
-    if to_email:
+    if to_email and to_email.lower() != buyer_email.lower():
         send_card(card)
+    elif buyer_email:
+        card["sent_at"] = C.now()  # the buyer gets it with the invoice
+    if paid != "free":  # a sale: the customer (when they gave an email) and the restaurant get the invoice
+        sale_emails([card], buyer_email, invoice_of(card, paid))
     return C.ok(card=view(card, code=True))
+
+
+# ---------------------------------------------------------------- at the table: the customer pays by card on Stripe
+# The waiter starts it from "Sell a card" (paid = "Card now (Stripe)"). It's a normal Stripe Checkout on the restaurant's
+# connected account (a direct charge, like online sales), so no card details ever touch PlanPlate. The customer either
+# scans the QR code and pays on their own phone (Apple Pay / Google Pay work there), or types the card on the waiter's
+# device. The dialog asks till_payment_status every few seconds; the card is made once, by the same _claim as online.
+TILL_MINUTES = 30  # Stripe's shortest Checkout lifetime
+
+
+def till_ready(r):
+    return bool(account(r) and _key())
+
+
+@anvil.server.callable(require_user=True)
+def start_till_payment(rid, data):
+    r = _rest(rid, "staff")
+    if not till_ready(r):
+        return C.fail("Connect the restaurant's Stripe account first (Gift cards, owner).")
+    u = anvil.users.get_user()
+    data = data or {}
+    amount = _cents(data.get("amount"), 100, 500000)
+    if amount is None:
+        return C.fail("Type the card's value (1 to 5000).")
+    to_email = str(data.get("to_email") or "").strip()[:200]
+    buyer_email = str(data.get("buyer_email") or "").strip()[:200]
+    if (to_email and not EMAIL_OK(to_email)) or (buyer_email and not EMAIL_OK(buyer_email)):
+        return C.fail("That email address doesn't look right.")
+    c = cfg(r)
+    token = B.new_token()
+    order = app_tables.gift_orders.add_row(
+        restaurant=r, token=token, session="", account=account(r), amount=amount, currency=c["currency"], status="open",
+        data={"till": True, "by": u.get_id() if u is not None else "", "buyer_name": str(data.get("from_name") or "").strip()[:100], "buyer_email": buyer_email,
+              "to_name": str(data.get("to_name") or "").strip()[:100], "to_email": to_email,
+              "message": str(data.get("message") or "").strip()[:300], "send_on": "", "lang": B.language(r)},
+        cards=[], created=C.now(), updated=C.now())
+    origin = N.origin()
+    name = "Gift card · %s" % r["name"]
+    pi: dict = {"description": "%s (%s, at the restaurant)" % (name, money(amount, c["currency"])),
+                "metadata": {"planplate_order": token}}
+    fee = int(round(amount * _fee_pct() / 100.0))
+    if fee > 0:
+        pi["application_fee_amount"] = fee
+    req = {"mode": "payment", "client_reference_id": token, **({"customer_email": buyer_email} if buyer_email else {}),
+           "line_items": [{"quantity": 1, "price_data": {"currency": c["currency"], "unit_amount": amount,
+                                                         "product_data": {"name": name}}}],
+           "success_url": "%s/#giftcard/%s/done/%s" % (origin, r["slug"], token),
+           "cancel_url": "%s/#giftcard/%s" % (origin, r["slug"]), "metadata": {"planplate_order": token},
+           "payment_intent_data": pi, "invoice_creation": {"enabled": True}, "expires_at": int((C.now() + timedelta(minutes=TILL_MINUTES, seconds=30)).timestamp())}
+    if B.language(r) in ("en", "fr", "lv"):
+        req["locale"] = B.language(r)
+    try:
+        s = stripe("POST", "checkout/sessions", req, account(r))
+    except Exception as e:
+        order["status"] = "failed"
+        return C.fail("Stripe couldn't open the payment page. Try again in a minute. (%s)" % e)
+    order["session"] = s.get("id") or ""
+    return C.ok(token=token, url=s.get("url"), minutes=TILL_MINUTES)
+
+
+def _till_order(r, token):
+    order = app_tables.gift_orders.get(token=str(token or "")) if token else None
+    if order is None or order["restaurant"] != r or not (order["data"] or {}).get("till"):
+        raise anvil.server.PermissionDenied("Not found")
+    return order
+
+
+@anvil.server.callable(require_user=True)
+def till_payment_status(rid, token):
+    """{"state": "paid", "card": ...} | "waiting" | "expired" | "cancelled"."""
+    r = _rest(rid, "staff")
+    order = _till_order(r, token)
+    if order["status"] == "cancelled":
+        return {"ok": True, "state": "cancelled"}
+    cards = settle(order)
+    if not cards:
+        return {"ok": True, "state": "expired" if order["status"] == "expired" else "waiting"}
+    return {"ok": True, "state": "paid", "card": view(cards[0], code=True), "emailed": cards[0]["buyer_email"] or ""}
+
+
+@anvil.server.callable(require_user=True)
+def cancel_till_payment(rid, token):
+    """The customer changed their mind: close the Stripe page so it can't be paid any more (unless it already was)."""
+    r = _rest(rid, "staff")
+    order = _till_order(r, token)
+    cards = settle(order)
+    if cards:
+        return {"ok": True, "state": "paid", "card": view(cards[0], code=True), "emailed": cards[0]["buyer_email"] or ""}
+    if order["status"] == "open" and order["session"]:
+        try:
+            stripe("POST", "checkout/sessions/%s/expire" % urllib.parse.quote(order["session"]), None, order["account"])
+        except Exception as e:  # already expired, or paid this very second: check once more
+            print("expire failed:", e)
+            cards = settle(order)
+            if cards:
+                return {"ok": True, "state": "paid", "card": view(cards[0], code=True), "emailed": cards[0]["buyer_email"] or ""}
+    order["status"] = "cancelled"
+    order["updated"] = C.now()
+    return {"ok": True, "state": "cancelled"}
 
 
 def EMAIL_OK(s):
@@ -729,7 +902,7 @@ def start_gift_checkout(slug, data):
                                                          "product_data": {"name": name}}}],
            "success_url": "%s/#giftcard/%s/done/%s" % (origin, r["slug"], token),
            "cancel_url": "%s/#giftcard/%s" % (origin, r["slug"]), "metadata": {"planplate_order": token},
-           "payment_intent_data": pi}
+           "payment_intent_data": pi, "invoice_creation": {"enabled": True}}
     lang = str(data.get("lang") or "")
     if lang in ("en", "fr", "lv"):
         req["locale"] = lang
@@ -759,14 +932,17 @@ def _claim(order_id, pi_id):
     r = order["restaurant"]
     d = order["data"] or {}
     send_on = B.parse_date(d.get("send_on")) if d.get("send_on") else None
-    card = _make(r, order["amount"], "online", buyer_name=d.get("buyer_name", ""), buyer_email=d.get("buyer_email", ""),
-                 to_name=d.get("to_name", ""), to_email=d.get("to_email", ""), message=d.get("message", ""), send_on=send_on,
-                 stripe_pi=pi_id or "", order=order["token"], note="Paid online")
+    till = bool(d.get("till"))
+    by = app_tables.users.get_by_id(d["by"]) if till and d.get("by") else None
+    card = _make(r, order["amount"], "till" if till else "online", by=by, buyer_name=d.get("buyer_name", ""),
+                 buyer_email=d.get("buyer_email", ""), to_name=d.get("to_name", ""), to_email=d.get("to_email", ""),
+                 message=d.get("message", ""), send_on=send_on, stripe_pi=pi_id or "", order=order["token"],
+                 note="Paid by card (Stripe) at the restaurant" if till else "Paid online")
     if order["currency"] != card["currency"]:
         card["currency"] = order["currency"]
     cards = [card]
     b = cfg(r)["bonus"]
-    if b and b.get("on"):
+    if b and b.get("on") and not till:  # the bonus offer is for online sales (like cash sales at the till, none here)
         bought = order["created"]
         start, end = B.parse_date(b["from"]), B.parse_date(b["to"])
         when = B.local_now(r).date() if bought is None else bought.date()
@@ -801,6 +977,18 @@ def settle(order):
         if s.get("status") == "expired":
             order["status"] = "expired"
         return []
+    d = dict(order["data"] or {})
+    if not d.get("buyer_email"):
+        d["buyer_email"] = str((s.get("customer_details") or {}).get("email") or "")[:200]
+    inv = s.get("invoice")
+    if inv and not d.get("invoice"):
+        try:
+            iv = inv if isinstance(inv, dict) else stripe("GET", "invoices/" + urllib.parse.quote(inv), None, order["account"])
+            d["invoice"] = {"number": iv.get("number") or "", "url": iv.get("hosted_invoice_url") or "", "pdf": iv.get("invoice_pdf") or ""}
+        except Exception as e:
+            print("invoice lookup failed:", e)
+    if d != (order["data"] or {}):
+        order["data"] = d
     pi = s.get("payment_intent")
     cards, new = _claim(order.get_id(), pi if isinstance(pi, str) else (pi or {}).get("id", ""))
     if new:
@@ -811,28 +999,12 @@ def settle(order):
 def _after_sale(order, cards):
     d = order["data"] or {}
     main = cards[0]
-    lang = B.language(main["restaurant"])
-    try:
-        _card_email(main, d.get("buyer_email"), "buyer", extra=_bonus_line(cards, lang))
-    except Exception as e:
-        print("buyer email failed:", e)
-    if main["to_email"] and main["to_email"].lower() != (d.get("buyer_email") or "").lower():
+    buyer = d.get("buyer_email") or ""
+    if main["to_email"] and main["to_email"].lower() != buyer.lower():
         send_card(main)
-    else:
+    elif buyer:
         main["sent_at"] = C.now()  # the buyer has it
-    try:
-        r = main["restaurant"]
-        to = r["notify_email"] or r["email"] or (r["owner"]["email"] if r["owner"] is not None else "")
-        if to:
-            N._send(to, "Gift card sold online: %s" % money(main["amount"], main["currency"]),
-                    "%s bought a %s gift card%s." % (d.get("buyer_name"), money(main["amount"], main["currency"]),
-                                                    (" for " + main["to_name"]) if main["to_name"] else ""),
-                    N._page("A gift card was sold", [N._esc("%s bought a %s gift card%s. The money is in your Stripe account." %
-                                                            (d.get("buyer_name"), money(main["amount"], main["currency"]),
-                                                             (" for " + main["to_name"]) if main["to_name"] else ""))],
-                            button=("See your gift cards", "%s/#giftcards/%s" % (N.origin(), urllib.parse.quote(r.get_id(), safe="")))), r)
-    except Exception as e:
-        print("restaurant email failed:", e)
+    sale_emails(cards, buyer, invoice_of(main, "stripe", d.get("invoice")), online=not d.get("till"))
 
 
 def _settle_open(r=None, limit=20):

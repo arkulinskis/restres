@@ -1428,8 +1428,17 @@ def g_stripe(method, path, data=None, account_id=None):
         sid = "cs_test_%d" % len(GS["sessions"])
         GS["sessions"][sid] = {"id": sid, "payment_status": "unpaid", "status": "open", "payment_intent": None}
         return {"id": sid, "url": "https://checkout.stripe.com/c/pay/" + sid}
+    if path.startswith("checkout/sessions/") and path.endswith("/expire"):
+        sess = GS["sessions"][path.split("/")[-2]]
+        if sess["payment_status"] == "paid":
+            raise RuntimeError("Stripe said no (400).")
+        sess["status"] = "expired"
+        return sess
     if path.startswith("checkout/sessions/"):
         return GS["sessions"][path.split("/")[-1]]
+    if path.startswith("invoices/"):
+        return {"id": path.split("/")[-1], "number": "GB-0001", "hosted_invoice_url": "https://invoice.stripe.com/i/x",
+                "invoice_pdf": "https://pay.stripe.com/invoice/x/pdf"}
     if path.startswith("accounts/"):
         return {"id": path.split("/")[-1], "default_currency": "cad"}
     if path == "refunds":
@@ -1514,10 +1523,11 @@ ck = ok(call("start_gift_checkout", "gift-bistro", {"amount": "200", "buyer_name
 m, path, sent, acct = GS["calls"][-1]
 assert path == "checkout/sessions" and acct == "acct_test123", "a direct charge on the restaurant's account"
 assert sent["line_items"][0]["price_data"]["unit_amount"] == 20000 and sent["line_items"][0]["price_data"]["currency"] == "cad"
+assert sent["invoice_creation"] == {"enabled": True}, "Stripe makes a real invoice for the buyer"
 assert "payment_intent_data" in sent and "application_fee_amount" not in sent["payment_intent_data"], "no PlanPlate fee by default"
 order = T.gift_orders.get(session=ck["url"].split("/")[-1])
 assert call("gift_order_status", order["token"])["state"] == "waiting"
-GS["sessions"][order["session"]].update(payment_status="paid", status="complete", payment_intent="pi_123")
+GS["sessions"][order["session"]].update(payment_status="paid", status="complete", payment_intent="pi_123", invoice="in_1")
 n_mail = len(anvil.email.OUTBOX)
 st = call("gift_order_status", order["token"])
 assert st["state"] == "paid" and len(st["cards"]) == 2, st
@@ -1526,6 +1536,8 @@ assert main["amount"] == 20000 and main["balance_text"] == "$200" and main["kind
 assert bonus["kind"] == "bonus" and bonus["amount"] == 3000 and bonus["state"] == "later", "2 x $15 bonus, usable after the offer"
 mails = anvil.email.OUTBOX[n_mail:]
 assert [x["to"] for x in mails] == ["bea@example.com", "gift.owner@example.com"], "buyer + restaurant now; Ray on the chosen day"
+assert "GB-0001" in mails[0]["text"] and "invoice/x/pdf" in mails[0]["html"] and "Invoice no." in mails[0]["text"], "the buyer's email has the invoice"
+assert "GB-0001" in mails[1]["text"] and "online" in mails[1]["subject"], "the restaurant's email has the invoice"
 assert st == call("gift_order_status", order["token"]), "the thank-you page can be reloaded: no second card"
 assert len(T.gift_cards.search(order=order["token"])) == 2
 anvil.server.ENDPOINTS["/stripe/giftcards"]()  # an empty webhook call is harmless
@@ -1563,9 +1575,44 @@ assert till["kind"] == "till" and till["balance"] == 5000 and till["code_text"].
 assert T.gift_ledger.search(card=T.gift_cards.get(code=till["code"]))[0]["by"] == g_staff
 ok(call("redeem_giftcard", grid, till["code"], 50))
 assert bad(call("redeem_giftcard", grid, till["code"], 1))["error"] == "This card is used up."
+n_mail = len(anvil.email.OUTBOX)
+t2 = ok(call("issue_giftcard", grid, {"amount": 40, "paid": "terminal", "buyer_email": "cara@example.com"}))["card"]
+mails = anvil.email.OUTBOX[n_mail:]
+assert [x["to"] for x in mails] == ["cara@example.com", "gift.owner@example.com"], "till sale: customer + restaurant get the invoice"
+assert GC.pretty(t2["code"]) in mails[0]["text"] and "Card at the restaurant" in mails[0]["text"] and "Invoice" in mails[1]["text"]
+assert "at the restaurant" in mails[1]["text"] and t2["code"] not in mails[1]["text"], "the restaurant's note doesn't carry the card code"
+n_mail = len(anvil.email.OUTBOX)
+ok(call("issue_giftcard", grid, {"amount": 40, "paid": "cash"}))
+assert [x["to"] for x in anvil.email.OUTBOX[n_mail:]] == ["gift.owner@example.com"], "no customer email: only the restaurant"
+# at the table: the customer pays by card on Stripe (QR on their phone, or on the waiter's device)
+tp = ok(call("start_till_payment", grid, {"amount": "60", "to_name": "Kim"}))
+m, path, sent, acct = GS["calls"][-1]
+assert path == "checkout/sessions" and acct == "acct_test123" and "customer_email" not in sent and sent["invoice_creation"]["enabled"]
+assert sent["expires_at"] > 0 and tp["url"].startswith("https://checkout.stripe.com/")
+assert ok(call("till_payment_status", grid, tp["token"]))["state"] == "waiting"
+as_user(g_out)
+assert denied("till_payment_status", grid, tp["token"]) and denied("start_till_payment", grid, {"amount": 60})
+as_user(g_staff)
+o3 = T.gift_orders.get(token=tp["token"])
+GS["sessions"][o3["session"]].update(payment_status="paid", status="complete", payment_intent="pi_t1", invoice="in_2",
+                                     customer_details={"email": "kim.buyer@example.com"})
+n_mail = len(anvil.email.OUTBOX)
+st3 = ok(call("till_payment_status", grid, tp["token"]))
+assert st3["state"] == "paid" and st3["card"]["kind"] == "till" and st3["card"]["amount"] == 6000 and st3["emailed"] == "kim.buyer@example.com"
+mails = anvil.email.OUTBOX[n_mail:]
+assert [x["to"] for x in mails] == ["kim.buyer@example.com", "gift.owner@example.com"], "the email typed on Stripe gets the card + invoice"
+assert "GB-0001" in mails[0]["text"] and "Stripe" in mails[1]["text"]
+assert T.gift_ledger.search(card=T.gift_cards.get(code=st3["card"]["code"]))[0]["by"] == g_staff, "the waiter is on the ledger"
+assert ok(call("till_payment_status", grid, tp["token"]))["card"]["code"] == st3["card"]["code"] and len(anvil.email.OUTBOX) == n_mail + 2
+# cancel: the Stripe page is closed
+tp2 = ok(call("start_till_payment", grid, {"amount": 25, "buyer_email": "x@example.com"}))
+assert GS["calls"][-1][2]["customer_email"] == "x@example.com"
+assert ok(call("cancel_till_payment", grid, tp2["token"]))["state"] == "cancelled" and GS["calls"][-1][1].endswith("/expire")
+assert call("till_payment_status", grid, tp2["token"])["state"] == "cancelled"
+bad(call("start_till_payment", grid, {"amount": 0}))
 as_user(g_owner)
 G2 = call("get_giftcards", grid)
-assert G2["totals"]["count"] == 2 and G2["totals"]["sold"] == "$250" and G2["totals"]["used"] == "$134.50" and G2["totals"]["left"] == "$115.50"
+assert G2["totals"]["count"] == 5 and G2["totals"]["sold"] == "$390" and G2["totals"]["used"] == "$134.50" and G2["totals"]["left"] == "$255.50", G2["totals"]
 assert call("get_giftcards", grid, "ray")["cards"][0]["last4"] == code[-4:]
 det = ok(call("get_giftcard_detail", grid, main["id"]))["card"]
 assert [h["kind"] for h in det["history"]] == ["used", "sold"] and det["refundable"] is False
