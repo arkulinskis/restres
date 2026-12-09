@@ -44,6 +44,28 @@ def special_text(sp, T):
     return "★ %s: %s%s" % (T("spBooked"), sp.get("title") or "", (", " + sp["price"]) if sp.get("price") else "")
 
 
+def room_changes(tables, setup):
+    """What the waiters change for a room set-up, compared with the standard layout (same sentences as
+    Booking.room_changes on the server)."""
+    if not setup:
+        return []
+    by = {t["id"]: t for t in tables}
+    removed = [i for i in (setup.get("removed") or []) if i in by]
+    out = ["Take %s out of the room." % by[i]["name"] for i in removed]
+    for g in setup.get("groups") or []:
+        ids = [i for i in (g.get("tables") or []) if i in by and i not in removed]
+        if len(ids) >= 2:
+            out.append("Push %s together (%d seats)%s." % (" + ".join(by[i]["name"] for i in ids), int(g.get("seats") or 0),
+                                                           (", “%s”" % g["label"]) if g.get("label") else ""))
+    for tid, pos in (setup.get("layout") or {}).items():
+        t = by.get(tid)
+        if t is None or tid in removed or not pos:
+            continue
+        if abs(float(pos[0]) - float(t["x"])) > 2 or abs(float(pos[1]) - float(t["y"])) > 2:
+            out.append("Move %s to its new place on the plan." % t["name"])
+    return out
+
+
 def time_input(*boxes):
     """Give TextBoxes the browser's time picker (Anvil's TextBox has no "time" type)."""
     for box in boxes:
@@ -51,6 +73,18 @@ def time_input(*boxes):
         el = node if node.tagName == "INPUT" else node.querySelector("input")
         if el is not None:
             el.setAttribute("type", "time")
+
+
+def rooms_html(rooms):
+    """The room changes for the waiters on a day (Portal.room_notes, Today / Reservations): HTML, or "" when none."""
+    esc = window.PP.esc
+    out = []
+    for n in rooms or []:
+        if not n.get("changes"):
+            continue
+        out.append('<div class="pp-roomnote-one"><b>%s</b> <span class="muted">%s</span><ol class="pp-changes-list">%s</ol></div>' % (
+            esc(n.get("label") or "Special room"), esc(n.get("when") or ""), "".join("<li>%s</li>" % esc(c) for c in n["changes"])))
+    return "".join(out)
 
 
 def html_class(name, on=True):

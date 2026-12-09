@@ -10,6 +10,14 @@
         </div>
       </section>
 
+      <section class="pp-approvals" anvil:name="cancels">
+        <div class="pp-sec-head" style="margin-top:0"><h2><i class="ic ic-x"></i> Cancellation requests</h2><anvil-component type="Label" name="cancel_count" prop:role='["muted", "small"]'></anvil-component></div>
+        <p class="ui-hint" style="margin-top:-6px">These guests asked to cancel close to their visit, or for a large group. The table stays booked until you cancel it here (or keep it). The guest gets an email either way.</p>
+        <div class="pp-ap-grid">
+          <anvil-component type="RepeatingPanel" name="cancels_panel" prop:item_template="PlanPlate_2_0.Items.CancelCard" prop:role='["contents"]'></anvil-component>
+        </div>
+      </section>
+
       <div anvil:name="day_head">
         <div class="pp-daybar">
           <anvil-component type="Button" name="prev_button" prop:text="Previous day" prop:role='["btn", "btn-icon", "ic-left"]'></anvil-component>
@@ -25,6 +33,10 @@
           <anvil-component type="Label" name="peak_label"></anvil-component>
         </div>
         <anvil-component type="RepeatingPanel" name="events_panel" prop:item_template="PlanPlate_2_0.Items.DayEvent"></anvil-component>
+        <section class="ui-card pp-roomnote" anvil:name="rooms_card">
+          <div class="pp-box-hd"><h3><i class="ic ic-grid"></i> Room changes this day</h3></div>
+          <div anvil:dom-node="rooms"></div>
+        </section>
         <section class="ui-card pp-waitlist" anvil:name="wait_card">
           <div class="pp-box-hd"><h3><i class="ic ic-clock"></i> Waitlist</h3>
             <anvil-component type="Label" name="wait_count" prop:role='["badge"]'></anvil-component><span class="ui-spacer"></span>

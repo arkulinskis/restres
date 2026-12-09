@@ -1,0 +1,49 @@
+---
+custom_component: true
+toolbox_item:
+  title: Room editor
+  group: PlanPlate
+help_text: |
+  The room for a special day, a special period or an event: drag tables, push them together, take them out. Every
+  change saves by itself (a second after the last tap) through the save function given to start(). Under the plan:
+  the list of changes the waiters make compared with the standard layout (pp.room_changes), printable.
+---
+<div class="pp-room">
+  <div class="pp-room-plan pp-print-area">
+    <anvil-component type="Label" name="title_label" prop:role='["sec-title"]'></anvil-component>
+    <anvil-component type="Label" name="when_label" prop:role='["strong"]'></anvil-component>
+    <anvil-component type="Label" name="meta_label" prop:role='["muted", "small"]'></anvil-component>
+    <anvil-component type="PlanPlate_2_0.Components.FloorPlan" name="floor"></anvil-component>
+    <div class="ui-card pp-changes">
+      <h3 class="pp-changes-h">What the waiters change</h3>
+      <anvil-component type="Label" name="changes_none" prop:role='["muted", "small"]' prop:text="Nothing: this is the standard layout."></anvil-component>
+      <ol class="pp-changes-list" anvil:dom-node="changes_list"></ol>
+    </div>
+    <anvil-component type="Label" name="notes_label" prop:role='["small"]'></anvil-component>
+  </div>
+  <div class="ui-card pp-side pp-noprint">
+    <div class="ui-seg" role="group" aria-label="Floor plan tool">
+      <button type="button" anvil:name="m_move" data-mode="move" anvil:on-dom:click="self.mode_click">Move</button>
+      <button type="button" anvil:name="m_group" data-mode="group" anvil:on-dom:click="self.mode_click">Push together</button>
+      <button type="button" anvil:name="m_out" data-mode="out" anvil:on-dom:click="self.mode_click">Take out</button>
+    </div>
+    <anvil-component type="Label" name="mode_help" prop:role='["muted", "small"]'></anvil-component>
+    <div class="pp-group-form" anvil:name="group_form">
+      <anvil-component type="Label" name="group_names" prop:role='["strong", "small"]'></anvil-component>
+      <div class="pp-split">
+        <label class="ui-field"><span>Seats</span><anvil-component type="TextBox" name="g_seats" prop:type="number"></anvil-component></label>
+        <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="g_label" prop:placeholder="Head table"></anvil-component></label>
+      </div>
+      <anvil-component type="Button" name="make_group_button" prop:text="Make one table" prop:role='["btn", "btn-primary", "btn-sm", "btn-block", "ic-join"]'></anvil-component>
+    </div>
+    <anvil-component type="Label" name="capacity_label" prop:role='["small"]'></anvil-component>
+    <anvil-component type="RepeatingPanel" name="groups_panel" prop:item_template="PlanPlate_2_0.Items.GroupRow"></anvil-component>
+    <anvil-component type="Label" name="removed_label" prop:role='["muted", "small"]'></anvil-component>
+    <anvil-component type="Label" name="status_label" prop:role='["pp-autosave"]' prop:text="Changes save by themselves."></anvil-component>
+    <div class="ui-row">
+      <anvil-component type="Button" name="standard_button" prop:text="Back to the standard layout" prop:role='["btn", "btn-sm"]'></anvil-component>
+      <anvil-component type="Button" name="print_button" prop:text="Print" prop:role='["btn", "btn-ghost", "btn-sm", "ic-print"]'></anvil-component>
+    </div>
+    <anvil-component type="Timer" name="save_timer" prop:interval="0"></anvil-component>
+  </div>
+</div>

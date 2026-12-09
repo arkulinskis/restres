@@ -1,0 +1,24 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="pp-book pp-giftshop pp-ticketview">
+      <div class="pp-sheet">
+        <div class="ui-card pp-panel" anvil:name="missing_card">
+          <anvil-component type="Label" name="missing_title" prop:role='["card-title"]'></anvil-component>
+          <anvil-component type="Label" name="missing_text" prop:role='["muted"]'></anvil-component>
+        </div>
+        <div class="ui-card pp-panel pp-ticket" anvil:name="ticket_card">
+          <anvil-component type="Label" name="rest_label" prop:role='["pp-bhead-kind"]'></anvil-component>
+          <anvil-component type="Label" name="title_label" prop:role='["sec-title"]'></anvil-component>
+          <anvil-component type="Label" name="when_label" prop:role='["strong"]'></anvil-component>
+          <div class="pp-tix-done"><div class="pp-gs-qr" anvil:dom-node="qr"></div>
+            <div><anvil-component type="Label" name="code_label" prop:role='["pp-tix-code"]'></anvil-component>
+              <anvil-component type="Label" name="guests_label" prop:role='["strong"]'></anvil-component>
+              <anvil-component type="Label" name="state_label" prop:role='["badge"]'></anvil-component></div></div>
+          <anvil-component type="Label" name="menu_label" prop:role='["muted", "pp-prewrap"]'></anvil-component>
+          <anvil-component type="Label" name="show_label" prop:role='["muted", "small"]'></anvil-component>
+          <anvil-component type="Button" name="checkin_button" prop:role='["btn", "btn-primary", "ic-check"]' prop:visible="false"></anvil-component>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

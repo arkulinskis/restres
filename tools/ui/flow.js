@@ -186,7 +186,7 @@
     await until(() => !dialog(), 'closed');
 
     await page('#hours/' + rid, () => $$('.pp-day').length > 20);
-    ok($$('.pp-pc').length >= 2, 'hours: periods and the month calendar');
+    ok($$('.pp-pc').length >= 1 && vis($('.pp-spnote')), 'hours: regular hours, the month calendar, and the way to special days');
     await page('#tables/' + rid, () => $$('.pp-floor .tb').length >= 9);
     ok(true, 'tables: the floor plan draws every table');
     $$('.pp-floor .tb')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10, pointerId: 1 }));
@@ -201,7 +201,7 @@
     ok(/fits|Push|Move|No room|Closed/.test($('.pp-bigparty').textContent), 'tables: "Try a big party" says how PlanPlate would seat 8');
     await page('#events/' + rid, () => $$('.pp-ec').length >= 1);
     btn('.pp-ec', 'Set up the room') ? btn('.pp-ec', 'Set up the room').click() : btn('.pp-ec', 'Room').click();
-    await until(() => $$('.pp-setup .pp-floor .tb').length >= 9, 'room set-up');
+    await until(() => $$('.pp-room .pp-floor .tb').length >= 9, 'room set-up');
     ok(true, 'events: an event room set-up opens on the floor plan');
     await page('#dishes/' + rid, () => $$('.pp-eddish').length > 5);
     ok(true, 'menu editor: sections and dishes');
@@ -219,21 +219,34 @@
     ok(true, 'menu designer: the made menu goes onto the guest menu as a menu file');
     btn('.pp-mc', 'A4 page').click();
     await until(() => { const c = $('.pp-mc-prev canvas'); return c.height > c.width; }, 'back to A4');
-    // special menu days: added on the Menu tab, shown on the booking form, which asks for "I understand"
-    await page('#dishes/' + rid, () => $$('.pp-eddish').length > 5);
-    btn('.pp-menued', 'Add a special menu day').click();
-    await until(() => dialog() && /Add a special menu day/.test(dialog().textContent), 'the special menu dialog');
+    // special days & periods (the setting above the tabs): a special day with a set menu, its room, then the booking form
+    await page('#special/' + rid, () => $('.pp-special') && $$('.pp-day').length > 20);
+    ok(vis($('.pp-specbar')) && $('.pp-specbar-link').classList.contains('on'), 'special days: the bar above the tabs leads here');
+    btn('.pp-special', 'Add a special day').click();
+    await until(() => dialog() && /Add a special day/.test(dialog().textContent), 'the special day dialog');
     const spd = new Date(); spd.setDate(spd.getDate() + 9);
     while (spd.getDay() !== 5) spd.setDate(spd.getDate() + 1);  // a Friday (the demo is open), 9+ days out
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const spIso = spd.getFullYear() + '-' + String(spd.getMonth() + 1).padStart(2, '0') + '-' + String(spd.getDate()).padStart(2, '0');
-    const din = $$('.anvil-modal-content input').filter(vis);
-    type(din[0], 'Flow tasting night');
-    type(din[1], spd.getDate() + ' ' + MON[spd.getMonth()] + ' ' + spd.getFullYear());
-    type($$('.anvil-modal-content textarea').filter(vis)[0], 'Five courses, set menu only.');
+    const din = $$('.anvil-modal-content input').filter((x) => vis(x) && x.type !== 'checkbox');
+    type(din[0], spd.getDate() + ' ' + MON[spd.getMonth()] + ' ' + spd.getFullYear());
+    type(din[2], 'Flow tasting night');
+    $$('.anvil-modal-content .pp-menufields input[type=checkbox]').find(vis).click();
+    await until(() => $$('.anvil-modal-content .pp-menufields textarea').some(vis), 'the set menu fields');
+    const mf = $$('.anvil-modal-content .pp-menufields input').filter((x) => vis(x) && x.type !== 'checkbox' && x.type !== 'time');
+    type(mf[0], 'Flow tasting night');
+    type($$('.anvil-modal-content .pp-menufields textarea').filter(vis)[0], 'Five courses, set menu only.');
     btn('.anvil-modal-content', 'Save').click();
-    await until(() => !dialog() && $$('.pp-smrow').some((x) => /Flow tasting night/.test(x.textContent)), 'the special menu is listed');
-    ok(/all day/.test($$('.pp-smrow').find((x) => /Flow tasting night/.test(x.textContent)).textContent), 'menu tab: a special menu day is added (all day)');
+    await until(() => !dialog() && $$('.pp-spi').some((x) => /Flow tasting night/.test(x.textContent)), 'the special day is listed');
+    const spRow = () => $$('.pp-spi').find((x) => /Flow tasting night/.test(x.textContent));
+    ok(/Set menu: Flow tasting night/.test(spRow().textContent) && /Usual hours/.test(spRow().textContent), 'special days: a day with a set menu and the usual hours is added');
+    Array.from(spRow().querySelectorAll('button')).find((x) => vis(x) && x.textContent.trim() === 'Room').click();
+    await until(() => $$('.pp-room .pp-floor .tb').length >= 9, 'the special day room editor');
+    ok(/What the waiters change/.test($('.pp-room').textContent), 'special days: the room editor shows what the waiters change');
+    btn('.pp-special', 'Special days & periods').click();
+    await until(() => spRow(), 'back to the list');
+    await page('#dishes/' + rid, () => $$('.pp-eddish').length > 5);
+    ok(/Flow tasting night/.test($('#special-menus').parentElement.textContent), 'menu tab: the set menu shows in the read-only list of coming set menus');
     await page('#book/maison-lumiere', () => $$('.pp-pd').length > 20, 'booking form (special menu)');
     const spDay = await until(() => {
       const d = $('.pp-pd[data-key="' + spIso + '"]');
@@ -261,13 +274,12 @@
     (btn('.pp-panel', 'Book table') || btn('.pp-panel', 'Send request')).click();
     await until(() => vis($('.pp-done')), 'booked on the special day', 40000);
     ok(/Special menu: Flow tasting night/.test($('.pp-done').textContent), 'booking form: booked, and the done page repeats the special menu');
-    await page('#dishes/' + rid, () => $$('.pp-smrow').length);
-    const smr = $$('.pp-smrow').find((x) => /Flow tasting night/.test(x.textContent));
-    Array.from(smr.querySelectorAll('button')).filter(vis).pop().click();
-    await until(() => dialog() && btn('.anvil-modal-content', 'Delete'), 'delete confirm');
-    btn('.anvil-modal-content', 'Delete').click();
-    await until(() => !$$('.pp-smrow').some((x) => /Flow tasting night/.test(x.textContent)), 'special menu deleted');
-    ok(true, 'menu tab: the special menu day is deleted');
+    await page('#special/' + rid, () => $$('.pp-spi').length);
+    Array.from($$('.pp-spi').find((x) => /Flow tasting night/.test(x.textContent)).querySelectorAll('button')).filter(vis).pop().click();
+    await until(() => dialog() && btn('.anvil-modal-content', 'Remove'), 'remove confirm');
+    btn('.anvil-modal-content', 'Remove').click();
+    await until(() => !$$('.pp-spi').some((x) => /Flow tasting night/.test(x.textContent)), 'special day removed');
+    ok(true, 'special days: the special day is removed');
     await page('#gallery/' + rid, () => $('.pp-gallery') && $$('.pp-lay').length);
     ok(/Stored/.test(document.body.textContent), 'gallery: the photo storage is shown');
     ok($$('.pp-lay').length === 8, 'gallery: eight layouts to choose from');
@@ -317,11 +329,15 @@
     ok(vis($('.pp-gv-staff')), 'gift card page: the QR code, and staff can take money off it');
     await page('#giftcard/maison-lumiere', () => $('.pp-giftshop'));
     ok(/on sale online|Amount/.test(document.body.textContent), 'gift card shop opens');
+    await page('#tickets/maison-lumiere/nope', () => $('.pp-eventshop') && /Event not found/.test(document.body.textContent));
+    ok(true, 'event ticket shop: opens, and says when the event does not exist');
+    await page('#ticket/NOPE', () => $('.pp-ticketview') && /Ticket not found/.test(document.body.textContent));
+    ok(true, 'ticket page: opens, and says when the code is wrong');
     await page('#share/' + rid, () => $$('.pp-qr svg').length >= 2);
     const shareText = ($('.pp-share') || document.body).textContent;
     ok(/Links to share/.test(shareText) && !/embed\.js/.test(shareText), 'share: QR codes and links (codes moved to Elements): ' + ascii(shareText.replace(/\s+/g, ' ')).slice(0, 160));
     await page('#settings/' + rid, () => $('.pp-set'));
-    ok($$('.pp-rule').length >= 6, 'settings: the booking rules');
+    ok($$('.pp-rule').length >= 9 && /Cancellations/.test($('#st-cancel').textContent) && /seats taken/.test($('#st-approval').textContent), 'settings: booking rules, auto-confirm in seats, cancellations');
     say('PASSED');
     return { ok: true, log: log };
   } catch (e) {

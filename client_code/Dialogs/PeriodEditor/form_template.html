@@ -2,11 +2,11 @@
   <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]'></anvil-component>
   <div class="ui-stack">
     <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="name_box" prop:placeholder="e.g. Summer 2026"></anvil-component></label>
-    <div class="pp-split">
+    <div class="pp-split" anvil:name="dates_box">
       <label class="ui-field"><span>From</span><anvil-component type="DatePicker" name="start_picker" prop:format="D MMM YYYY"></anvil-component></label>
       <label class="ui-field"><span>Until</span><anvil-component type="DatePicker" name="end_picker" prop:format="D MMM YYYY"></anvil-component></label>
     </div>
-    <span class="ui-hint">Leave both empty for hours that always apply.</span>
+    <span class="ui-hint">These hours apply all year. For weeks with different hours, add a special period on Special days &amp; periods.</span>
     <div>
       <div class="ui-row"><b class="small">Weekly hours</b><span class="ui-spacer"></span>
         <anvil-component type="Button" name="copy_button" prop:text="Copy Monday to every day" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component></div>

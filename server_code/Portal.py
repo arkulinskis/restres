@@ -79,9 +79,25 @@ def _pending(r):
     return [x for x in app_tables.reservations.search(restaurant=r, status="pending") if x["date"] >= today]
 
 
+def _cancel_requests(r):
+    """Upcoming bookings whose guest asked to cancel and staff haven't processed yet (Booking.cancel_needs_staff)."""
+    today = B.local_now(r).date()
+    rows = app_tables.reservations.search(restaurant=r, date=q.greater_than_or_equal_to(today), status=q.any_of(*B.ACTIVE))
+    return [x for x in rows if B.history_flags(x)["cancel_request"]]
+
+
+def _draft(r):
+    """Changes saved as you type but not published yet: {"settings": {...}, "site": {...}} ({} while the column is missing)."""
+    d = B.col(r, "draft")
+    return dict(d) if isinstance(d, dict) else {}
+
+
 def _nav(r):
-    return {"restaurant": {"id": r.get_id(), "name": r["name"], "slug": r["slug"], "pending": len(_pending(r)),
-                           "role": _role(r, _user())},
+    from . import Special
+    role = _role(r, _user())
+    return {"restaurant": {"id": r.get_id(), "name": r["name"], "slug": r["slug"], "pending": len(_pending(r)) + len(_cancel_requests(r)),
+                           "role": role, "draft": bool(_draft(r)) and ROLES.get(role, 0) >= ROLES["manager"],
+                           "special": Special.next_special(r)},
             "restaurants": [{"id": x.get_id(), "name": x["name"]} for x in _mine()]}
 
 
@@ -132,6 +148,10 @@ def get_alerts():
             items.append({"restaurant_id": r.get_id(), "restaurant": r["name"], "id": x.get_id(), "name": x["name"],
                           "date": B.iso(x["date"]), "time": B.hm(x["start_min"]), "party": int(x["party"] or 0),
                           "created": B.iso(x["created"])})
+        for x in _cancel_requests(r):
+            items.append({"restaurant_id": r.get_id(), "restaurant": r["name"], "id": x.get_id(), "name": x["name"],
+                          "date": B.iso(x["date"]), "time": B.hm(x["start_min"]), "party": int(x["party"] or 0),
+                          "created": B.iso(x["updated"]), "kind": "cancel"})
     items.sort(key=lambda i: (i["date"], i["time"]))
     return {"pending": len(items), "items": items[:20]}
 
@@ -242,10 +262,15 @@ def delete_restaurant(rid, confirm_name):
         return {"ok": False, "error": "Type the restaurant's name exactly to confirm."}
     for table in (app_tables.reservations, app_tables.periods, app_tables.special_days, app_tables.dining_tables, app_tables.table_joins,
                   app_tables.members, app_tables.menu_items, app_tables.menu_sections, app_tables.specials, app_tables.posts,
-                  app_tables.events, app_tables.sites, app_tables.photos, app_tables.guests, app_tables.menu_files,
-                  app_tables.menu_backgrounds, app_tables.special_menus):
+                  app_tables.events, app_tables.sites, app_tables.photos, app_tables.guests, app_tables.menu_files):
         for row in list(table.search(restaurant=r)):
             row.delete()
+    for name in ("menu_backgrounds", "event_tickets", "gift_orders"):  # newer tables: skipped while the live database lacks them
+        try:
+            for row in list(getattr(app_tables, name).search(restaurant=r)):
+                row.delete()
+        except Exception as e:
+            print("delete_restaurant:", name, e)
     from . import Waitlist
     Waitlist.delete_for(r)
     r.delete()
@@ -267,9 +292,15 @@ TEXT_FIELDS = {"name": 80, "description": 400, "address": 200, "phone": 40, "ema
                "msg_declined": 1000}
 
 
-def _settings_view(r):
+def _settings_view(r, draft=True):
     v = {k: r[k] or "" for k in TEXT_FIELDS}
     v.update({k: B.setting(r, k) for k in B.SETTINGS})
+    ctx = B.Ctx(r)
+    usual = B.usual_seats(ctx)
+    level = B.rule(r, "auto_seats")
+    v.update({"usual_seats": usual, "total_seats": ctx.total_seats, "tables": len(ctx.tables),
+              "auto_seats": level if level is not None else int(round(usual * B.setting(r, "auto_threshold") / 100.0))})
+    v.update({k: B.rule(r, k) for k in ("cancel_notice_h", "cancel_review_h", "cancel_review_party")})
     v.update({"id": r.get_id(), "slug": r["slug"], "timezone": r["timezone"] or "UTC", "accepting": r["accepting"] is not False,
               "over_capacity": r["over_capacity"] or "review", "review_notes": B.flag(r, "review_notes"),
               "review_no_shows": B.flag(r, "review_no_shows"),
@@ -277,6 +308,10 @@ def _settings_view(r):
               "emails_on": r["emails_on"] is not False, "language": B.language(r), "languages": B.languages(r),
               "owner_email": r["owner"]["email"] if r["owner"] else "", "legacy_id": r["legacy_id"] or "",
               "form_notes": {k: str(v) for k, v in dict(r["form_notes"] or {}).items() if k in B.LANGS}})
+    if draft:  # what the manager typed since the last "Publish changes"
+        for k, x in (_draft(r).get("settings") or {}).items():
+            if k in v:
+                v[k] = x
     return v
 
 
@@ -302,16 +337,70 @@ def get_share(rid):
             "counts": {"files": files, "dishes": dishes, "photos": photos}, "gift_selling": GiftCards.selling(r)}
 
 
+RULE_LABELS = {"auto_seats": "Auto-confirm until", "cancel_notice_h": "Cancellation notice",
+               "cancel_review_h": "Cancellations staff process", "cancel_review_party": "Large-group cancellations"}
+
+
 @anvil.server.callable(require_user=True)
-def save_settings(rid, data):
+def save_settings_draft(rid, data):
+    """Settings saved as the manager types (Settings page). They wait in restaurants.draft until "Publish changes"
+    (publish_changes), so guests never see half-typed texts. Checked now, so mistakes show at once."""
     r = _rest(rid, "manager")
     data = dict(data or {})
+    err = _settings_changes(r, data)[3]
+    if err:
+        return {"ok": False, "error": err}
+    d = _draft(r)
+    s = dict(d.get("settings") or {})
+    s.update(data)
+    d["settings"] = s
+    try:
+        r["draft"] = d
+    except Exception:  # before the owner accepts the new draft column: save straight away, as before
+        out = save_settings(rid, data)
+        return dict(out, live=True)
+    return {"ok": True, "settings": _settings_view(r), "nav": _nav(r)}
+
+
+@anvil.server.callable(require_user=True)
+def publish_changes(rid):
+    """The "Publish changes" button (restaurant menu): settings and the website draft go live."""
+    r = _rest(rid, "manager")
+    d = _draft(r)
+    if d.get("settings"):
+        out = save_settings(rid, d["settings"])
+        if not out.get("ok"):
+            return out
+    if d.get("site"):
+        from . import Site
+        out = Site.save_site(rid, d["site"])
+        if isinstance(out, dict) and out.get("ok") is False:
+            return out
+    try:
+        r["draft"] = None
+    except Exception:
+        pass
+    return {"ok": True, "nav": _nav(r), "published": sorted(k for k in d if d[k])}
+
+
+@anvil.server.callable(require_user=True)
+def discard_changes(rid):
+    r = _rest(rid, "manager")
+    try:
+        r["draft"] = None
+    except Exception:
+        pass
+    return {"ok": True, "nav": _nav(r)}
+
+
+def _settings_changes(r, data):
+    """(column updates, yes/no columns, rules, error) for the settings in data. Writes nothing."""
     upd: dict = {}
     for k, n in TEXT_FIELDS.items():
         if k in data:
             upd[k] = str(data[k] or "").strip()[:n]
     if "name" in upd and not upd["name"]:
-        return {"ok": False, "error": "The restaurant needs a name."}
+        return {}, {}, {}, "The restaurant needs a name."
     for k, (default, lo, hi) in B.SETTINGS.items():
         if k in data:
             upd[k] = _int(data[k], lo, hi, default)
@@ -319,11 +408,11 @@ def save_settings(rid, data):
         slug = B.slugify(data["slug"])
         other = app_tables.restaurants.get(slug=slug)
         if other is not None and other != r:
-            return {"ok": False, "error": "The booking link “%s” is taken. Try another." % slug}
+            return {}, {}, {}, "The booking link “%s” is taken. Try another." % slug
         upd["slug"] = slug
     if "timezone" in data:
         if not B.valid_timezone(data["timezone"]):
-            return {"ok": False, "error": "Unknown time zone: %s" % data["timezone"]}
+            return {}, {}, {}, "Unknown time zone: %s" % data["timezone"]
         upd["timezone"] = data["timezone"]
     if "accepting" in data:
         upd["accepting"] = bool(data["accepting"])
@@ -334,33 +423,62 @@ def save_settings(rid, data):
     if "languages" in data:
         upd["languages"] = [x for x in B.LANGS if x in (data["languages"] or [])]
     if upd.get("notify_email") and not EMAIL_RE.match(str(upd["notify_email"])):
-        return {"ok": False, "error": "The alert email address doesn't look right."}
+        return {}, {}, {}, "The alert email address doesn't look right."
     if "legacy_id" in data:
         old = str(data["legacy_id"] or "").strip().lower()
         if old and not re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", old):
-            return {"ok": False, "error": "The old PlanPlate ID looks like a022c1f9-7cc3-44ce-9523-0952a8b6f8be (from your old website code)."}
+            return {}, {}, {}, "The old PlanPlate ID looks like a022c1f9-7cc3-44ce-9523-0952a8b6f8be (from your old website code)."
         other = app_tables.restaurants.get(legacy_id=old) if old else None
         if other is not None and other != r:
-            return {"ok": False, "error": "Another restaurant already uses that old PlanPlate ID."}
+            return {}, {}, {}, "Another restaurant already uses that old PlanPlate ID."
         upd["legacy_id"] = old or None
     if "form_notes" in data:  # the guest note in other languages; empty = the main note is shown
         upd["form_notes"] = {k: str(v).strip()[:600] for k, v in dict(data["form_notes"] or {}).items() if k in B.LANGS and str(v or "").strip()}
     if "over_capacity" in data:
         upd["over_capacity"] = data["over_capacity"] if data["over_capacity"] in B.OVER_CAPACITY else "review"
+    flags = {c: bool(data[c]) for c in ("review_notes", "review_no_shows") if c in data}
+    rules = {}
+    for k, (default, lo, hi) in B.RULES.items():
+        if k in data:
+            rules[k] = _int(data[k], lo, hi, default if default is not None else 0)
+    return upd, flags, rules, None
+
+
+@anvil.server.callable(require_user=True)
+def save_settings(rid, data):
+    r = _rest(rid, "manager")
+    data = dict(data or {})
+    upd, flags, rules, err = _settings_changes(r, data)
+    if err:
+        return {"ok": False, "error": err}
     r.update(**upd)
     for col, label in (("review_notes", "Read requests first"), ("review_no_shows", "Guests who missed a booking before")):
-        if col in data and bool(data[col]) != B.flag(r, col):
+        if col in flags and flags[col] != B.flag(r, col):
             try:  # its own write: the column is new, and the other settings must save even before the database has it
-                r[col] = bool(data[col])
+                r[col] = flags[col]
             except Exception:
                 return {"ok": False, "error": "Your other settings are saved. “%s” needs a database update: open the app in "
                                               "the Anvil editor and accept the schema change, then try again." % label}
+    if rules and any(B.rules(r).get(k) != v for k, v in rules.items()):
+        try:
+            r["rules"] = dict(B.rules(r), **rules)
+        except Exception:
+            return {"ok": False, "error": "Your other settings are saved. “%s” needs a database update: open the app in the "
+                                          "Anvil editor and accept the schema change, then try again." % RULE_LABELS[sorted(rules)[0]]}
+    d = _draft(r)
+    if d.get("settings"):  # saved for real: nothing of this is a draft any more
+        rest = {k: v for k, v in d["settings"].items() if k not in data}
+        try:
+            r["draft"] = dict(d, settings=rest) if (rest or d.get("site")) else None
+        except Exception:
+            pass
     return {"ok": True, "settings": _settings_view(r), "nav": _nav(r)}
 
 
 # ---------------------------------------------------------------- opening hours
 def _period_view(p):
     return {"id": p.get_id(), "name": p["name"] or "", "start": B.iso(p["start"]), "end": B.iso(p["end"]),
+            "keeps_hours": p["week"] is None,
             "week": {str(i): B.intervals_text(B.clean_intervals((p["week"] or {}).get(str(i), []))) for i in range(7)}}
 
 
@@ -389,10 +507,11 @@ def get_hours(rid, month=None):
         first = B.parse_date((month or "")[:7] + "-01")
     except ValueError:
         first = today.replace(day=1)
-    periods = sorted(ctx.periods, key=lambda p: (p["start"] is not None or p["end"] is not None, p["start"] or date.min, B._created_key(p)))
+    periods = sorted([p for p in ctx.periods if p["start"] is None and p["end"] is None and p["week"] is not None], key=B._created_key)
     specials = sorted(ctx.specials.values(), key=lambda s: s["date"])
     return {"nav": _nav(r), "today": today.isoformat(), "month": first.isoformat()[:7],
             "periods": [_period_view(p) for p in periods],
+            "special_periods": len([p for p in ctx.periods if p["start"] is not None or p["end"] is not None]),
             "specials": [_special_view(s) for s in specials if s["date"] >= today - timedelta(days=30)],
             "past_specials": len([s for s in specials if s["date"] < today - timedelta(days=30)]),
             "calendar": _calendar(ctx, first)}
@@ -492,8 +611,54 @@ def _tables_reply(r):
     ctx = B.Ctx(r)
     return {"ok": True, "nav": _nav(r), "tables": [B.table_view(t) for t in ctx.all_tables],
             "joins": [B.join_view(j) for j in ctx.joins], "open_hours": _open_hours(ctx),
-            "seats": ctx.total_seats, "today_weekday": B.local_now(r).date().weekday(),
-            "now_hour": B.local_now(r).hour}
+            "seats": ctx.total_seats, "usual_seats": B.usual_seats(ctx), "today_weekday": B.local_now(r).date().weekday(),
+            "now_hour": B.local_now(r).hour, "today": B.local_now(r).date().isoformat(),
+            "duration_min": B.setting(r, "duration_min")}
+
+
+def setup_view(s):
+    """A room set-up for the browser: {layout, groups, removed, label, kind}, or None for the standard layout."""
+    if s is None:
+        return None
+    if isinstance(s, dict):
+        return {"layout": s.get("layout") or {}, "groups": s.get("groups") or [], "removed": s.get("removed") or [],
+                "label": s.get("label") or "", "kind": s.get("kind") or ""}
+    return {"layout": s["layout"] or {}, "groups": s["groups"] or [], "removed": s["removed"] or [],
+            "label": s["title"] or "Event", "kind": "event"}
+
+
+def room_notes(ctx, d):
+    """Every room change on date d for the waiters: [{label, kind, when, changes}] (special day or period all day,
+    events during their hours)."""
+    out = []
+    s = B.day_setup(ctx, d)
+    if s is not None:
+        ch = B.room_changes(ctx, s)
+        out.append({"label": s.get("label") or "", "kind": s.get("kind"), "when": "All day", "changes": ch})
+    for e in B.events_on(ctx, d):
+        if e["layout"] is not None:
+            out.append({"label": e["title"] or "Event", "kind": "event",
+                        "when": "%s–%s" % (B.hm(int(e["start_min"] or 0)), B.hm(int(e["end_min"] or 0))),
+                        "changes": B.room_changes(ctx, e)})
+    return out
+
+
+@anvil.server.callable(require_user=True)
+def get_room_on(rid, day, time_text="19:00"):
+    """Tables & layout -> "Show the room on a date": the room at that time, where it comes from, and the list of changes
+    the waiters make (compared with the standard layout)."""
+    r = _rest(rid)
+    ctx = B.Ctx(r)
+    try:
+        d, t = B.parse_date(day), B.parse_hm(time_text or "19:00")
+    except ValueError:
+        return {"ok": False, "error": "Pick a date and a time."}
+    s = B.setup_at(ctx, d, t)
+    iv, src = B.day_hours(ctx, d)
+    return {"ok": True, "date": d.isoformat(), "time": B.hm(t), "setup": setup_view(s), "changes": B.room_changes(ctx, s),
+            "seats": B.seats_at(ctx, d, t), "usual_seats": B.usual_seats(ctx), "open": B.is_open_at(ctx, d, t),
+            "hours": B.intervals_text(iv), "hours_label": src["label"], "notes": room_notes(ctx, d),
+            "busy": sorted(B.busy_ids(ctx, d, t, B.setting(r, "duration_min")))}
 
 
 @anvil.server.callable(require_user=True)
@@ -672,8 +837,10 @@ def _analysis(ctx, x):
     d, t, dur, party = x["date"], int(x["start_min"]), int(x["duration"] or 0), int(x["party"] or 0)
     pct_without = B.occupancy(ctx, d, t, dur, exclude=x)
     alts = B.free_units(ctx, d, t, party, dur, exclude=x)
+    level, usual = B.auto_level(ctx, d, t)
     return {"pct_without": pct_without, "pct_with": B.occupancy(ctx, d, t, dur), "free_units": len(alts),
             "threshold": B.setting(ctx.r, "auto_threshold"), "max_auto_party": B.setting(ctx.r, "max_auto_party"),
+            "level": level, "taken_without": B.taken_seats(ctx, d, t, dur, exclude=x), "seats_then": B.seats_at(ctx, d, t),
             "plan": (B.plan_of(x) or {}).get("text") or ""}
 
 
@@ -720,6 +887,14 @@ def get_day(rid, day=None):
         v["analysis"] = _analysis(ctx, x)  # ctx loads each date's reservations on first use
         pending.append(v)
     pending = _with_guests(r, pending)
+    cancels, cancel_rows = [], sorted(_cancel_requests(r), key=lambda x: (x["date"], int(x["start_min"] or 0)))
+    for x in cancel_rows:
+        v = B.reservation_view(x, ctx, staff=True)
+        why = (v.get("cancel_request") or {}).get("why")
+        v["cancel_why"] = ("A party of %d: large groups are cancelled by staff." % v["party"]) if why == "big" else \
+            "Less than %d hours before the visit." % B.rule(r, "cancel_review_h")
+        v["late_cancel"] = B.late_cancel(x)
+        cancels.append(v)
     from . import Waitlist
     waitlist = Waitlist.day_view(r, ctx, d, now)  # None while the live database has no waitlist table yet
     return {
@@ -730,7 +905,8 @@ def get_day(rid, day=None):
         "reservations": _with_guests(r, [B.reservation_view(x, ctx, staff=True) for x in rows]),
         "summary": {"bookings": len(live), "covers": sum(int(x["party"] or 0) for x in live), "peak": peak,
                     "pending_today": len([x for x in live if x["status"] == "pending"])},
-        "curve": curve, "pending": pending, "stamp": _stamp(rows, _pending(r), len(waitlist or [])),
+        "curve": curve, "pending": pending, "cancels": cancels, "rooms": room_notes(ctx, d),
+        "stamp": _stamp(rows, _pending(r) + cancel_rows, len(waitlist or [])),
         "waitlist": waitlist, "waitlist_on": waitlist is not None, "can_remind": d >= now.date(),
         "events": [{"id": e.get_id(), "title": e["title"] or "", "start": B.hm(int(e["start_min"] or 0)), "end": B.hm(int(e["end_min"] or 0)),
                     "kind": e["kind"] or "public", "blocks": bool(e["blocks"]), "guests": int(e["guests"] or 0),
@@ -755,7 +931,7 @@ def get_day_stamp(rid, day=None):
     except ValueError:
         d = B.local_now(r).date()
     from . import Waitlist
-    return _stamp(list(app_tables.reservations.search(restaurant=r, date=d)), _pending(r), Waitlist.count(r, d))
+    return _stamp(list(app_tables.reservations.search(restaurant=r, date=d)), _pending(r) + _cancel_requests(r), Waitlist.count(r, d))
 
 
 @anvil.server.callable(require_user=True)
@@ -959,6 +1135,31 @@ def set_status(rid, res_id, status, day=None):
     try:
         from . import Notify
         Notify.reservation_event(res, status, before=before)
+    except Exception as e:
+        print("notify failed:", e)
+    return {"ok": True, "day": get_day(rid, day or B.iso(res["date"])), "alerts": get_alerts()}
+
+
+@anvil.server.callable(require_user=True)
+def process_cancel(rid, res_id, keep=False, day=None):
+    """A guest asked to cancel close to the visit (or for a large group): staff cancel it for real, or keep it (the
+    guest is told either way)."""
+    r = _rest(rid)
+    res = _child(app_tables.reservations, r, res_id)
+    if res["status"] not in B.ACTIVE or not B.history_flags(res)["cancel_request"]:
+        return {"ok": False, "error": "This booking has no cancellation request any more."}
+    before = res["status"]
+    if keep:
+        res["updated"] = B.now_utc()
+        B.add_history(res, "staff", "Cancellation request turned down: the booking stays.", kind="cancel_kept")
+        event = "cancel_kept"
+    else:
+        res.update(status="cancelled", updated=B.now_utc())
+        B.add_history(res, "staff", "Cancelled by staff, as the guest asked.")
+        event = "cancelled"
+    try:
+        from . import Notify
+        Notify.reservation_event(res, event, before=before)
     except Exception as e:
         print("notify failed:", e)
     return {"ok": True, "day": get_day(rid, day or B.iso(res["date"])), "alerts": get_alerts()}

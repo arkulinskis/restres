@@ -26,7 +26,7 @@ def _days(ctx):
     earliest, last = B.booking_window(ctx)
     d, out = earliest.date(), []
     soon = earliest.hour * 60 + earliest.minute
-    sm = B.special_menus(ctx.r)
+    sm = B.special_menus(ctx.r, ctx)
     while d <= last:
         iv, src = B.day_hours(ctx, d)
         is_open = bool(iv)
@@ -259,6 +259,9 @@ def _guest_reply(res):
            "news": GuestNews.subscribed(res["email"]), "pp": GuestNews.texts()}
     special = B.special_at(B.special_menus(r), res["date"], int(res["start_min"] or 0)) if res["date"] else None
     out["special"] = B.special_view(special) if special is not None else None
+    if can_cancel:  # how cancelling works for this booking (Settings -> Cancellations)
+        out["cancel_mode"] = "request" if B.cancel_needs_staff(res) else "cancel"
+        out["late"] = B.late_cancel(res)
     if can_change:
         ctx = B.Ctx(r)
         out["days"] = _days(ctx)
@@ -328,7 +331,7 @@ def change_reservation(token, data):
     sm = B.special_menus(r)
     special = B.special_at(sm, d, t)
     old = B.special_at(sm, res["date"], int(res["start_min"] or 0)) if res["date"] else None
-    moved = special is not None and (old is None or old.get_id() != special.get_id())
+    moved = special is not None and (old is None or old["id"] != special["id"])
     if moved and not data.get("special_ok"):
         return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
     before = res["status"]
@@ -352,13 +355,26 @@ def cancel_reservation(token):
         return {"ok": False, "error": "Reservation not found."}
     if not _can(res)[1]:
         return {"ok": False, "error": "This reservation can't be cancelled online any more."}
-    res.update(status="cancelled", updated=B.now_utc())
-    B.add_history(res, "guest", "Cancelled by the guest.")
-    try:
-        from . import Notify
-        Notify.reservation_event(res, "cancelled")
-    except Exception as e:
-        print("notify failed:", e)
+    late = B.late_cancel(res)
+    why = B.cancel_needs_staff(res)
+    if why:  # close to the visit, or a large group: the table stays booked until staff process it
+        if not B.history_flags(res)["cancel_request"]:
+            res["updated"] = B.now_utc()
+            B.add_history(res, "guest", "Asked to cancel%s. Waiting for staff." % (" (late: inside the cancellation notice)" if late else ""),
+                          kind="cancel_request", why=why)
+            event = "cancel_request"
+        else:
+            event = None
+    else:
+        res.update(status="cancelled", updated=B.now_utc())
+        B.add_history(res, "guest", "Cancelled by the guest%s." % (" (late: inside the cancellation notice)" if late else ""))
+        event = "cancelled"
+    if event:
+        try:
+            from . import Notify
+            Notify.reservation_event(res, event)
+        except Exception as e:
+            print("notify failed:", e)
     return _guest_reply(res)
 
 

@@ -25,6 +25,11 @@ class ApprovalCard(ApprovalCardTemplate):
         self.bar_without.style["width"] = "%d%%" % without
         self.bar_thr.style["left"] = "%d%%" % thr
         self.meter_label.text = "%d%% booked now · %d%% if you accept · limit %d%%" % (without, with_, thr)
+        if a.get("level") is not None and a.get("seats_then"):  # Settings -> Auto-confirm until N seats
+            seats = max(1, a["seats_then"])
+            self.bar_thr.style["left"] = "%d%%" % min(100, round(100.0 * a["level"] / seats))
+            self.meter_label.text = "%d of %d seats taken then · %d if you accept · auto-confirm stops at %d" % (
+                a.get("taken_without") or 0, seats, (a.get("taken_without") or 0) + int(r["party"] or 0), a["level"])
         self.table_label.text = " + ".join(r.get("table_names") or []) or "No table"
         self.free_label.text = state.plural(a.get("free_units") or 0, "other table") + " free"
         self.phone_link.visible = bool(r.get("phone"))

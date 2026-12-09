@@ -37,6 +37,8 @@ class Reservations(ReservationsTemplate):
             panel.add_event_handler("x-status", self._status_event)
             panel.add_event_handler("x-edit", self._edit_event)
         self.approvals_panel.add_event_handler("x-goto", self._goto_event)
+        self.cancels_panel.add_event_handler("x-process", self._process_cancel)
+        self.cancels_panel.add_event_handler("x-edit", self._edit_event)
         self.wait_panel.add_event_handler("x-book", self._book_wait)
         self.wait_panel.add_event_handler("x-remove", self._remove_wait)
         self._draw()
@@ -50,6 +52,13 @@ class Reservations(ReservationsTemplate):
         for p in D["pending"]:
             p["_day"] = D["date"]
         self.approvals_panel.items = D["pending"]
+        cancels = D.get("cancels") or []
+        self.cancels.visible = bool(cancels)
+        self.cancel_count.text = str(len(cancels))
+        self.cancels_panel.items = cancels
+        rooms = pp.rooms_html(D.get("rooms"))
+        self.rooms_card.visible = bool(rooms)
+        self.dom_nodes["rooms"].innerHTML = rooms
         self.day_title.text = pp.fmt_date(D["date"])
         self.today_button.visible = D["date"] != D["today"]
         self.date_picker.date = datetime.date.fromisoformat(D["date"])
@@ -216,6 +225,25 @@ class Reservations(ReservationsTemplate):
         if self.view == "upcoming":
             self.view = "list"
         self.load(date)
+
+    def _process_cancel(self, res, keep, **event_args):
+        text = "%s, %s at %s, %s." % (res["name"], pp.fmt_date(res["date"], "short"), res["time"], state.plural(res["party"], "guest"))
+        self._dialogs += 1
+        try:
+            if keep:
+                ok = confirm(text + " The booking stays and the guest is told to call you about it.", title="Keep this booking?",
+                             buttons=[("Back", False), ("Keep the booking", True)])
+            else:
+                ok = confirm(text + " The table is released and the guest gets a cancellation email.", title="Cancel this booking?",
+                             buttons=[("Back", False), ("Cancel the booking", True)])
+        finally:
+            self._dialogs -= 1
+        if not ok:
+            return
+        r = state.call("process_cancel", self.rid, res["id"], keep, self.D["date"])
+        if r:
+            state.toast("Booking kept" if keep else "Booking cancelled", "ok")
+            self._show(r["day"])
 
     def _status_event(self, res, status, **event_args):
         self._dialogs += 1  # declining asks first

@@ -12,14 +12,25 @@ RULES = [("duration_min", "Table time", "How long each booking holds its table. 
          ("lead_min", "Minimum notice", "How far ahead a guest must book.", "min"),
          ("window_days", "Booking window", "How many days ahead guests can book.", "days"),
          ("max_party", "Largest party online", "Bigger groups are asked to contact you.", "guests")]
-APPROVAL = [("auto_threshold", "Auto-confirm until", "Once this share of seats is taken at a time, new bookings wait for approval. "
-             "100% confirms everything that fits; 0% sends every booking to you.", "% full"),
+APPROVAL = [("auto_seats", "Auto-confirm until", "Once this many seats are taken at the same time, new bookings wait for your approval. "
+             "You usually have {usual} seats bookable at once ({tables} tables; tables you always join count as one). "
+             "{usual} confirms everything that fits; 0 sends every booking to you. On special days with a different room it scales with that room.",
+             "seats taken"),
             ("max_auto_party", "Large parties", "Parties bigger than this always wait for approval.", "guests")]
+CANCEL = [("cancel_notice_h", "Cancellation notice", "What you ask guests for: shown on the booking form, the guest page and in the "
+           "emails. Cancelling later still works but is marked late. 0 = no notice asked.", "hours"),
+          ("cancel_review_h", "Staff process late cancellations", "Inside this many hours before the visit, a guest's cancellation waits "
+           "for a waiter to process it. 0 = guests can always cancel by themselves.", "hours"),
+          ("cancel_review_party", "Staff process large groups", "Cancellations for this many guests or more always wait for a waiter, "
+           "however early. 0 = off.", "guests")]
+WAIT_MS = 800
 
 
 class Settings(SettingsTemplate):
     """#settings/<rid>: the restaurant's details, booking rules, approvals, the booking form's texts, emails, languages,
-    the team (owner and managers) and deleting it (owner only). Sharing and QR codes are on #share."""
+    the team (owner and managers) and deleting it (owner only). Sharing and QR codes are on #share.
+    No Save button: every change goes into a draft (Portal.save_settings_draft) and guests see it after "Publish
+    changes" in the restaurant menu (RestaurantNav)."""
 
     def __init__(self, args: tuple = (), **properties):
         super().__init__(**properties)
@@ -30,6 +41,19 @@ class Settings(SettingsTemplate):
         self.D = anvil.server.call("get_settings", self.rid)
         self.team_panel.add_event_handler("x-role", self._role)
         self.team_panel.add_event_handler("x-remove", self._remove)
+        self.timer = None
+        for p in (self.rules_panel, self.approval_panel, self.cancel_panel):
+            p.add_event_handler("x-rule-change", self._changed)
+        for k in TEXT:
+            self._box(k).add_event_handler("lost_focus", self._changed)
+        for box in (self.slug_box, self.legacy_box, self.privacy_box, self.note_en_box, self.note_fr_box, self.note_lv_box):
+            box.add_event_handler("lost_focus", self._changed)
+        for box in (self.accepting_box, self.over_drop, self.review_notes_box, self.review_no_shows_box, self.emails_box,
+                    self.language_drop, self.lang_en, self.lang_fr, self.lang_lv):
+            box.add_event_handler("change", self._changed)
+        self.dom_nodes["tz"].addEventListener("change", lambda e: self._changed())
+        self.rnav.add_event_handler("x-published", self._reload)
+        self.rnav.add_event_handler("x-discarded", self._reload)
         self._fill()
 
     def _box(self, key):
@@ -47,7 +71,9 @@ class Settings(SettingsTemplate):
         self.dom_nodes["tz"].innerHTML = pp.tz_field_html("timezone", s["timezone"], "st_timezone")
         self.accepting_box.checked = s["accepting"]
         self.rules_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s[k]} for k, t, d, u in RULES]
-        self.approval_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s[k]} for k, t, d, u in APPROVAL]
+        fmt = {"usual": s.get("usual_seats") or 0, "tables": s.get("tables") or 0}
+        self.approval_panel.items = [{"key": k, "title": t, "desc": d.format(**fmt), "unit": u, "value": s[k]} for k, t, d, u in APPROVAL]
+        self.cancel_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s.get(k)} for k, t, d, u in CANCEL]
         self.over_drop.selected_value = s["over_capacity"]
         self.review_notes_box.checked = bool(s.get("review_notes"))
         self.review_no_shows_box.checked = bool(s.get("review_no_shows"))
@@ -75,9 +101,14 @@ class Settings(SettingsTemplate):
     def toc_click(self, event):
         window.PP.scrollToId(event.currentTarget.getAttribute("data-to"))
 
-    # ---------------------------------------------------------------- save
-    @handle("save_button", "click")
-    def save_button_click(self, **event_args):
+    # ---------------------------------------------------------------- autosave into the draft
+    def _changed(self, **event_args):
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+        self.save_msg.text = "Saving…"
+        self.timer = window.setTimeout(self._save, WAIT_MS)
+
+    def _values(self):
         v = {k: self._box(k).text or "" for k in TEXT}
         v.update(slug=self.slug_box.text or "", legacy_id=(self.legacy_box.text or "").strip(), accepting=self.accepting_box.checked, over_capacity=self.over_drop.selected_value,
                  review_notes=bool(self.review_notes_box.checked), review_no_shows=bool(self.review_no_shows_box.checked),
@@ -87,17 +118,31 @@ class Settings(SettingsTemplate):
                              if l != self.language_drop.selected_value})
         node = self.dom_nodes["tz"].querySelector("input[type=hidden]")
         v["timezone"] = getattr(node, "value", None) or self.D["settings"]["timezone"]
-        for row in list(self.rules_panel.items) + list(self.approval_panel.items):
+        for row in list(self.rules_panel.items) + list(self.approval_panel.items) + list(self.cancel_panel.items):
             v[row["key"]] = row["value"]
-        r = state.call("save_settings", self.rid, v)
-        if r:
-            self.D["settings"], self.D["nav"] = r["settings"], r["nav"]
-            self._fill()
-            state.toast("Settings saved", "ok")
+        return v
 
-    @handle("revert_button", "click")
-    def revert_button_click(self, **event_args):
+    def _save(self):
+        self.timer = None
+        r = state.call_quiet("save_settings_draft", self.rid, self._values())
+        if not r:
+            self.save_msg.text, self.save_msg.role = "Not saved: you seem to be offline. Change something again to retry.", "msg-error"
+        elif r.get("ok") is False:
+            self.save_msg.text, self.save_msg.role = "Not saved: %s" % (r.get("error") or "check this page."), "msg-error"
+        else:
+            self.D["settings"] = r["settings"]
+            self.save_msg.role = None
+            if r.get("live"):
+                self.save_msg.text = "Saved. Guests see it now."
+            else:
+                self.save_msg.text = "Saved as a draft. Press Publish changes at the top when you're ready."
+                self.rnav.set_draft(True)
+
+    def _reload(self, **event_args):
+        self.D = anvil.server.call("get_settings", self.rid)
         self._fill()
+        self.save_msg.role = None
+        self.save_msg.text = "Changes save by themselves. Guests see them after you press Publish changes at the top."
 
     # ---------------------------------------------------------------- team
     def _team(self, r, msg):

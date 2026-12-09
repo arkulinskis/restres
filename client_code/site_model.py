@@ -20,6 +20,8 @@ class Model:
         self.F = copy.deepcopy({"path": s["path"], "palette": s["palette"], "accent": s["accent"], "language": s["language"],
                                 "content": s["content"], "restaurant": s["restaurant"]})
         self.F["restaurant"].pop("slug", None)
+        if data.get("draft"):  # typed since the last "Publish changes"
+            self.F.update(copy.deepcopy(dict(data["draft"])))
         self.dirty = False
 
     def get(self, path, default=None):

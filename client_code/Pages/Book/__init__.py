@@ -84,8 +84,10 @@ class Book(BookTemplate):
         self.pick_card.visible = accepting and self.step == "pick"
         self.details_card.visible = accepting and self.step in ("details", "wait")
         self.done_card.visible = accepting and self.step in ("done", "waited")
-        self.note_label.visible = bool(R.get("form_note"))
-        self.note_label.text = R.get("form_note") or ""
+        notice = T("notice", h=R["cancel_notice_h"]) if R.get("cancel_notice_h") else ""  # Settings -> Cancellations
+        note = "\n".join(x for x in (R.get("form_note") or "", notice) if x)
+        self.note_label.visible = bool(note)
+        self.note_label.text = note
         self.next_button.text = T("details") + " →"
         self.next_button.enabled = bool(self.picker.time)
         self.big_label.text = T("bigGroup")

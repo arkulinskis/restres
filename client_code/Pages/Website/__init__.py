@@ -11,13 +11,18 @@ from ... import pp, site_model, state
 class Website(WebsiteTemplate):
     """#website/<rid>: the website builder. One form (sections in site_model.sections) generates the restaurant's site
     on the PlanPlate template (server_code/Site.py), hosted at /_/api/site/<path> or downloaded as a .zip, with a live
-    computer/phone preview. Hours, menu, specials, events, photo of the day and gallery stay live."""
+    computer/phone preview. Hours, menu, specials, events, photo of the day and gallery stay live.
+    No Save button: changes save into a draft as you type (Site.save_site_draft) and the live site gets them with
+    "Publish changes" in the restaurant menu. "Put online" / "Take offline" switches the site itself on or off."""
 
     def __init__(self, args: tuple = (), **properties):
         super().__init__(**properties)
         self.rid = args[0]
         self.m = site_model.Model(anvil.server.call("get_site", self.rid))
         self.m.on_change = self._changed
+        self.timer = None
+        self.rnav.add_event_handler("x-published", self._reload)
+        self.rnav.add_event_handler("x-discarded", self._reload)
         self.began, self.device, self.open = False, "desktop", {"look": True}
         self.sections_panel.add_event_handler("x-redraw", self._redraw_event)
         self.sections_panel.add_event_handler("x-toggle-open", self._open_event)
@@ -37,7 +42,7 @@ class Website(WebsiteTemplate):
         self.live_badge.role = ["badge", "badge-good"] if s["published"] else ["badge"]
         self.open_link.visible = s["published"]
         state.set_attr(self.open_link, "href", s.get("url") or "#")
-        self.publish_button.text = "Unpublish" if s["published"] else "Publish"
+        self.publish_button.text = "Take offline" if s["published"] else "Put online"
         self.publish_button.role = ["btn", "btn-sm", "btn-ghost"] if s["published"] else ["btn", "btn-sm", "btn-primary"]
         started = s["started"] or self.began
         self.welcome.visible = not started
@@ -53,13 +58,36 @@ class Website(WebsiteTemplate):
         self.sections_panel.items = [dict(sec, model=self.m, rid=self.rid, open=bool(self.open.get(sec["id"]))) for sec in site_model.sections(self.m)]
 
     def _dirty_ui(self):
-        self.save_button.enabled = self.m.dirty
-        self.save_button.role = ["btn", "btn-sm", "btn-primary"] if self.m.dirty else ["btn", "btn-sm"]
+        if not self.m.dirty:
+            self.saved_label.text = "Changes save by themselves" if not self.m.D.get("draft") else "Draft saved: Publish changes (top) to update the site"
 
     def _changed(self, path):
-        self._dirty_ui()
-        self.pv_status.text = "Preview (not saved)"
+        self.pv_status.text = "Preview"
         self.preview_timer.interval = 0.9
+        self.saved_label.text = "Saving…"
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+        self.timer = window.setTimeout(self._save_draft, 1200)
+
+    def _save_draft(self):
+        self.timer = None
+        r = state.call_quiet("save_site_draft", self.rid, self.m.F)
+        if not r:
+            self.saved_label.text = "Not saved: offline? Change something again to retry."
+        elif r.get("ok") is False:
+            self.saved_label.text = "Not saved: " + (r.get("error") or "check the form.")
+        elif r.get("live"):
+            self.m.load(r)
+            self.saved_label.text = "Saved. Your website is updated."
+        else:
+            self.m.dirty = False
+            self.m.D["draft"] = dict(self.m.F)
+            self.saved_label.text = "Draft saved: Publish changes (top) to update the site"
+            self.rnav.set_draft(True)
+
+    def _reload(self, **event_args):
+        self.m.load(anvil.server.call("get_site", self.rid))
+        self._draw()
 
     def _redraw_event(self, **event_args):
         self._sections()
@@ -69,7 +97,7 @@ class Website(WebsiteTemplate):
         """A section was dragged (or moved with the arrow keys on its grip): that is the page's new order."""
         self.m.set("content.order", [str(i) for i in ids if str(i) in site_model.MOVABLE])
         self._sections()
-        state.toast("Section moved: save to keep the new order", "ok")
+        state.toast("Section moved", "ok")
 
     def _open_event(self, sid, is_open, **event_args):
         self.open[sid] = is_open
@@ -89,7 +117,7 @@ class Website(WebsiteTemplate):
             return
         if r and r.get("html"):
             self.dom_nodes["frame"].srcdoc = r["html"]
-        self.pv_status.text = "Preview (not saved)" if self.m.dirty else "Preview"
+        self.pv_status.text = "Preview"
         self._fit()
 
     def _fit(self):
@@ -134,9 +162,12 @@ class Website(WebsiteTemplate):
             self.m.load(r)
             self.began = True
             self._draw()
-            state.toast("Example loaded. Change anything, then save.", "ok")
+            state.toast("Example loaded. Change anything: it saves by itself.", "ok")
 
     def _save(self, extra=None):
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+            self.timer = None
         data = dict(self.m.F, **(extra or {}))
         r = state.call("save_site", self.rid, data)
         if not r:
@@ -144,15 +175,10 @@ class Website(WebsiteTemplate):
         self.m.load(r)
         self.began = True
         self._draw()
+        self.rnav.show(r["nav"])
         if extra and "published" in extra:
             state.toast("Your website is live" if extra["published"] else "Your website is offline", "ok")
-        else:
-            state.toast("Saved. Your website is updated." if self.m.D["site"]["published"] else "Saved", "ok")
         return True
-
-    @handle("save_button", "click")
-    def save_button_click(self, **event_args):
-        self._save()
 
     @handle("publish_button", "click")
     def publish_button_click(self, **event_args):

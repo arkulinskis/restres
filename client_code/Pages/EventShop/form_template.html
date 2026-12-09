@@ -1,0 +1,72 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="pp-book pp-giftshop pp-eventshop">
+      <div class="pp-sheet">
+        <div class="pp-bhead">
+          <div class="pp-bhead-main">
+            <anvil-component type="Label" name="name_label" prop:role='["pp-bhead-name"]'></anvil-component>
+            <div class="pp-bhead-sub"><anvil-component type="Label" name="kind_label" prop:role='["pp-bhead-kind"]'></anvil-component></div>
+          </div>
+          <div class="pp-bhead-side">
+            <anvil-component type="RepeatingPanel" name="langs_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["pp-langs"]'></anvil-component>
+          </div>
+        </div>
+
+        <div class="ui-card pp-panel pp-ev-head" anvil:name="event_card">
+          <img anvil:name="img" class="pp-ev-img" alt="">
+          <anvil-component type="Label" name="ev_title" prop:role='["sec-title"]'></anvil-component>
+          <anvil-component type="Label" name="ev_when" prop:role='["strong"]'></anvil-component>
+          <anvil-component type="Label" name="ev_desc" prop:role='["muted"]'></anvil-component>
+          <div class="pp-ev-menu" anvil:name="menu_box">
+            <anvil-component type="Label" name="menu_cap" prop:role='["field-cap"]'></anvil-component>
+            <anvil-component type="Label" name="menu_title" prop:role='["strong"]'></anvil-component>
+            <anvil-component type="Label" name="menu_desc" prop:role='["muted", "pp-prewrap"]'></anvil-component>
+          </div>
+          <anvil-component type="Label" name="ev_note" prop:role='["pp-note"]'></anvil-component>
+        </div>
+
+        <div class="ui-card pp-panel" anvil:name="problem_card">
+          <anvil-component type="Label" name="problem_title" prop:role='["card-title"]'></anvil-component>
+          <anvil-component type="Label" name="problem_text" prop:role='["muted"]'></anvil-component>
+        </div>
+
+        <div class="ui-card pp-panel" anvil:name="buy_card">
+          <div class="ui-row"><anvil-component type="Label" name="price_label" prop:role='["strong"]'></anvil-component><span class="ui-spacer"></span>
+            <anvil-component type="Label" name="left_label" prop:role='["badge"]'></anvil-component></div>
+          <div class="ui-stack">
+            <div>
+              <anvil-component type="Label" name="qty_cap" prop:role='["field-cap"]'></anvil-component>
+              <anvil-component type="RepeatingPanel" name="qty_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component>
+            </div>
+            <div class="pp-split">
+              <label class="ui-field"><anvil-component type="Label" name="your_name_cap" prop:role='["field-cap", "pp-req"]'></anvil-component><anvil-component type="TextBox" name="your_name_box"></anvil-component></label>
+              <label class="ui-field"><anvil-component type="Label" name="your_email_cap" prop:role='["field-cap", "pp-req"]'></anvil-component><anvil-component type="TextBox" name="your_email_box" prop:type="email"></anvil-component></label>
+            </div>
+            <div class="pp-consent"><anvil-component type="CheckBox" name="agree_box"></anvil-component></div>
+            <anvil-component type="Label" name="error_label" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+            <anvil-component type="Button" name="pay_button" prop:role='["btn", "btn-primary", "btn-block", "btn-lg", "ic-lock"]'></anvil-component>
+            <anvil-component type="Label" name="secure_label" prop:role='["hint", "pp-center"]'></anvil-component>
+          </div>
+        </div>
+
+        <div class="ui-card pp-panel pp-center" anvil:name="wait_card">
+          <div class="pp-gs-spin" aria-hidden="true"></div>
+          <anvil-component type="Label" name="wait_title" prop:role='["card-title"]'></anvil-component>
+          <anvil-component type="Label" name="wait_text" prop:role='["muted"]'></anvil-component>
+        </div>
+
+        <div class="ui-card pp-done" anvil:name="done_card">
+          <div class="pp-tick"><i class="ic ic-check"></i></div>
+          <anvil-component type="Label" name="done_title" prop:role='["sec-title"]'></anvil-component>
+          <anvil-component type="Label" name="done_text" prop:role='["muted"]'></anvil-component>
+          <div class="pp-tix-done"><div class="pp-gs-qr" anvil:dom-node="qr"></div>
+            <div><anvil-component type="Label" name="code_label" prop:role='["pp-tix-code"]'></anvil-component>
+              <anvil-component type="Label" name="guests_label" prop:role='["muted"]'></anvil-component></div></div>
+          <div class="pp-done-acts">
+            <a class="ui-btn primary" anvil:name="open_link" href="#"><i class="ic ic-ext"></i><anvil-component type="Label" name="open_label"></anvil-component></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

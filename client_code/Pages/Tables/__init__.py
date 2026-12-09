@@ -2,16 +2,24 @@ import datetime
 
 from anvil import *
 import anvil.server
+from anvil.js import window
 
 from ._anvil_designer import TablesTemplate
-from ... import pp, state
+from ... import pp, router, state
+
+
+def _dur(m):
+    h, r = divmod(int(m), 60)
+    return ("%d h %02d min" % (h, r) if r else "%d hours" % h) if h > 1 or (h == 1 and r) else ("1 hour" if h == 1 else "%d minutes" % r)
 
 
 class Tables(TablesTemplate):
     """#tables/<rid>: the drag-and-drop floor plan. Pick a weekday and an hour to see the layout then; click a table to
     edit it (seats, shape, area, joinable or fixed); "Try a big party" shows what PlanPlate would do for a party on a
     day and time (Portal.test_party: one table, tables pushed together, a move, or no room) right on the plan; join
-    tables for chosen hours and days (and split them again)."""
+    tables for chosen hours and days (and split them again). Table changes save as you make them.
+    "The room on a date" (Portal.get_room_on) shows the room of a special day, period or event at a time, read-only,
+    with the list of changes the waiters make to the standard layout."""
 
     def __init__(self, args: tuple = (), **properties):
         super().__init__(**properties)
@@ -24,7 +32,14 @@ class Tables(TablesTemplate):
         self.j_hours, self.j_days = [], []
         self.trial = None  # the last "Try a big party" answer: its tables light up on the plan
         self.bp_date.date = datetime.date.today()
-        pp.time_input(self.bp_time)
+        self.view, self.room = "std", None  # "date": the room on room_date at room_time (get_room_on reply)
+        self.room_date.date = datetime.date.fromisoformat(self.D.get("today") or datetime.date.today().isoformat())
+        pp.time_input(self.bp_time, self.room_time)
+        for box in (self.t_name, self.t_seats, self.t_min, self.t_area):
+            box.add_event_handler("lost_focus", self._autosave)
+            box.add_event_handler("pressed_enter", self._autosave)
+        for box in (self.t_shape, self.t_active, self.t_joinable):
+            box.add_event_handler("change", self._autosave)
         for panel in (self.days_panel, self.hours_panel, self.j_hours_panel, self.j_days_panel):
             panel.add_event_handler("x-chip", self._chip)
         self.joins_panel.add_event_handler("x-save-join", self._save_join_event)
@@ -66,6 +81,18 @@ class Tables(TablesTemplate):
     def _draw(self):
         D = self.D
         self.rnav.show(D["nav"])
+        dur = int(D.get("duration_min") or 120)
+        self.explain_title.text = "%d seats at %s · usually %d bookable at the same time" % (
+            D["seats"], state.plural(len([t for t in D["tables"] if t["active"]]), "table"), D.get("usual_seats") or D["seats"])
+        self.explain_label.text = ("A table takes one booking at a time. Each booking holds it for %s (Settings), so one table can be "
+                                   "booked several times a day. This plan is your standard layout. A special day, a special period or "
+                                   "an event can change the room for its dates: pick “The room on a date” to see it, and the list "
+                                   "of changes the waiters make." % _dur(dur))
+        self.view_std.classes["on"], self.view_date.classes["on"] = self.view == "std", self.view == "date"
+        self.std_when.visible, self.date_when.visible = self.view == "std", self.view == "date"
+        if self.view == "date":
+            return self._draw_date()
+        self.date_part.visible = False
         self.days_panel.items = [{"label": d, "value": i, "on": i == self.day, "group": "day"} for i, d in enumerate(pp.DAYS3)]
         self.hours_panel.items = [{"label": "%02d:00" % h, "value": h, "on": h == self.hour, "group": "hour"} for h in D["open_hours"]]
         joins, of = self._active_joins()
@@ -92,6 +119,7 @@ class Tables(TablesTemplate):
             self.t_name.text, self.t_seats.text, self.t_min.text = t["name"], str(t["seats"]), str(t["min_party"])
             self.t_shape.selected_value, self.t_area.text, self.t_active.checked = t["shape"], t.get("area") or "", t["active"]
             self.t_joinable.checked = t.get("joinable", True)
+            self.t_saved.text = "Changes save by themselves"
             j = of.get(t["id"])
             self.join_note.visible = j is not None
             if j:
@@ -103,6 +131,62 @@ class Tables(TablesTemplate):
             self.j_title.text = " + ".join(p["name"] for p in picks) if picks else "Pick tables"
             self.j_form.visible = len(picks) >= 2
             self._join_chips()
+
+    def _draw_date(self):
+        R = self.room or {}
+        s = R.get("setup") or {}
+        removed, layout = set(s.get("removed") or []), s.get("layout") or {}
+        tables = []
+        for t in self.D["tables"]:
+            if t["active"] and t["id"] not in removed:
+                p = layout.get(t["id"])
+                tables.append(dict(t, x=p[0], y=p[1]) if p else t)
+        self.floor.draw({"tables": tables, "draggable": False, "selected": [],
+                         "groups": [{"tables": g["tables"], "tag": "Together · %d" % g["seats"]} for g in s.get("groups") or []],
+                         "suggest": [], "busy": R.get("busy") or []})
+        self.summary_part.visible = self.table_part.visible = self.join_part.visible = False
+        self.date_part.visible = True
+        if not R:
+            self.d_title.text, self.d_text.text = "Pick a date", ""
+            return
+        src = s.get("label") or "Standard layout"
+        self.d_title.text = "%s at %s" % (pp.fmt_date(R["date"]), R["time"])
+        self.d_text.text = ("%s. %s. Hours: %s (%s). %d seats can be booked at that time." % (
+            src, "Open" if R["open"] else "Closed at that time", pp.hours_text(R["hours"]) if R["hours"] else "closed",
+            R.get("hours_label") or "regular", R["seats"])) + (" Tables with a booking then are marked busy." if R.get("busy") else "")
+        ch = R.get("changes") or []
+        esc = window.PP.esc
+        self.dom_nodes["d_changes"].innerHTML = "".join("<li>%s</li>" % esc(c) for c in ch)
+        self.d_none.visible = not ch
+        other = [n for n in R.get("notes") or [] if n["changes"] and n.get("label") != s.get("label")]
+        self.d_notes.visible = bool(other)
+        self.d_notes.text = "Also that day: " + "; ".join("%s (%s)" % (n["label"], n["when"]) for n in other)
+        state.set_attr(self.d_special_link, "href", router.href("special", self.rid))
+
+    def _load_room(self):
+        day = self.room_date.date or datetime.date.today()
+        r = state.call("get_room_on", self.rid, day.isoformat(), (self.room_time.text or "19:00")[:5])
+        if r and r.get("ok") is not False:
+            self.room = r
+        elif r:
+            state.toast(r.get("error") or "That didn't work.", "error")
+        self._draw()
+
+    def view_click(self, event):
+        self.view = event.currentTarget.getAttribute("data-view")
+        self.sel, self.mode, self.picks = None, "arrange", []
+        if self.view == "date":
+            self._load_room()
+        else:
+            self._draw()
+
+    @handle("room_date", "change")
+    def room_date_change(self, **event_args):
+        self._load_room()
+
+    @handle("room_time", "lost_focus")
+    def room_time_lost_focus(self, **event_args):
+        self._load_room()
 
     def _join_chips(self):
         if self.mode == "join":
@@ -165,12 +249,25 @@ class Tables(TablesTemplate):
         self.sel = None
         self._draw()
 
-    @handle("save_table_button", "click")
-    def save_table_button_click(self, **event_args):
-        self._apply(state.call("save_table", self.rid, {"id": self.sel, "name": self.t_name.text, "seats": self.t_seats.text,
-                                                        "shape": self.t_shape.selected_value, "min_party": self.t_min.text,
-                                                        "area": self.t_area.text, "active": self.t_active.checked,
-                                                        "joinable": self.t_joinable.checked}), "Table saved")
+    def _autosave(self, **event_args):
+        """Save the selected table as soon as a field changes (no Save button)."""
+        t = self._table(self.sel) if self.sel else None
+        if t is None:
+            return
+        data = {"id": self.sel, "name": self.t_name.text, "seats": self.t_seats.text, "shape": self.t_shape.selected_value,
+                "min_party": self.t_min.text, "area": self.t_area.text, "active": self.t_active.checked, "joinable": self.t_joinable.checked}
+        same = (data["name"] == t["name"] and str(data["seats"]) == str(t["seats"]) and data["shape"] == t["shape"]
+                and str(data["min_party"]) == str(t["min_party"]) and (data["area"] or "") == (t.get("area") or "")
+                and data["active"] == t["active"] and data["joinable"] == t.get("joinable", True))
+        if same:
+            return
+        res = state.call_quiet("save_table", self.rid, data)
+        if res and res.get("ok") is not False:
+            self._apply(res)
+            self.t_saved.text = "Saved"
+        else:
+            state.toast((res or {}).get("error") or "Not saved. Check the seats and the smallest party.", "error")
+            self._draw()
 
     # ---------------------------------------------------------------- try a big party
     @handle("try_button", "click")

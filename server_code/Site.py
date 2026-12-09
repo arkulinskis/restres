@@ -29,7 +29,7 @@ from . import Booking as B
 from . import Media as MD
 from . import Board as BD
 from .Menu import _menu, hours_feed, TAGS
-from .Portal import _rest, _nav, _user, EMAIL_RE
+from .Portal import _rest, _nav, _user, _draft, EMAIL_RE
 
 # ---------------------------------------------------------------- palettes (the colour toggle)
 PALETTES = [
@@ -300,7 +300,46 @@ def _reply(r, s):
             "counts": {"menu": len(list(app_tables.menu_items.search(restaurant=r))), "gallery": len(MD.gallery_photos(r)),
                        "specials": len(BD.specials_on(r, today)), "events": len(BD.public_events(r, today)),
                        "post": BD.latest_post(r, today) is not None},
-            "languages": list(B.LANGS)}
+            "languages": list(B.LANGS), "draft": _draft(r).get("site")}
+
+
+def _set_site_draft(r, form):
+    """Store (or clear, form=None) the website draft. False while the live database has no draft column."""
+    d = _draft(r)
+    if form is None:
+        if not d.get("site"):
+            return True
+        d.pop("site", None)
+    else:
+        d["site"] = form
+    try:
+        r["draft"] = d or None
+        return True
+    except Exception as e:
+        print("draft column missing:", e)
+        return False
+
+
+@anvil.server.callable(require_user=True)
+def save_site_draft(rid, data):
+    """The website form, saved as the manager types. It goes live with "Publish changes" (Portal.publish_changes)."""
+    r = _rest(rid, "manager")
+    s = MD.site_row(r)
+    data = dict(data or {})
+    data.pop("published", None)
+    path = B.slugify(data.get("path") or s["path"] or "")
+    if path in MD.RESERVED:
+        return {"ok": False, "error": "“%s” is reserved. Pick another web address." % path}
+    other = app_tables.sites.get(path=path) if path else None
+    if other is not None and other != s:
+        return {"ok": False, "error": "The web address “%s” is taken. Try another." % path}
+    rest = dict(data.get("restaurant") or {})
+    if "name" in rest and not str(rest["name"] or "").strip():
+        return {"ok": False, "error": "The restaurant needs a name."}
+    if not _set_site_draft(r, data):
+        out = save_site(rid, data)
+        return dict(out, live=True) if isinstance(out, dict) else out
+    return {"ok": True, "nav": _nav(r)}
 
 
 @anvil.server.callable(require_user=True)
@@ -356,6 +395,7 @@ def save_site(rid, data):
     err = _apply(r, s, data)
     if err:
         return {"ok": False, "error": err}
+    _set_site_draft(r, None)  # the whole form was just saved: no draft left
     return _reply(r, s)
 
 
@@ -377,6 +417,7 @@ def load_site_example(rid):
     s.update(content=example_content(keys), palette="olive", accent="", language="en", updated=B.now_utc())
     fill = {"address": "Teātra iela 6, Rīga, Latvia", "phone": "+371 26 544 718", "email": "dilettanteriga@gmail.com"}
     r.update(**{k: v for k, v in fill.items() if not r[k]})
+    _set_site_draft(r, None)
     return _reply(r, s)
 
 

@@ -11,7 +11,9 @@ toolbox_item:
 help_text: |
   The top of every restaurant page: "All restaurants", the restaurant's name, a switcher when the person runs several,
   a link to the public booking page, a How to link to this page's part of the guide, and the tabs this person's role may open. Call show(nav) with the "nav" every
-  restaurant server call returns.
+  restaurant server call returns. Above the tabs (managers): the "Special days & periods" bar (the overall setting that changes
+  hours, menu and room on chosen dates) and, while there are unpublished changes (autosaved settings or website), the
+  "Publish changes" button. Pages that save a draft call set_draft(True).
 ---
 <div class="pp-subnav">
   <div class="pp-subnav-top">
@@ -24,6 +26,16 @@ help_text: |
     <anvil-component type="DropDown" name="switcher" prop:role='["pp-switch"]' prop:visible="false" prop:tooltip="Switch restaurant"></anvil-component>
     <a class="ui-btn sm ghost" anvil:name="help_link" href="#howto"><i class="ic ic-book"></i>How to</a>
     <a class="ui-btn sm" anvil:name="book_link" target="_blank" rel="noopener" href="#"><i class="ic ic-external"></i>Booking page</a>
+  </div>
+  <div class="pp-specbar" anvil:name="spec_bar">
+    <a class="pp-specbar-link" anvil:name="spec_link" href="#"><i class="ic ic-star"></i><span class="pp-specbar-t">Special days &amp; periods</span>
+      <anvil-component type="Label" name="spec_next" prop:role='["pp-specbar-next"]'></anvil-component></a>
+    <span class="ui-spacer"></span>
+    <div class="pp-draftbox" anvil:name="draft_box">
+      <anvil-component type="Label" name="draft_label" prop:role='["pp-draft-t"]' prop:text="Saved as you type. Guests see it once you publish."></anvil-component>
+      <anvil-component type="Button" name="discard_button" prop:text="Discard" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component>
+      <anvil-component type="Button" name="publish_button" prop:text="Publish changes" prop:role='["btn", "btn-primary", "btn-sm"]'></anvil-component>
+    </div>
   </div>
   <nav class="pp-tabs" aria-label="Restaurant">
     <anvil-component type="RepeatingPanel" name="tabs_panel" prop:item_template="PlanPlate_2_0.Items.TabLink" prop:role='["contents"]'></anvil-component>

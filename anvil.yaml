@@ -125,6 +125,95 @@ db_schema:
     indexes: []
     server: full
     title: Error log
+  event_tickets:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: restaurant
+      target: restaurants
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: event
+      target: events
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: code
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: qty
+      type: number
+    - admin_ui:
+        order: 4
+        width: 200
+      name: amount
+      type: number
+    - admin_ui:
+        order: 5
+        width: 200
+      name: currency
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: status
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: kind
+      type: string
+    - admin_ui:
+        order: 8
+        width: 200
+      name: buyer_name
+      type: string
+    - admin_ui:
+        order: 9
+        width: 200
+      name: buyer_email
+      type: string
+    - admin_ui:
+        order: 10
+        width: 200
+      name: stripe_pi
+      type: string
+    - admin_ui:
+        order: 11
+        width: 200
+      name: order
+      type: string
+    - admin_ui:
+        order: 12
+        width: 200
+      name: checked_in
+      type: number
+    - admin_ui:
+        order: 13
+        width: 200
+      name: note
+      type: string
+    - admin_ui:
+        order: 14
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 15
+        width: 200
+      name: by
+      target: users
+      type: link_single
+    indexes: []
+    server: full
+    title: Event tickets
   events:
     client: none
     columns:
@@ -215,6 +304,16 @@ db_schema:
         width: 200
       name: created
       type: datetime
+    - admin_ui:
+        order: 17
+        width: 200
+      name: menu
+      type: simpleObject
+    - admin_ui:
+        order: 18
+        width: 200
+      name: tickets
+      type: simpleObject
     indexes: []
     server: full
     title: Events
@@ -761,6 +860,16 @@ db_schema:
         width: 200
       name: created
       type: datetime
+    - admin_ui:
+        order: 6
+        width: 200
+      name: menu
+      type: simpleObject
+    - admin_ui:
+        order: 7
+        width: 200
+      name: setup
+      type: simpleObject
     indexes: []
     server: full
     title: Periods
@@ -1293,6 +1402,16 @@ db_schema:
         width: 200
       name: menu_design
       type: simpleObject
+    - admin_ui:
+        order: 47
+        width: 200
+      name: rules
+      type: simpleObject
+    - admin_ui:
+        order: 48
+        width: 200
+      name: draft
+      type: simpleObject
     indexes: []
     server: full
     title: Restaurants
@@ -1397,61 +1516,19 @@ db_schema:
         width: 200
       name: no_online
       type: bool
+    - admin_ui:
+        order: 6
+        width: 200
+      name: menu
+      type: simpleObject
+    - admin_ui:
+        order: 7
+        width: 200
+      name: setup
+      type: simpleObject
     indexes: []
     server: full
     title: Special days
-  special_menus:
-    client: none
-    columns:
-    - admin_ui:
-        order: 0
-        width: 200
-      name: restaurant
-      target: restaurants
-      type: link_single
-    - admin_ui:
-        order: 1
-        width: 200
-      name: title
-      type: string
-    - admin_ui:
-        order: 2
-        width: 120
-      name: date_from
-      type: date
-    - admin_ui:
-        order: 3
-        width: 120
-      name: date_to
-      type: date
-    - admin_ui:
-        order: 4
-        width: 100
-      name: start_min
-      type: number
-    - admin_ui:
-        order: 5
-        width: 100
-      name: end_min
-      type: number
-    - admin_ui:
-        order: 6
-        width: 300
-      name: description
-      type: string
-    - admin_ui:
-        order: 7
-        width: 120
-      name: price
-      type: string
-    - admin_ui:
-        order: 8
-        width: 200
-      name: created
-      type: datetime
-    indexes: []
-    server: full
-    title: Special menus
   specials:
     client: none
     columns:
@@ -1819,7 +1896,7 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="3jhqeaj" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=085f0d86f2">
-    <link rel="stylesheet" href="_/theme/app.css?v=5efce1a37e">
+    <link rel="stylesheet" href="_/theme/app.css?v=feede4a597">
     <script src="_/theme/app-kit.js?v=2f4fadb1e2"></script>
     <script src="_/theme/pp-kit.js?v=8f41063c51"></script>
     <script src="_/theme/pp-timeline.js?v=e445fd629c"></script>

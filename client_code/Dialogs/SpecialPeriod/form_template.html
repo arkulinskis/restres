@@ -1,0 +1,31 @@
+<div class="ui pp pp-dlg pp-pe pp-spd">
+  <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]'></anvil-component>
+  <div class="ui-stack">
+    <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="name_box" prop:placeholder="e.g. Summer terrace, Christmas weeks"></anvil-component></label>
+    <div class="pp-split">
+      <label class="ui-field"><span>First day</span><anvil-component type="DatePicker" name="start_picker" prop:format="D MMM YYYY"></anvil-component></label>
+      <label class="ui-field"><span>Last day</span><anvil-component type="DatePicker" name="end_picker" prop:format="D MMM YYYY"></anvil-component></label>
+    </div>
+    <div>
+      <b class="small">Opening hours</b>
+      <div class="ui-seg" role="radiogroup">
+        <button type="button" anvil:name="mode_same" data-mode="same" anvil:on-dom:click="self.mode_click">Regular hours</button>
+        <button type="button" anvil:name="mode_hours" data-mode="hours" anvil:on-dom:click="self.mode_click">Different weekly hours</button>
+      </div>
+    </div>
+    <div anvil:name="week_box">
+      <div class="ui-row"><span class="ui-spacer"></span>
+        <anvil-component type="Button" name="copy_button" prop:text="Copy Monday to every day" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component></div>
+      <anvil-component type="RepeatingPanel" name="days_panel" prop:item_template="PlanPlate_2_0.Items.DayHours"></anvil-component>
+      <span class="ui-hint">A closing time of 00:00 means midnight. To close for the whole period, untick every day.</span>
+    </div>
+    <anvil-component type="PlanPlate_2_0.Components.MenuFields" name="menu"></anvil-component>
+    <anvil-component type="Label" name="room_label" prop:role='["hint"]'></anvil-component>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+  </div>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn"]'></anvil-component>
+    <anvil-component type="Button" name="room_button" prop:text="Save and set up the room" prop:role='["btn", "ic-grid"]'></anvil-component>
+    <anvil-component type="Button" name="save_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>

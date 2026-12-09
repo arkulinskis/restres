@@ -24,6 +24,7 @@ class PeriodEditor(PeriodEditorTemplate):
         self.name_box.text = p["name"]
         self.start_picker.date = datetime.date.fromisoformat(p["start"]) if p.get("start") else None
         self.end_picker.date = datetime.date.fromisoformat(p["end"]) if p.get("end") else None
+        self.dates_box.visible = bool(p.get("start") or p.get("end"))  # old dated rows only; new dated weeks are special periods
         self.days_panel.items = [{"day": i, "ivs": [{"open": a, "close": b} for a, b in (p["week"].get(str(i)) or [])]} for i in range(7)]
 
     @handle("copy_button", "click")

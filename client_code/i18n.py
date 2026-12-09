@@ -325,3 +325,25 @@ def T(key, **values):
     for k, v in values.items():
         t = t.replace("{" + k + "}", str(v))
     return t
+
+
+# cancellation notice and cancellation requests (Settings -> Cancellations; Public.cancel_reservation)
+_CANCEL = {
+    "en": {"notice": "If your plans change, please cancel at least {h} hours before your visit.",
+           "cxReqQ": "Ask to cancel this reservation?", "cxReqBtn": "Ask to cancel", "cxSend": "Send the request",
+           "cxReqText": "The restaurant cancels this booking for you (it's close to your visit, or a large group). Your table stays booked until they confirm, and we'll email you.",
+           "cxAsked": "You asked to cancel. The restaurant will confirm by email; until then your table stays booked.",
+           "cxLate": "This is less than {h} hours before your visit, later than the restaurant asks.", "cxSent": "Request sent"},
+    "fr": {"notice": "Si vos projets changent, merci d'annuler au moins {h} heures avant votre venue.",
+           "cxReqQ": "Demander l'annulation ?", "cxReqBtn": "Demander l'annulation", "cxSend": "Envoyer la demande",
+           "cxReqText": "Le restaurant annule cette réservation pour vous (votre venue est proche, ou c'est un grand groupe). Votre table reste réservée jusqu'à sa confirmation, et nous vous écrirons.",
+           "cxAsked": "Vous avez demandé l'annulation. Le restaurant confirmera par courriel ; d'ici là, votre table reste réservée.",
+           "cxLate": "C'est moins de {h} heures avant votre venue, plus tard que ce que demande le restaurant.", "cxSent": "Demande envoyée"},
+    "lv": {"notice": "Ja jūsu plāni mainās, lūdzu, atceliet rezervāciju vismaz {h} stundas pirms apmeklējuma.",
+           "cxReqQ": "Lūgt atcelt šo rezervāciju?", "cxReqBtn": "Lūgt atcelt", "cxSend": "Nosūtīt pieprasījumu",
+           "cxReqText": "Restorāns atcels šo rezervāciju jūsu vietā (apmeklējums ir drīz vai tā ir liela grupa). Galdiņš paliek rezervēts, līdz restorāns to apstiprina, un mēs jums uzrakstīsim.",
+           "cxAsked": "Jūs lūdzāt atcelt rezervāciju. Restorāns apstiprinās pa e-pastu; līdz tam galdiņš paliek rezervēts.",
+           "cxLate": "Tas ir mazāk nekā {h} stundas pirms apmeklējuma, vēlāk, nekā restorāns lūdz.", "cxSent": "Pieprasījums nosūtīts"},
+}
+for _l, _t in _CANCEL.items():
+    TEXTS.setdefault(_l, {}).update(_t)

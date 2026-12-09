@@ -5,7 +5,8 @@ from ... import pp, state
 
 
 class EventCard(EventCardTemplate):
-    """An event in the Events list. item = an event view + _past. Raises x-edit / x-delete / x-setup (event=)."""
+    """An event in the Events list. item = an event view + _past. Raises x-edit / x-delete / x-setup / x-tickets /
+    x-sell (event=)."""
 
     def __init__(self, **properties):
         super().__init__(**properties)
@@ -30,12 +31,31 @@ class EventCard(EventCardTemplate):
         self.img.visible = bool(src)
         if src:
             state.set_attr(self.img, "src", src)
+        m = e.get("menu")
+        self.menu_label.visible = bool(m)
+        if m:
+            self.menu_label.text = "Set menu: %s%s" % (m["title"], (" (%s)" % m["price"]) if m.get("price") else "")
+        tk = e.get("tickets") or {}
+        has_tix = bool(tk.get("on") or tk.get("sold"))
+        self.tix_label.visible = self.tix_button.visible = has_tix
+        self.sell_button.visible = bool(tk.get("on")) and not e["_past"]
+        if has_tix:
+            self.tix_label.text = "Tickets: %d sold of %d · %s each%s" % (tk.get("sold") or 0, tk.get("capacity") or 0, tk.get("price_text") or "",
+                                                                         "" if tk.get("selling") or e["_past"] else " · not on sale online (connect Stripe on Gift cards)")
         self.setup_button.visible = not e["_past"]
         self.setup_button.text = "Room" if e.get("has_setup") else "Set up the room"
 
     @handle("setup_button", "click")
     def setup_button_click(self, **event_args):
         self.parent.raise_event("x-setup", event=self.item)
+
+    @handle("tix_button", "click")
+    def tix_button_click(self, **event_args):
+        self.parent.raise_event("x-tickets", event=self.item)
+
+    @handle("sell_button", "click")
+    def sell_button_click(self, **event_args):
+        self.parent.raise_event("x-sell", event=self.item)
 
     @handle("edit_button", "click")
     def edit_button_click(self, **event_args):

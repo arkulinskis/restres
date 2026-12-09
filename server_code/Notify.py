@@ -25,6 +25,11 @@ TEXT = {
         "manage": "View, change or cancel your reservation", "private": "This link is private: anyone who has it can change your reservation.",
         "book_again": "Book another time",
         "special": "Please note: on this day the restaurant serves a special menu, {t}. You confirmed you understand this when you booked.",
+        "notice": "If your plans change, please cancel at least {h} hours before your visit.",
+        "s_cancel_request": "Your cancellation request – {r}",
+        "b_cancel_request": "We've passed your request to cancel on to the restaurant. Your table stays booked until they confirm the cancellation, and we'll email you when they do.",
+        "s_cancel_kept": "Your reservation at {r} still stands",
+        "b_cancel_kept": "The restaurant couldn't cancel this reservation online. Your table is still booked: please call them to talk about it.",
     },
     "fr": {
         "days": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
@@ -42,6 +47,11 @@ TEXT = {
         "manage": "Voir, modifier ou annuler votre réservation", "private": "Ce lien est personnel : toute personne qui l'a peut modifier votre réservation.",
         "book_again": "Réserver un autre horaire",
         "special": "À noter : ce jour-là, le restaurant sert un menu spécial, {t}. Vous avez confirmé l'avoir compris en réservant.",
+        "notice": "Si vos projets changent, merci d'annuler au moins {h} heures avant votre venue.",
+        "s_cancel_request": "Votre demande d'annulation – {r}",
+        "b_cancel_request": "Nous avons transmis votre demande d'annulation au restaurant. Votre table reste réservée jusqu'à ce qu'il confirme l'annulation ; nous vous écrirons dès que ce sera fait.",
+        "s_cancel_kept": "Votre réservation chez {r} est maintenue",
+        "b_cancel_kept": "Le restaurant n'a pas pu annuler cette réservation en ligne. Votre table est toujours réservée : appelez-le pour en parler.",
     },
     "lv": {
         "days": ["pirmdiena", "otrdiena", "trešdiena", "ceturtdiena", "piektdiena", "sestdiena", "svētdiena"],
@@ -59,6 +69,11 @@ TEXT = {
         "manage": "Skatīt, mainīt vai atcelt rezervāciju", "private": "Šī saite ir personīga: ikviens, kam tā ir, var mainīt jūsu rezervāciju.",
         "book_again": "Rezervēt citu laiku",
         "special": "Lūdzu, ņemiet vērā: šajā dienā restorāns piedāvā īpašu ēdienkarti, {t}. Rezervējot jūs apstiprinājāt, ka to saprotat.",
+        "notice": "Ja jūsu plāni mainās, lūdzu, atceliet rezervāciju vismaz {h} stundas pirms apmeklējuma.",
+        "s_cancel_request": "Jūsu atcelšanas pieprasījums – {r}",
+        "b_cancel_request": "Esam nodevuši jūsu atcelšanas pieprasījumu restorānam. Jūsu galdiņš paliek rezervēts, līdz restorāns apstiprinās atcelšanu, un mēs jums uzrakstīsim, tiklīdz tas notiks.",
+        "s_cancel_kept": "Jūsu rezervācija restorānā {r} paliek spēkā",
+        "b_cancel_kept": "Restorāns nevarēja atcelt šo rezervāciju tiešsaistē. Jūsu galdiņš joprojām ir rezervēts: lūdzu, piezvaniet, lai to pārrunātu.",
     },
 }
 
@@ -134,8 +149,9 @@ def guest_email(res, event):
     r = res["restaurant"]
     lang = res["language"] or B.language(r)
     t = _t(lang)
-    key = {"created": res["status"], "confirmed": "confirmed", "declined": "declined", "cancelled": "cancelled", "changed": "changed"}.get(event)
-    if key not in ("confirmed", "pending", "declined", "cancelled", "changed"):
+    key = {"created": res["status"], "confirmed": "confirmed", "declined": "declined", "cancelled": "cancelled", "changed": "changed",
+           "cancel_request": "cancel_request", "cancel_kept": "cancel_kept"}.get(event)
+    if key not in ("confirmed", "pending", "declined", "cancelled", "changed", "cancel_request", "cancel_kept"):
         return None
     if event == "changed" and res["status"] == "pending":
         key = "pending"
@@ -150,6 +166,10 @@ def guest_email(res, event):
             name = (sp["title"] or "") + ((" (%s)" % sp["price"]) if sp["price"] else "")
             sp_text = t["special"].format(t=name) + (("\n" + sp["description"]) if sp["description"] else "")
             paras.append("<strong>%s</strong>" % _esc(sp_text).replace("\n", "<br>"))
+    notice = ""
+    if key in ("confirmed", "pending", "changed") and B.rule(r, "cancel_notice_h"):  # Settings -> Cancellations
+        notice = t["notice"].format(h=B.rule(r, "cancel_notice_h"))
+        paras.append(_esc(notice))
     facts = [(t["date"], fmt_date(d, lang)), (t["time"], B.hm(start)), (t["guests"], str(int(res["party"] or 0)))]
     link = origin() + "/#r/" + res["token"]
     if key in ("declined", "cancelled"):
@@ -161,6 +181,7 @@ def guest_email(res, event):
     foot = "<br>".join(x for x in (_esc(footer), _esc(contact), _link_text(news)) if x)
     html = _page(r["name"], paras, facts, button, foot)
     text = "\n\n".join([t["hello"].format(n=res["name"]), t["b_" + key]] + ([custom] if custom else []) + ([sp_text] if sp_text else []) +
+                       ([notice] if notice else []) +
                        ["%s: %s\n%s: %s\n%s: %s" % (facts[0] + facts[1] + facts[2]), "%s:\n%s" % button, footer, contact, news])
     return subject, text.strip(), html
 
@@ -217,6 +238,12 @@ def reservation_event(res, event, before=None):
         if msg and not (event == "confirmed" and before == "confirmed"):
             _send(res["email"], msg[0], msg[1], msg[2], r)
             sent.append("guest")
+    if event == "cancel_request":
+        alert = cancel_alert(res)
+        if alert:
+            _send(alert[0], alert[1], alert[2], alert[3])
+            sent.append("staff")
+        return sent
     became_pending = res["status"] == "pending" and (event == "created" or before != "pending")
     if became_pending:
         alert = staff_alert(res)
@@ -224,6 +251,30 @@ def reservation_event(res, event, before=None):
             _send(alert[0], alert[1], alert[2], alert[3])
             sent.append("staff")
     return sent
+
+
+def cancel_alert(res):
+    """(to, subject, text, html): a guest asked to cancel, and staff must process it (close to the visit, or a big party)."""
+    r = res["restaurant"]
+    to = r["notify_email"] or (r["owner"]["email"] if r["owner"] else None)
+    if not to:
+        return None
+    when = "%s at %s" % (fmt_date(res["date"], "en"), B.hm(res["start_min"]))
+    why = (B.history_flags(res)["cancel_request"] or {}).get("why")
+    reason = ("Large groups are cancelled by staff (party of %d)." % int(res["party"] or 0)) if why == "big" else \
+        "It is less than %d hours before the visit." % B.rule(r, "cancel_review_h")
+    late = B.late_cancel(res)
+    subject = "Cancellation request: %s, %d guests, %s" % (res["name"], int(res["party"] or 0), when)
+    paras = ["%s asked to cancel their booking at <strong>%s</strong>." % (_esc(res["name"]), _esc(r["name"])), _esc(reason)] + (
+        ["This is inside your cancellation notice of %d hours." % B.rule(r, "cancel_notice_h")] if late else []) + [
+        "The table stays booked until you process it: open Reservations and press Cancel the booking (or Keep it).",
+        "%s · %s" % (_esc(res["phone"]), _esc(res["email"]))]
+    html = _page("Cancellation request", paras, [("Date", fmt_date(res["date"], "en")), ("Time", B.hm(res["start_min"])),
+                                                 ("Guests", str(int(res["party"] or 0)))],
+                 ("Open Reservations", "%s/#reservations/%s" % (origin(), r.get_id())), "Sent by PlanPlate.")
+    text = "%s asked to cancel their booking (%s, %d guests).\n\n%s\n\nThe table stays booked until you process it in Reservations: %s/#reservations/%s" % (
+        res["name"], when, int(res["party"] or 0), reason, origin(), r.get_id())
+    return to, subject, text, html
 
 
 def invite(r, email, role, inviter):

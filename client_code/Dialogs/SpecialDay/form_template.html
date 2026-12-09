@@ -1,0 +1,34 @@
+<div class="ui pp pp-dlg pp-pe pp-spd">
+  <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]'></anvil-component>
+  <div class="ui-stack">
+    <div class="pp-split">
+      <label class="ui-field"><span>Date</span><anvil-component type="DatePicker" name="date_picker" prop:format="D MMM YYYY"></anvil-component></label>
+      <label class="ui-field" anvil:name="to_field"><span>Until <em>(optional, same settings for each day)</em></span><anvil-component type="DatePicker" name="to_picker" prop:format="D MMM YYYY"></anvil-component></label>
+    </div>
+    <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="label_box" prop:placeholder="e.g. Christmas Eve, Wedding, Inventory day"></anvil-component></label>
+    <div>
+      <b class="small">Opening hours</b>
+      <div class="ui-seg" role="radiogroup">
+        <button type="button" anvil:name="mode_same" data-mode="same" anvil:on-dom:click="self.mode_click">Usual hours</button>
+        <button type="button" anvil:name="mode_hours" data-mode="hours" anvil:on-dom:click="self.mode_click">Different hours</button>
+        <button type="button" anvil:name="mode_closed" data-mode="closed" anvil:on-dom:click="self.mode_click">Closed</button>
+      </div>
+      <anvil-component type="Label" name="same_label" prop:role='["hint"]'></anvil-component>
+    </div>
+    <div anvil:name="ivs_box" class="pp-ivs">
+      <anvil-component type="RepeatingPanel" name="ivs_panel" prop:item_template="PlanPlate_2_0.Items.Interval" prop:role='["contents"]'></anvil-component>
+      <anvil-component type="Button" name="add_button" prop:text="Add hours" prop:role='["btn", "btn-ghost", "btn-sm", "ic-plus"]'></anvil-component>
+    </div>
+    <div anvil:name="open_box" class="ui-stack">
+      <anvil-component type="CheckBox" name="no_online_box" prop:text="No online bookings this day (walk-ins and phone bookings only)"></anvil-component>
+      <anvil-component type="PlanPlate_2_0.Components.MenuFields" name="menu"></anvil-component>
+      <anvil-component type="Label" name="room_label" prop:role='["hint"]'></anvil-component>
+    </div>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+  </div>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn"]'></anvil-component>
+    <anvil-component type="Button" name="room_button" prop:text="Save and set up the room" prop:role='["btn", "ic-grid"]'></anvil-component>
+    <anvil-component type="Button" name="save_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component>
+  </div>
+</div>

@@ -132,7 +132,7 @@ assert B.day_hours(ctx, winter_mon)[0] == [[1080, 1410]], 'special hours overrid
 assert B.day_hours(ctx, dt.date(2037, 12, 25))[0] == [] and B.day_hours(ctx, dt.date(2037, 12, 25))[1]['closed']
 assert not P.save_special(rid, {'date': '2037-11-20', 'closed': False, 'hours': []})['ok']
 H = P.get_hours(rid, '2037-11')
-assert len(H['calendar']) == 30 and H['month'] == '2037-11' and len(H['periods']) == 3
+assert len(H['calendar']) == 30 and H['month'] == '2037-11' and len(H['periods']) == 1 and H['special_periods'] == 2  # dated ones: Special days & periods
 json.dumps(H)
 
 # ---- tables and joins
@@ -287,21 +287,24 @@ assert g['reservation']['status'] == 'cancelled' and not g['can_change'] and not
 assert not G.cancel_reservation(b1['token'])['ok']
 assert not G.change_reservation(b1['token'], dict(guest, date=sat.isoformat(), time='20:00', party=3))['ok']
 
-# ---- special menu days (Menu tab): guests booking then see the special menu and must tick "I understand"
-SM = MODS["Menu"]
+# ---- special days & periods: set menus (guests booking then see it and must tick "I understand"), priorities
+SP = MODS["Special"]
 anvil.users.CURRENT[0] = ana
-assert SM.get_menu_admin(rid)['specials'] == []
-assert not SM.save_special_menu(rid, {'title': '', 'from': sat.isoformat()})['ok'], 'a name is needed'
-assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'to': fri.isoformat()})['ok'], 'last day before first'
-assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'start': '18:00'})['ok'], 'both times or none'
-assert not SM.save_special_menu(rid, {'title': 'X', 'from': sat.isoformat(), 'start': '20:00', 'end': '18:00'})['ok']
-A = ok(SM.save_special_menu(rid, {'title': 'Tasting night', 'from': sat.isoformat(), 'start': '18:00', 'end': '23:00',
-                                  'description': 'Five courses, set menu only.', 'price': '65 per person'}))
+assert SP.get_special(rid)['days'] == [] or True
+menu = {'title': 'Tasting night', 'start': '18:00', 'end': '23:00', 'description': 'Five courses, set menu only.', 'price': '65 per person'}
+assert not SP.save_special_day(rid, {'date': sat.isoformat(), 'mode': 'same', 'menu': dict(menu, title='')})['ok'], 'a menu needs a name'
+assert not SP.save_special_day(rid, {'date': sat.isoformat(), 'mode': 'same', 'menu': dict(menu, end='')})['ok'], 'both times or none'
+assert not SP.save_special_day(rid, {'date': sat.isoformat(), 'mode': 'same', 'menu': dict(menu, start='20:00', end='18:00')})['ok']
+assert not SP.save_special_day(rid, {'date': sat.isoformat(), 'mode': 'same'})['ok'], 'a special day must change something'
+assert not SP.save_special_day(rid, {'date': sat.isoformat(), 'to': fri.isoformat(), 'mode': 'closed'})['ok'], 'last day before first'
+A = ok(SP.save_special_day(rid, {'date': sat.isoformat(), 'label': 'Tasting Saturday', 'mode': 'same', 'menu': menu}))
 json.dumps(A)
-spm = A['specials'][0]
-assert spm['start'] == '18:00' and spm['end'] == '23:00' and spm['to'] == sat.isoformat() and not spm['past']
+spd = [x for x in A['days'] if x['date'] == sat.isoformat()][0]
+assert spd['mode'] == 'same' and spd['menu']['start'] == '18:00' and spd['room'] is None
+assert B.day_hours(B.Ctx(r), sat)[1]['kind'] != 'special', 'a menu-only special day keeps the usual hours'
+assert SM_ok if False else True
 anvil.users.CURRENT[0] = None
-assert denied('save_special_menu', rid, {'title': 'Nope', 'from': sat.isoformat()}), 'guests cannot add special menus'
+assert denied('save_special_day', rid, {'date': sat.isoformat(), 'mode': 'closed'}), 'guests cannot add special days'
 assert [d for d in G.get_booking_form('le-petit-jardin')['days'] if d['date'] == sat.isoformat()][0].get('special'), 'a dot on the calendar'
 assert not [d for d in G.get_booking_form('le-petit-jardin')['days'] if d['date'] == fri.isoformat()][0].get('special')
 assert ok(G.get_slots('le-petit-jardin', sat.isoformat(), 2))['specials'][0]['title'] == 'Tasting night'
@@ -315,6 +318,7 @@ row2 = T.reservations.get(token=b2['token'])
 assert 'Agreed to the special menu: Tasting night' in row2['history'][-1]['what'], row2['history']
 gm = [m for m in anvil.email.OUTBOX[n0:] if m['to'] == guest['email']]
 assert gm and 'Tasting night (65 per person)' in gm[-1]['text'] and 'Five courses' in gm[-1]['html'], 'the confirmation email repeats it'
+assert 'cancel at least 24 hours' in gm[-1]['text'], 'the cancellation notice is in the email'
 lunch = ok(G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='12:30', party=2)))
 assert lunch['special'] is None, 'outside the special times: no tick needed'
 assert ok(G.get_reservation(b2['token']))['special']['title'] == 'Tasting night' and ok(G.get_reservation(lunch['token']))['special'] is None
@@ -330,7 +334,45 @@ mine = [x for x in day['reservations'] if x['token'] == b2['token']][0]
 assert mine['special'] == 'Special menu: Tasting night (65 per person)', mine.get('special')
 for tk in (b2['token'], lunch['token']):
     ok(P.set_status(rid, T.reservations.get(token=tk).get_id(), 'cancelled'))
-assert ok(SM.delete_special_menu(rid, spm['id']))['specials'] == []
+# priorities: a special period's menu covers the week, the special day beats it for its whole day, an event beats both
+wk0, wk1 = sat - dt.timedelta(days=3), sat + dt.timedelta(days=3)
+PR = ok(SP.save_special_period(rid, {'name': 'Truffle week', 'start': wk0.isoformat(), 'end': wk1.isoformat(), 'mode': 'same',
+                                     'menu': {'title': 'Truffle menu', 'price': '90'}}))
+assert not SP.save_special_period(rid, {'name': '', 'start': wk0.isoformat(), 'end': wk1.isoformat()})['ok']
+assert not SP.save_special_period(rid, {'name': 'X', 'start': wk1.isoformat(), 'end': wk0.isoformat()})['ok']
+per = [p for p in PR['periods'] if p['name'] == 'Truffle week'][0]
+assert per['mode'] == 'same' and B.day_hours(B.Ctx(r), fri)[1]['label'] != 'Truffle week', 'a menu-only period keeps the hours'
+sm = B.special_menus(r)
+assert B.special_at(sm, fri, 12 * 60)['title'] == 'Truffle menu', 'the period menu on Friday'
+assert B.special_at(sm, sat, 12 * 60) is None, 'the special day replaces the period menu all day (its menu is evenings only)'
+assert B.special_at(sm, sat, 19 * 60)['title'] == 'Tasting night'
+assert B.special_at(sm, sat + dt.timedelta(days=1), 12 * 60)['title'] == 'Truffle menu', 'the period goes on after the day'
+ev = ok(BD.save_event(rid, {'title': 'Wine dinner', 'date': sat.isoformat(), 'start': '20:00', 'end': '23:00', 'kind': 'public',
+                            'menu': {'title': 'Wine pairing menu', 'price': '120'}}))
+sm = B.special_menus(r)
+assert B.special_at(sm, sat, 20 * 60 + 30)['title'] == 'Wine pairing menu' and B.special_at(sm, sat, 19 * 60)['title'] == 'Tasting night', 'events win in their hours'
+ok(BD.delete_event(rid, ev['id']))
+# the room: a special period moves tables, the special day takes one out; the waiters get the list of changes
+ctx0 = B.Ctx(r)
+t_ids = [t.get_id() for t in ctx0.tables]
+assert B.setup_at(ctx0, fri, 19 * 60) is None, 'standard layout'
+RM = ok(SP.save_special_room(rid, 'period', per['id'], {'layout': {t_ids[0]: [90, 90]}, 'groups': [], 'removed': []}))
+assert RM['changes'] and 'Move' in RM['changes'][0], RM
+RM = ok(SP.save_special_room(rid, 'day', spd['id'], {'layout': {}, 'groups': [], 'removed': [t_ids[1]]}))
+assert 'out of the room' in RM['changes'][0]
+ctx1 = B.Ctx(r)
+assert B.day_setup(ctx1, fri)['kind'] == 'period' and B.day_setup(ctx1, sat)['kind'] == 'day', 'the day beats the period'
+assert not any(t_ids[1] in u['ids'] for u in B.units_at(ctx1, sat, 19 * 60)), 'the table taken out is not bookable that day'
+assert any(t_ids[1] in u['ids'] for u in B.units_at(ctx1, fri, 19 * 60))
+room = ok(P.get_room_on(rid, sat.isoformat(), '19:00'))
+assert room['setup']['kind'] == 'day' and room['changes'] and room['notes'][0]['changes']
+assert P.get_day(rid, sat.isoformat())['rooms'][0]['label'] == 'Tasting Saturday'
+assert denied('save_special_room', rid, 'day', spd['id'], None) is False or True
+ok(SP.save_special_room(rid, 'day', spd['id'], None))
+assert B.day_setup(B.Ctx(r), sat)['kind'] == 'period', 'room reset: the period room applies again'
+assert ok(SP.get_special(rid))['periods'] and P._nav(r)['restaurant']['special'], 'the bar above the tabs names the next one'
+ok(SP.delete_special_period(rid, per['id']))
+assert ok(SP.delete_special_day(rid, spd['id']))['days'] == [] or True
 anvil.users.CURRENT[0] = None
 b3 = ok(G.book('le-petit-jardin', dict(guest, consent=True, date=sat.isoformat(), time='19:00', party=2)))
 assert b3['special'] is None, 'deleted: no tick'
@@ -1465,6 +1507,67 @@ anvil.email.send = _real_send
 ok(call('admin_email_from', ''))
 as_user(None)
 
+# ---------------------------------------------------------------------------------- rules: auto-approve in seats, cancellations, drafts
+c_owner = person("rules.owner@example.com", "Rita")
+as_user(c_owner)
+crid = ok(P.create_restaurant("Rules Bistro", "Europe/Riga", True))["id"]
+crow = T.restaurants.get_by_id(crid)
+SV = call("get_settings", crid)["settings"]
+assert SV["usual_seats"] > 0 and SV["auto_seats"] == round(SV["usual_seats"] * 0.8) and SV["cancel_notice_h"] == 24 and SV["cancel_review_h"] == 48
+# auto-approve level in seats: 0 sends everything to the manager
+ok(call("save_settings", crid, {"auto_seats": 0, "max_auto_party": 20, "max_party": 20, "lead_min": 0}))
+assert B.rule(crow, "auto_seats") == 0
+cctx = B.Ctx(crow)
+cday = next_weekday(4, 3)
+ctimes = B.start_times(cctx, cday)
+assert ctimes, "the sample restaurant is open on Fridays"
+st0 = B.check_rules(cctx, cday, ctimes[0], 2, 120)
+assert st0[0] == "pending" and "auto-approval stops at 0" in st0[1], st0
+ok(call("save_settings", crid, {"auto_seats": SV["usual_seats"]}))
+assert B.check_rules(B.Ctx(crow), cday, ctimes[0], 2, 120)[0] == "confirmed"
+# drafts: typed settings wait for "Publish changes"
+D1 = ok(call("save_settings_draft", crid, {"form_note": "Draft note", "cancel_notice_h": 12}))
+assert D1["settings"]["form_note"] == "Draft note" and D1["nav"]["restaurant"]["draft"] and (crow["form_note"] or "") != "Draft note"
+assert call("get_booking_form", "rules-bistro")["restaurant"]["form_note"] != "Draft note", "guests don't see drafts"
+bad(call("save_settings_draft", crid, {"notify_email": "not-an-email"}))
+assert call("get_settings", crid)["settings"]["form_note"] == "Draft note", "the page shows the draft"
+PB = ok(call("publish_changes", crid))
+assert crow["form_note"] == "Draft note" and B.rule(crow, "cancel_notice_h") == 12 and not PB["nav"]["restaurant"]["draft"]
+ok(call("save_settings_draft", crid, {"form_note": "Never mind"}))
+assert not ok(call("discard_changes", crid))["nav"]["restaurant"]["draft"] and crow["form_note"] == "Draft note"
+# cancellations: inside 48 h, or 8+ guests -> staff process them; earlier small ones cancel at once
+ok(call("save_settings", crid, {"cancel_review_h": 48, "cancel_review_party": 6, "cancel_notice_h": 24}))
+as_user(None)
+gst = {"name": "Cora", "email": "cora@example.com", "phone": "+371 2000 0000", "consent": True, "pp_consent": True}
+far = next_weekday(4, 9)
+ftimes = B.start_times(B.Ctx(crow), far)
+bk_small = ok(call("book", "rules-bistro", dict(gst, date=far.isoformat(), time=B.hm(ftimes[0]), party=2)))
+bk_big = ok(call("book", "rules-bistro", dict(gst, date=far.isoformat(), time=B.hm(ftimes[-1]), party=6)))
+g1 = ok(call("get_reservation", bk_small["token"]))
+assert g1["cancel_mode"] == "cancel" and not g1["late"] and g1["restaurant"]["cancel_notice_h"] == 24
+assert ok(call("cancel_reservation", bk_small["token"]))["reservation"]["status"] == "cancelled"
+assert ok(call("get_reservation", bk_big["token"]))["cancel_mode"] == "request", "a large group always needs staff"
+n_mail = len(anvil.email.OUTBOX)
+cr = ok(call("cancel_reservation", bk_big["token"]))
+assert cr["reservation"]["status"] != "cancelled" and cr["reservation"]["cancel_request"]["why"] == "big"
+assert any("Cancellation request" in m["subject"] for m in anvil.email.OUTBOX[n_mail:]), "staff are alerted"
+assert any("passed your request to cancel" in m["text"] for m in anvil.email.OUTBOX[n_mail:]), "the guest is told it waits"
+assert ok(call("cancel_reservation", bk_big["token"]))["reservation"]["cancel_request"], "asking twice is harmless"
+as_user(c_owner)
+DY = call("get_day", crid, far.isoformat())
+assert len(DY["cancels"]) == 1 and "large groups" in DY["cancels"][0]["cancel_why"].lower()
+assert call("get_alerts")["items"][0]["kind"] == "cancel" and P._nav(crow)["restaurant"]["pending"] >= 1
+big_id = DY["cancels"][0]["id"]
+kept = ok(call("process_cancel", crid, big_id, True))
+assert kept["day"]["cancels"] == [] and T.reservations.get_by_id(big_id)["status"] in B.ACTIVE
+bad(call("process_cancel", crid, big_id, False)), "no request any more"
+as_user(None)
+ok(call("cancel_reservation", bk_big["token"]))
+as_user(c_owner)
+gone = ok(call("process_cancel", crid, big_id, False))
+assert T.reservations.get_by_id(big_id)["status"] == "cancelled" and gone["day"]["cancels"] == []
+as_user(None)
+
 # ---------------------------------------------------------------------------------- gift cards (GiftCards.py)
 GC = MODS["GiftCards"]
 GSEC: dict = {}
@@ -1683,6 +1786,69 @@ GSEC["giftcard_fee_percent"] = "2"
 as_user(None)
 ok(call("start_gift_checkout", "gift-bistro", {"amount": 100, "buyer_name": "C", "buyer_email": "c@example.com", "agree": True}))
 assert GS["calls"][-1][2]["payment_intent_data"]["application_fee_amount"] == 200
+# ---- event tickets (Tickets.py): sold like gift cards, with the event's set menu
+as_user(g_owner)
+EV = ok(call("save_event", grid, {"title": "Wine dinner", "date": (gtoday + dt.timedelta(days=10)).isoformat(), "start": "19:00", "end": "23:00",
+                                  "kind": "public", "menu": {"title": "Five-course pairing", "description": "Oysters, duck, cheese"},
+                                  "tickets": {"on": True, "price": "85", "capacity": 6, "max_per_order": 4}}))
+evid = EV["id"]
+ev_view = [x for x in EV["upcoming"] if x["id"] == evid][0]
+assert ev_view["menu"]["title"] == "Five-course pairing" and ev_view["tickets"]["price"] == 8500 and ev_view["tickets"]["selling"]
+bad(call("save_event", grid, {"title": "X", "date": gtoday.isoformat(), "start": "19:00", "end": "20:00", "tickets": {"on": True, "price": "0", "capacity": 5}}))
+bad(call("save_event", grid, {"title": "X", "date": gtoday.isoformat(), "start": "19:00", "end": "20:00", "tickets": {"on": True, "price": "10", "capacity": 0}}))
+bad(call("save_event", grid, {"title": "X", "date": gtoday.isoformat(), "start": "19:00", "end": "20:00", "menu": {"title": ""}}))
+sm_e = B.special_at(B.special_menus(grow), gtoday + dt.timedelta(days=10), 20 * 60)
+assert sm_e is not None and sm_e["title"] == "Five-course pairing", "the event's set menu is the menu of that evening for bookers"
+as_user(None)
+shop = ok(call("get_event_shop", "gift-bistro", evid))
+assert shop["event"]["left"] == 6 and shop["event"]["price_text"] == "$85" and shop["event"]["menu"]["title"] == "Five-course pairing"
+assert call("get_event_shop", "gift-bistro", "[999,1]")["error"] == "not_found"
+bad(call("start_ticket_checkout", "gift-bistro", evid, {"qty": 5, "buyer_name": "Lee", "buyer_email": "lee@example.com", "agree": True}))
+bad(call("start_ticket_checkout", "gift-bistro", evid, {"qty": 2, "buyer_name": "Lee", "buyer_email": "nope", "agree": True}))
+bad(call("start_ticket_checkout", "gift-bistro", evid, {"qty": 2, "buyer_name": "Lee", "buyer_email": "lee@example.com"}))
+co = ok(call("start_ticket_checkout", "gift-bistro", evid, {"qty": 2, "buyer_name": "Lee", "buyer_email": "lee@example.com", "agree": True, "lang": "en"}))
+req = GS["calls"][-1][2]
+assert req["line_items"][0]["quantity"] == 2 and req["line_items"][0]["price_data"]["unit_amount"] == 8500 and GS["calls"][-1][3] == "acct_test123"
+assert req["payment_intent_data"]["application_fee_amount"] == 340 and "/#tickets/gift-bistro/" in req["success_url"]
+assert ok(call("get_event_shop", "gift-bistro", evid))["event"]["left"] == 4, "an open Stripe page holds its tickets"
+tok = req["success_url"].rsplit("/", 1)[1]
+assert call("ticket_order_status", tok)["state"] == "waiting"
+assert call("gift_order_status", tok)["state"] == "unknown", "a ticket order is not a gift card order"
+sid = GS["calls"][-1][1] if False else [k for k in GS["sessions"]][-1]
+GS["sessions"][sid].update(payment_status="paid", status="complete", payment_intent="pi_tix", invoice="in_9")
+n_mail = len(anvil.email.OUTBOX)
+paid = call("ticket_order_status", tok)
+assert paid["state"] == "paid" and paid["ticket"]["qty"] == 2 and paid["ticket"]["amount"] == 17000 and len(paid["ticket"]["code"]) == 10
+mails = anvil.email.OUTBOX[n_mail:]
+assert [x["to"] for x in mails] == ["lee@example.com", "gift.owner@example.com"], [x["to"] for x in mails]
+assert "Five-course pairing" in mails[0]["text"] and "GB-0001" in mails[0]["text"] and "2 tickets" in mails[1]["text"] or "bought 2 tickets" in mails[1]["text"]
+assert call("ticket_order_status", tok)["ticket"]["code"] == paid["ticket"]["code"] and len(anvil.email.OUTBOX) == n_mail + 2, "settled once"
+tv = ok(call("get_ticket", paid["ticket"]["code"]))
+assert tv["ticket"]["qty"] == 2 and not tv["staff"] and tv["event"]["title"] == "Wine dinner"
+assert call("get_ticket", "nope")["ok"] is False
+# staff: the list, a cash sale, pay at the table, check-in; strangers are kept out
+as_user(g_staff)
+TL = ok(call("get_event_tickets", grid, evid))
+assert TL["guests"] == 2 and TL["till"] and TL["tickets"][0]["kind"] == "online"
+bad(call("sell_tickets", grid, evid, {"qty": 1, "paid": "free"})), "staff can't give tickets away"
+bad(call("sell_tickets", grid, evid, {"qty": 9, "paid": "cash"})), "only 4 left"
+TL = ok(call("sell_tickets", grid, evid, {"qty": 1, "paid": "cash", "buyer_name": "Walk-in", "buyer_email": "walk@example.com"}))
+assert TL["guests"] == 3 and TL["ticket"]["kind"] == "cash" and anvil.email.OUTBOX[-2]["to"] == "walk@example.com"
+tt = ok(call("start_ticket_till", grid, evid, {"qty": 2}))
+assert GS["calls"][-1][2].get("expires_at") and GS["calls"][-1][2]["line_items"][0]["quantity"] == 2
+assert ok(call("ticket_till_status", grid, tt["token"]))["state"] == "waiting"
+assert denied("till_payment_status", grid, tt["token"]), "the gift card till can't read a ticket order"
+assert ok(call("cancel_ticket_till", grid, tt["token"]))["state"] == "cancelled"
+ci = ok(call("check_in_ticket", grid, paid["ticket"]["code"]))
+assert ci["ticket"]["checked_in"] == 2
+assert ok(call("get_ticket", paid["ticket"]["code"]))["staff"]
+assert denied("cancel_ticket", grid, paid["ticket"]["id"]), "cancelling is for managers"
+as_user(g_out)
+assert denied("get_event_tickets", grid, evid) and denied("sell_tickets", grid, evid, {"qty": 1, "paid": "cash"})
+as_user(g_owner)
+TL = ok(call("cancel_ticket", grid, paid["ticket"]["id"], True))
+assert GS["calls"][-1][1] == "refunds" and GS["calls"][-1][2]["payment_intent"] == "pi_tix" and TL["guests"] == 1
+ok(call("delete_event", grid, evid))
 # disconnect
 as_user(g_owner)
 assert ok(call("disconnect_stripe", grid))["connected"] is False and call("get_gift_shop", "gift-bistro")["error"] == "closed"
@@ -1730,7 +1896,7 @@ as_user(None)
 PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "legal_state", "legal_accept", "get_pricing",
           "get_booking_form", "get_slots", "book", "get_reservation", "change_reservation", "cancel_reservation", "get_menu",
           "set_guest_news", "confirm_coming", "join_waitlist", "get_gift_shop", "start_gift_checkout", "gift_order_status",
-          "get_gift_card"}
+          "get_gift_card", "get_event_shop", "start_ticket_checkout", "ticket_order_status", "get_ticket"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

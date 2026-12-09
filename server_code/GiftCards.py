@@ -690,7 +690,7 @@ def start_till_payment(rid, data):
 
 def _till_order(r, token):
     order = app_tables.gift_orders.get(token=str(token or "")) if token else None
-    if order is None or order["restaurant"] != r or not (order["data"] or {}).get("till"):
+    if order is None or order["restaurant"] != r or not (order["data"] or {}).get("till") or (order["data"] or {}).get("type") == "tickets":
         raise anvil.server.PermissionDenied("Not found")
     return order
 
@@ -963,9 +963,13 @@ def _claim(order_id, pi_id):
 
 
 def settle(order):
-    """Ask Stripe whether this order is paid; if so make its card(s) and send the emails. Returns the cards or []."""
+    """Ask Stripe whether this order is paid; if so make its card(s) and send the emails. Returns the cards or [].
+    Event ticket orders (data.type "tickets", Tickets.py) go the same way and return their ticket."""
+    tickets = (order["data"] or {}).get("type") == "tickets"
+    if tickets:
+        from . import Tickets
     if order["status"] == "done":
-        return _claim(order.get_id(), "")[0]
+        return Tickets.claim(order.get_id(), "")[0] if tickets else _claim(order.get_id(), "")[0]
     if order["status"] != "open" or not order["session"]:
         return []
     try:
@@ -990,7 +994,13 @@ def settle(order):
     if d != (order["data"] or {}):
         order["data"] = d
     pi = s.get("payment_intent")
-    cards, new = _claim(order.get_id(), pi if isinstance(pi, str) else (pi or {}).get("id", ""))
+    pi_id = pi if isinstance(pi, str) else (pi or {}).get("id", "")
+    if tickets:
+        got, new = Tickets.claim(order.get_id(), pi_id)
+        if new:
+            Tickets.after_sale(order, got)
+        return got
+    cards, new = _claim(order.get_id(), pi_id)
     if new:
         _after_sale(order, cards)
     return cards
@@ -1026,7 +1036,7 @@ def _settle_open(r=None, limit=20):
 def gift_order_status(token):
     """The "thank you" page after Stripe: {"state": "paid", cards: [...]} | "waiting" | "unknown"."""
     order = app_tables.gift_orders.get(token=str(token or "")) if token else None
-    if order is None:
+    if order is None or (order["data"] or {}).get("type") == "tickets":
         return {"state": "unknown"}
     cards = settle(order)
     if not cards:

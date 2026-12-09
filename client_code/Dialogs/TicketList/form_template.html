@@ -1,0 +1,16 @@
+<div class="ui pp pp-dlg pp-tixlist">
+  <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]'></anvil-component>
+  <anvil-component type="Label" name="sum_label" prop:role='["muted", "small"]'></anvil-component>
+  <anvil-component type="Label" name="menu_label" prop:role='["small"]'></anvil-component>
+  <div class="ui-row pp-tix-tools">
+    <anvil-component type="TextBox" name="code_box" prop:placeholder="Ticket code, e.g. ABCDE-FGHJK"></anvil-component>
+    <anvil-component type="Button" name="checkin_button" prop:text="Check in" prop:role='["btn", "btn-sm", "ic-check"]'></anvil-component>
+    <span class="ui-spacer"></span>
+    <anvil-component type="Button" name="sell_button" prop:text="Sell tickets" prop:role='["btn", "btn-primary", "btn-sm", "ic-plus"]'></anvil-component>
+    <anvil-component type="Button" name="copy_button" prop:text="Copy the shop link" prop:role='["btn", "btn-ghost", "btn-sm", "ic-link"]'></anvil-component>
+  </div>
+  <anvil-component type="Label" name="schema_label" prop:role='["msg-note"]' prop:visible="false" prop:text="Tickets need a database update: open the app in the Anvil editor and accept the schema change."></anvil-component>
+  <anvil-component type="RepeatingPanel" name="tix_panel" prop:item_template="PlanPlate_2_0.Items.TicketRow"></anvil-component>
+  <div class="ui-empty" anvil:name="empty">No tickets sold yet. Share the shop link, or sell them here.</div>
+  <div class="ui-row end"><anvil-component type="Button" name="close_button" prop:text="Close" prop:role='["btn"]'></anvil-component></div>
+</div>

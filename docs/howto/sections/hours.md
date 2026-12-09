@@ -1,15 +1,13 @@
 Guests can only book when you are open, so get your hours right first.
 
-### Regular hours and periods
+### Regular hours
 
-A **period** sets the hours for each weekday between two dates, or for the whole year. You can have more than one: when periods overlap, **the shorter one wins**. So a "Summer" period overrides "Regular hours" for those dates. Press **Edit** on a period to change it, or **Add a period** for a new one. Two openings in one day (lunch and dinner) are fine.
+**Regular hours** are your usual week: the hours for each weekday, all year. Press **Edit** to change them. Two openings in one day (lunch and dinner) are fine, and **Copy Monday to every day** saves typing.
 
-The calendar on the right shows the hours that apply on each day, month by month.
+The calendar on the right shows the hours that apply on each day, month by month. Days changed by a special day or a special period have their own colour.
 
 ![Opening hours and the calendar](shot:hours-page)
 
-### Special days
+### Holidays, closures and seasonal weeks
 
-Closed for a holiday, or open late for New Year's Eve? Press **Add a special day**, pick the date (and an end date for several days), give it a label, then choose **Closed** or **Special hours**. Special days override every period.
-
-![Adding a special day](shot:hours-special)
+Closed for a holiday, open late for New Year's Eve, different hours all summer? Those are **special days** and **special periods**, set in one place above the tabs: **Special days & periods** (see that part of this guide). A special period overrides your regular hours for its dates, and a special day overrides both. Clicking a day in this calendar takes you there.

@@ -3,17 +3,43 @@
     <div class="ui-wrap pp-tables">
       <anvil-component type="PlanPlate_2_0.Components.RestaurantNav" name="rnav" prop:tab="tables"></anvil-component>
 
+      <div class="ui-card pp-tbl-explain">
+        <i class="ic ic-info"></i>
+        <div class="pp-grow"><anvil-component type="Label" name="explain_title" prop:role='["strong"]'></anvil-component>
+          <anvil-component type="Label" name="explain_label" prop:role='["muted", "small"]'></anvil-component></div>
+      </div>
       <div class="pp-when">
-        <div><div class="pp-lbl">Layout on</div>
-          <anvil-component type="RepeatingPanel" name="days_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component></div>
-        <div class="pp-when-hours"><div class="pp-lbl">At</div>
-          <anvil-component type="RepeatingPanel" name="hours_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips", "pp-hours"]'></anvil-component></div>
+        <div><div class="pp-lbl">Show</div>
+          <div class="ui-seg" role="radiogroup">
+            <button type="button" anvil:name="view_std" data-view="std" anvil:on-dom:click="self.view_click">Standard layout</button>
+            <button type="button" anvil:name="view_date" data-view="date" anvil:on-dom:click="self.view_click">The room on a date</button>
+          </div></div>
+        <div anvil:name="std_when" class="pp-when-std">
+          <div><div class="pp-lbl">Always-joined tables on</div>
+            <anvil-component type="RepeatingPanel" name="days_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+          <div class="pp-when-hours"><div class="pp-lbl">At</div>
+            <anvil-component type="RepeatingPanel" name="hours_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips", "pp-hours"]'></anvil-component></div>
+        </div>
+        <div anvil:name="date_when" class="pp-when-date">
+          <label class="ui-field"><span>Date</span><anvil-component type="DatePicker" name="room_date" prop:format="ddd D MMM YYYY"></anvil-component></label>
+          <label class="ui-field"><span>Time</span><anvil-component type="TextBox" name="room_time" prop:text="19:00"></anvil-component></label>
+        </div>
       </div>
 
       <div class="pp-tables-layout">
         <anvil-component type="PlanPlate_2_0.Components.FloorPlan" name="floor"></anvil-component>
 
         <div class="ui-card pp-side">
+          <!-- "The room on a date": read-only, with the changes the waiters make -->
+          <div anvil:name="date_part" class="ui-stack">
+            <anvil-component type="Label" name="d_title" prop:role='["card-title"]'></anvil-component>
+            <anvil-component type="Label" name="d_text" prop:role='["muted", "small"]'></anvil-component>
+            <div class="pp-changes"><b class="small">What the waiters change</b>
+              <ol class="pp-changes-list" anvil:dom-node="d_changes"></ol>
+              <anvil-component type="Label" name="d_none" prop:role='["muted", "small"]' prop:text="Nothing: the room is set as the standard layout."></anvil-component></div>
+            <anvil-component type="Label" name="d_notes" prop:role='["hint"]'></anvil-component>
+            <a class="ui-btn sm" anvil:name="d_special_link" href="#"><i class="ic ic-star"></i>Change it on Special days &amp; periods</a>
+          </div>
           <!-- nothing selected: the summary -->
           <div anvil:name="summary_part" class="ui-stack">
             <anvil-component type="Label" name="sum_title" prop:role='["card-title"]'></anvil-component>
@@ -61,7 +87,7 @@
               </div>
             </div>
             <div class="ui-row">
-              <anvil-component type="Button" name="save_table_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Label" name="t_saved" prop:role='["pp-autosave"]'></anvil-component>
               <anvil-component type="Button" name="join_from_button" prop:text="Join with…" prop:role='["btn", "btn-ghost", "ic-join"]'></anvil-component>
               <span class="ui-spacer"></span>
               <anvil-component type="Button" name="delete_table_button" prop:text="Delete table" prop:role='["btn", "btn-ghost", "btn-icon", "btn-danger", "ic-trash"]'></anvil-component>

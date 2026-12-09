@@ -211,26 +211,47 @@
     },
     {
       "id": "hours",
-      "title": "Opening hours and special days",
+      "title": "Opening hours",
       "who": "Managers",
       "sources": [
         "client_code/Pages/Hours",
         "client_code/Items/PeriodCard",
-        "client_code/Dialogs/PeriodEditor",
-        "client_code/Dialogs/SpecialEditor"
+        "client_code/Dialogs/PeriodEditor"
       ],
       "shots": [
         {
-          "name": "hours-page",
-          "as": "manager",
-          "go": "#hours/{rid}"
-        },
-        {
-          "name": "hours-special",
           "as": "manager",
           "go": "#hours/{rid}",
+          "name": "hours-page"
+        }
+      ]
+    },
+    {
+      "id": "special",
+      "title": "Special days & periods",
+      "who": "Managers",
+      "shots": [
+        {
+          "as": "manager",
+          "go": "#special/{rid}",
+          "name": "special-page",
+          "wait": 600
+        },
+        {
+          "as": "manager",
+          "go": "#special/{rid}",
+          "name": "special-day",
           "do": "await H.click('Add a special day'); await H.opened();"
         }
+      ],
+      "sources": [
+        "client_code/Pages/Special",
+        "client_code/Dialogs/SpecialDay",
+        "client_code/Dialogs/SpecialPeriod",
+        "client_code/Items/SpecialItem",
+        "client_code/Components/MenuFields",
+        "client_code/Components/RoomEditor",
+        "server_code/Special.py"
       ]
     },
     {
@@ -242,7 +263,8 @@
         "client_code/Components/FloorPlan",
         "client_code/Items/GroupRow",
         "theme/assets/pp-floor.js",
-        "server_code/Booking.py"
+        "server_code/Booking.py",
+        "server_code/Portal.py"
       ],
       "shots": [
         {
@@ -267,7 +289,13 @@
       "sources": [
         "client_code/Pages/Events",
         "client_code/Dialogs/EventEditor",
-        "client_code/Items/EventCard"
+        "client_code/Items/EventCard",
+        "client_code/Components/RoomEditor",
+        "client_code/Dialogs/TicketSell",
+        "client_code/Dialogs/TicketList",
+        "client_code/Pages/EventShop",
+        "client_code/Pages/TicketView",
+        "server_code/Tickets.py"
       ],
       "shots": [
         {
@@ -395,7 +423,7 @@
     },
     {
       "id": "settings",
-      "title": "Settings: booking rules, approvals, emails",
+      "title": "Settings: booking rules, approvals, cancellations, emails",
       "who": "Managers",
       "sources": [
         "client_code/Pages/Settings",

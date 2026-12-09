@@ -72,8 +72,15 @@ class Manage(ManageTemplate):
         self.change_button.text = T("changeRes")
         self.ics_button.visible = live
         self.ics_button.text = T("calendar")
-        self.cancel_button.visible = bool(D.get("can_cancel"))
-        self.cancel_button.text = T("cancelRes")
+        asked = bool(r.get("cancel_request")) and live
+        request = D.get("cancel_mode") == "request"
+        self.cancel_button.visible = bool(D.get("can_cancel")) and not asked
+        self.cancel_button.text = T("cxReqBtn") if request else T("cancelRes")
+        h = R.get("cancel_notice_h") or 0
+        note = T("cxAsked") if asked else (T("cxLate", h=h) if D.get("late") and h else (T("notice", h=h) if h else ""))
+        self.cancel_note.visible = live and bool(note)
+        self.cancel_note.text = note
+        self.cancel_note.role = ["badge", "badge-warn"] if asked else ["muted", "small"]
         self.again_link.visible = not live
         self.again_label.text = T("bookAgain")
         state.set_attr(self.again_link, "href", pp.book_url(R.get("slug") or ""))
@@ -156,12 +163,18 @@ class Manage(ManageTemplate):
 
     @handle("cancel_button", "click")
     def cancel_button_click(self, **event_args):
-        if not confirm(T("cancelText"), title=T("cancelQ"), buttons=[(T("keep"), False), (T("yesCancel"), True)]):
+        request = self.D.get("cancel_mode") == "request"
+        h = (self.D.get("restaurant") or {}).get("cancel_notice_h") or 0
+        text = T("cxReqText") if request else T("cancelText")
+        if self.D.get("late") and h:
+            text += " " + T("cxLate", h=h)
+        if not confirm(text, title=T("cxReqQ") if request else T("cancelQ"),
+                       buttons=[(T("keep"), False), (T("cxSend") if request else T("yesCancel"), True)]):
             return
         r = anvil.server.call("cancel_reservation", self.token)
         if r and r.get("ok"):
             self.D = r
-            state.toast(T("cancelled"), "ok")
+            state.toast(T("cxSent") if request else T("cancelled"), "ok")
             self._draw()
         else:
             state.toast((r or {}).get("error") or "Could not cancel.", "error")

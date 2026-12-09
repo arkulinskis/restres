@@ -8,6 +8,7 @@
           <a href="javascript:void(0)" data-to="st-old" anvil:on-dom:click="self.toc_click">Old PlanPlate</a>
           <a href="javascript:void(0)" data-to="st-rules" anvil:on-dom:click="self.toc_click">Booking rules</a>
           <a href="javascript:void(0)" data-to="st-approval" anvil:on-dom:click="self.toc_click">Approvals</a>
+          <a href="javascript:void(0)" data-to="st-cancel" anvil:on-dom:click="self.toc_click">Cancellations</a>
           <a href="javascript:void(0)" data-to="st-form" anvil:on-dom:click="self.toc_click">Booking form</a>
           <a href="javascript:void(0)" data-to="st-emails" anvil:on-dom:click="self.toc_click">Emails</a>
           <a href="javascript:void(0)" data-to="st-langs" anvil:on-dom:click="self.toc_click">Languages</a>
@@ -56,6 +57,10 @@
               <anvil-component type="CheckBox" name="review_no_shows_box" prop:text="Wait for me"></anvil-component></div>
           </section>
 
+          <section class="ui-card pp-sec" id="st-cancel"><h2>Cancellations</h2><p class="pp-lead">Guests cancel from their private link. Early cancellations of small tables go through at once. Close to the visit, or for a large group, the guest's cancellation becomes a request: the table stays booked until a waiter or manager processes it (Reservations and Today show it, and you get an email).</p>
+            <anvil-component type="RepeatingPanel" name="cancel_panel" prop:item_template="PlanPlate_2_0.Items.RuleRow"></anvil-component>
+          </section>
+
           <section class="ui-card pp-sec" id="st-form"><h2>Booking form</h2><p class="pp-lead">Texts on the form your guests fill in.</p>
             <div class="ui-stack">
               <label class="ui-field"><span>Note for guests</span><anvil-component type="TextArea" name="form_note_box" prop:height="70" prop:placeholder="e.g. We hold tables for 15 minutes. For groups over 8, please call us."></anvil-component></label>
@@ -91,10 +96,8 @@
             </div>
           </section>
 
-          <div class="pp-savebar">
-            <anvil-component type="Label" name="save_msg" prop:text="Changes are saved when you press Save."></anvil-component><span class="ui-spacer"></span>
-            <anvil-component type="Button" name="revert_button" prop:text="Discard" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component>
-            <anvil-component type="Button" name="save_button" prop:text="Save changes" prop:role='["btn", "btn-primary", "btn-sm"]'></anvil-component>
+          <div class="pp-savebar" role="status" aria-live="polite">
+            <anvil-component type="Label" name="save_msg" prop:text="Changes save by themselves. Guests see them after you press Publish changes at the top."></anvil-component>
           </div>
 
           <section class="ui-card pp-sec" id="st-team"><h2>Team</h2><anvil-component type="Label" name="team_lead" prop:role='["muted", "small"]'></anvil-component>

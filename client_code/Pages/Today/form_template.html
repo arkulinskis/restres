@@ -34,6 +34,11 @@
             </div>
             <anvil-component type="Button" name="remind_button" prop:role='["btn", "btn-sm", "btn-primary", "ic-chat"]'></anvil-component>
           </div>
+          <div class="ui-card pp-box pp-roomnote" anvil:name="rooms_box">
+            <div class="pp-box-hd"><h3><i class="ic ic-grid"></i> Room changes today</h3></div>
+            <p class="ui-hint" style="margin:0 0 6px">Set the room like this before service. The plan is on Reservations and Tables.</p>
+            <div anvil:dom-node="rooms"></div>
+          </div>
           <div class="ui-card pp-box">
             <div class="pp-box-hd"><h3>Who's coming</h3><span class="ui-spacer"></span><a class="ui-btn ghost sm" anvil:name="all_link" href="#">All bookings <i class="ic ic-right"></i></a></div>
             <anvil-component type="RepeatingPanel" name="arrivals_panel" prop:item_template="PlanPlate_2_0.Items.Arrival"></anvil-component>

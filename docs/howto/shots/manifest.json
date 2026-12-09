@@ -61,8 +61,8 @@
  },
  "hours-page": {
   "section": "hours",
-  "taken": "2026-11-17T13:27:54-05:00",
-  "commit": "fa78ed4"
+  "taken": "2026-12-09T10:45:55-05:00",
+  "commit": "2fcafa5"
  },
  "hours-special": {
   "section": "hours",
@@ -126,18 +126,28 @@
  },
  "settings-approvals": {
   "section": "settings",
-  "taken": "2026-11-17T13:27:56-05:00",
-  "commit": "fa78ed4"
+  "taken": "2026-12-09T10:45:58-05:00",
+  "commit": "2fcafa5"
  },
  "settings-page": {
   "section": "settings",
-  "taken": "2026-11-17T13:27:56-05:00",
-  "commit": "fa78ed4"
+  "taken": "2026-12-09T10:45:58-05:00",
+  "commit": "2fcafa5"
  },
  "share-page": {
   "section": "share",
   "taken": "2026-11-19T02:36:49-05:00",
   "commit": "4779941"
+ },
+ "special-day": {
+  "section": "special",
+  "taken": "2026-12-09T10:45:56-05:00",
+  "commit": "2fcafa5"
+ },
+ "special-page": {
+  "section": "special",
+  "taken": "2026-12-09T10:46:37-05:00",
+  "commit": "2fcafa5"
  },
  "staff-dashboard": {
   "section": "staff-view",
@@ -166,13 +176,13 @@
  },
  "tables-bigparty": {
   "section": "tables",
-  "taken": "2026-11-19T02:38:07-05:00",
-  "commit": "4779941"
+  "taken": "2026-12-09T10:45:57-05:00",
+  "commit": "2fcafa5"
  },
  "tables-plan": {
   "section": "tables",
-  "taken": "2026-11-19T02:38:06-05:00",
-  "commit": "4779941"
+  "taken": "2026-12-09T10:45:57-05:00",
+  "commit": "2fcafa5"
  },
  "team-invite": {
   "section": "team",

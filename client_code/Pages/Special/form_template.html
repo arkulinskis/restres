@@ -1,0 +1,63 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pp-hours pp-special">
+      <div class="pp-noprint"><anvil-component type="PlanPlate_2_0.Components.RestaurantNav" name="rnav" prop:tab="special"></anvil-component></div>
+
+      <div anvil:name="list_part">
+        <div class="ui-row" style="margin-bottom:6px"><h2 style="margin:0">Special days &amp; periods</h2></div>
+        <p class="pp-intro">Each day starts from your <strong>regular</strong> hours, menu and room. A <strong>special period</strong> (a few weeks, like a summer terrace) changes what you pick for it, and a <strong>special day</strong> wins over both. During an event, the event's room and set menu apply for its hours. Anything a special day or period doesn't change stays as usual.</p>
+        <div class="pp-hours-layout">
+          <div>
+            <div class="pp-sec-head"><h3>Special periods</h3><span class="ui-spacer"></span>
+              <anvil-component type="Button" name="new_period_button" prop:text="Add a special period" prop:role='["btn", "btn-sm", "ic-plus"]'></anvil-component></div>
+            <div class="ui-card pp-spi-list" anvil:name="periods_card">
+              <anvil-component type="RepeatingPanel" name="periods_panel" prop:item_template="PlanPlate_2_0.Items.SpecialItem"></anvil-component>
+            </div>
+            <div class="ui-empty" anvil:name="periods_empty">No special periods. Add one for weeks with different hours, a seasonal set menu, or a terrace layout.</div>
+
+            <div class="pp-sec-head"><h3>Special days</h3><span class="ui-spacer"></span>
+              <anvil-component type="Button" name="new_day_button" prop:text="Add a special day" prop:role='["btn", "btn-primary", "btn-sm", "ic-plus"]'></anvil-component></div>
+            <div class="ui-card pp-spi-list" anvil:name="days_card">
+              <anvil-component type="RepeatingPanel" name="days_list" prop:item_template="PlanPlate_2_0.Items.SpecialItem"></anvil-component>
+            </div>
+            <div class="ui-empty" anvil:name="days_empty">No special days. Add holidays, closures, a Christmas Eve menu, or a day with a different room.</div>
+            <anvil-component type="Label" name="past_label" prop:role='["hint"]'></anvil-component>
+
+            <div class="pp-sec-head"><h3>Events</h3><span class="ui-spacer"></span>
+              <a class="ui-btn sm ghost" anvil:name="events_link" href="#"><i class="ic ic-calendar"></i>Plan events</a></div>
+            <div class="ui-card pp-spi-list" anvil:name="events_card"><ul class="pp-evlist" anvil:dom-node="events"></ul></div>
+            <div class="ui-empty" anvil:name="events_empty">No upcoming events. Events have their own room, set menu and tickets, on the Events tab.</div>
+          </div>
+
+          <div class="pp-cal-col">
+            <div class="ui-card pp-cal">
+              <div class="pp-cal-hd">
+                <anvil-component type="Button" name="prev_month" prop:text="Previous month" prop:role='["btn", "btn-icon", "ic-left"]'></anvil-component>
+                <anvil-component type="Label" name="month_label" prop:role='["card-title", "pp-center"]'></anvil-component>
+                <anvil-component type="Button" name="next_month" prop:text="Next month" prop:role='["btn", "btn-icon", "ic-right"]'></anvil-component>
+              </div>
+              <div class="pp-cal-g">
+                <span class="wd">Mo</span><span class="wd">Tu</span><span class="wd">We</span><span class="wd">Th</span><span class="wd">Fr</span><span class="wd">Sa</span><span class="wd">Su</span>
+                <anvil-component type="RepeatingPanel" name="cal_panel" prop:item_template="PlanPlate_2_0.Items.CalDay" prop:role='["contents"]'></anvil-component>
+              </div>
+              <div class="pp-legend" anvil:dom-node="legend"></div>
+              <p class="ui-hint">Click a day to see what applies, or to make it a special day.</p>
+            </div>
+            <div class="ui-card pp-dayinfo" anvil:name="info_card">
+              <anvil-component type="Label" name="info_title" prop:role='["card-title"]'></anvil-component>
+              <ul class="pp-spi-lines" anvil:dom-node="info"></ul>
+              <div class="ui-row">
+                <anvil-component type="Button" name="info_button" prop:role='["btn", "btn-sm", "btn-primary"]'></anvil-component>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div anvil:name="room_part">
+        <div class="pp-noprint" style="margin-bottom:12px"><anvil-component type="Button" name="back_button" prop:text="Special days & periods" prop:role='["btn", "btn-ghost", "btn-sm", "ic-left"]'></anvil-component></div>
+        <anvil-component type="PlanPlate_2_0.Components.RoomEditor" name="room"></anvil-component>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

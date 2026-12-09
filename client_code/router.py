@@ -24,6 +24,7 @@ PAGES = {
     "guests": ("user", "Guests"),
     "giftcards": ("user", "Gift cards"),
     "hours": ("user", "Opening hours"),
+    "special": ("user", "Special days & periods"),
     "tables": ("user", "Tables & layout"),
     "events": ("user", "Events"),
     "dishes": ("user", "Menu"),
@@ -41,10 +42,12 @@ PAGES = {
     "menu": (None, "Menu"),
     "giftcard": (None, "Gift cards"),
     "gift": (None, "Gift card"),
+    "tickets": (None, "Tickets"),
+    "ticket": (None, "Your ticket"),
 }
 NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
-PUBLIC = ("book", "r", "menu", "giftcard", "gift")
-RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
+PUBLIC = ("book", "r", "menu", "giftcard", "gift", "tickets", "ticket")
+RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "special", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
 _r: dict = {"after": "", "listening": False, "page": ""}
 
@@ -81,6 +84,15 @@ def _form(name):
     if name == "hours":
         from .Pages.Hours import Hours
         return Hours
+    if name == "special":
+        from .Pages.Special import Special
+        return Special
+    if name == "tickets":
+        from .Pages.EventShop import EventShop
+        return EventShop
+    if name == "ticket":
+        from .Pages.TicketView import TicketView
+        return TicketView
     if name == "tables":
         from .Pages.Tables import Tables
         return Tables

@@ -248,7 +248,7 @@ def old_hours(ref, lang, **kw):
         week.append("<li><strong>%s:</strong> %s</li>" % (DAYS[lang][i], html.escape(txt)))
     special = []
     for s in sorted(app_tables.special_days.search(restaurant=r), key=lambda x: x["date"]):
-        if s["date"] is None or s["date"] < today or s["date"] > today + timedelta(days=365):
+        if s["date"] is None or s["date"] < today or s["date"] > today + timedelta(days=365) or (not s["closed"] and s["hours"] is None):
             continue
         txt = LANG_WORDS["closed"][lang] if s["closed"] else ", ".join("%s-%s" % (a, b) for a, b in B.intervals_text(B.clean_intervals(s["hours"] or [])))
         special.append("<li><strong>%s:</strong> %s</li>" % (s["date"].isoformat(), html.escape(txt)))

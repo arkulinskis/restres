@@ -10,6 +10,14 @@ Bookings that need a decision appear at the top: for example, the restaurant was
 
 ![Requests waiting for approval](shot:res-approvals)
 
+### Cancellation requests
+
+When a guest cancels close to the visit, or for a large group (Settings > Cancellations), the booking isn't cancelled yet: a **Cancellation request** card appears at the top. Call the guest if you want to, then press **Cancel the booking** (the table is released) or **Keep it**. The guest gets an email either way.
+
+### Room changes
+
+On a day with a special room (a special day, a special period or an event), **Room changes this day** lists what the waiters change compared with the standard layout. Today shows the same list.
+
 ### Three views of the day
 
 Use **Previous day**, **Next day** and **Today** to move between dates, then switch views:

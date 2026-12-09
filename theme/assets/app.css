@@ -1787,3 +1787,63 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 .anvil-role-pp-spm-line { display: block; margin-top: 8px; font-weight: 600; color: var(--c-accent); }
 .pp-smrow.past { opacity: .6; }
 .anvil-role-pp-smrow-desc { display: block; white-space: pre-line; max-height: 3.2em; overflow: hidden; }
+
+
+/* ---- Special days & periods bar above the tabs, "Publish changes" (RestaurantNav) */
+.pp-specbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 0 12px; padding: 10px 14px; border-radius: var(--radius);
+  background: var(--c-surface); border: 1px solid var(--c-line); }
+.pp-specbar-link { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--c-ink); text-decoration: none; font-weight: 600; }
+.pp-specbar-link .ic { width: 18px; height: 18px; color: var(--c-accent); }
+.pp-specbar-link:hover .pp-specbar-t, .pp-specbar-link.on .pp-specbar-t { text-decoration: underline; text-underline-offset: 3px; }
+.pp-specbar-link.on { color: var(--c-accent); }
+.anvil-role-pp-specbar-next { font-weight: 400; color: var(--c-muted); font-size: .86rem; }
+.pp-draftbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--c-warn-soft); }
+.anvil-role-pp-draft-t { color: var(--c-warn); font-size: .86rem; }
+.anvil-role-pp-autosave { color: var(--c-muted); font-size: .8rem; }
+
+/* ---- room editor (special day / period / event rooms) and the waiters' list of changes */
+.pp-room { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .pp-room { grid-template-columns: minmax(0, 1fr); } }
+.pp-room-plan { display: grid; gap: 14px; min-width: 0; }
+.pp-changes { padding: 16px 18px !important; display: grid; gap: 6px; }
+.pp-changes-h { font-weight: 600; }
+.pp-changes-list { margin: 4px 0 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: .92rem; }
+.pp-group-form { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--c-surface-2); }
+.pp-roomnote { padding: 16px 18px !important; margin-bottom: 14px; }
+.pp-roomnote-one + .pp-roomnote-one { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--c-line); }
+
+/* ---- Special days & periods page */
+.pp-special .pp-sec-head h3 { margin: 0; }
+.pp-spi-list { padding: 0 !important; margin-bottom: 8px; }
+.pp-spi { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--c-line); flex-wrap: wrap; }
+.pp-spi-when { min-width: 150px; display: grid; gap: 4px; justify-items: start; }
+.pp-spi-lines, .pp-evlist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; color: var(--c-muted); }
+.pp-spi-lines li { display: flex; gap: 8px; align-items: baseline; }
+.pp-spi-lines .ic { width: 15px; height: 15px; flex: none; transform: translateY(2px); }
+.pp-spi-acts { display: flex; gap: 4px; align-items: center; }
+.pp-evlist { padding: 12px 16px; color: var(--c-ink); }
+.pp-evlist b { font-variant-numeric: tabular-nums; margin-right: 6px; }
+.pp-dayinfo { padding: 16px 18px !important; margin-top: 14px; display: grid; gap: 8px; }
+.pp-dayinfo .pp-spi-lines { color: var(--c-ink); }
+.pp-menufields { display: grid; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--c-surface-2); }
+.pp-spnote, .pp-tbl-explain { display: flex; align-items: center; gap: 14px; padding: 14px 18px !important; margin: 18px 0 8px; flex-wrap: wrap; }
+.pp-spnote > .ic, .pp-tbl-explain > .ic { width: 20px; height: 20px; color: var(--c-accent); flex: none; }
+.pp-tbl-explain { margin: 0 0 14px; align-items: flex-start; }
+
+/* ---- Tables: standard layout or the room on a date */
+.pp-when-std { display: contents; }
+.pp-when-date { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.pp-when-date .ui-field { min-width: 150px; }
+
+/* ---- event tickets (EventCard, TicketSell, TicketList, EventShop, TicketView) */
+.anvil-role-pp-warnline { color: var(--c-warn); font-size: .86rem; }
+.anvil-role-pp-tixline { color: var(--c-ink); font-size: .9rem; }
+.pp-evx { display: grid; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--c-surface-2); }
+.pp-tixrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-line); flex-wrap: wrap; }
+.pp-tix-done { display: flex; gap: 18px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.anvil-role-pp-tix-code { font: 600 1.25rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+.pp-ev-head { display: grid; gap: 6px; }
+.pp-ev-img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; margin-bottom: 6px; }
+.pp-ev-menu { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--c-accent-soft); margin-top: 6px; }
+.anvil-role-pp-prewrap { white-space: pre-line; }
+.pp-ticket { display: grid; gap: 8px; text-align: center; justify-items: center; }

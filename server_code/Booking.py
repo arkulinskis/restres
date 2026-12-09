@@ -129,6 +129,39 @@ def flag(r, name):
         return False
 
 
+def col(row, name):
+    """A column that may not exist yet in the live database: None until the owner accepts Anvil's schema change."""
+    try:
+        return row[name]
+    except Exception:
+        return None
+
+
+# Settings kept together in restaurants.rules (one simpleObject column, 2026-12-09): (default, lowest, highest).
+RULES = {
+    "auto_seats": (None, 0, 2000),        # auto-confirm until this many seats are taken at a time (None: old auto_threshold %)
+    "cancel_notice_h": (24, 0, 336),      # guests are asked to cancel at least this many hours ahead (0 = no notice)
+    "cancel_review_h": (48, 0, 336),      # a guest's cancellation this close to the visit waits for staff to process it
+    "cancel_review_party": (8, 1, 100),   # cancellations of parties this big always wait for staff
+}
+
+
+def rules(r):
+    v = col(r, "rules")
+    return dict(v) if isinstance(v, dict) else {}
+
+
+def rule(r, name):
+    default, lo, hi = RULES[name]
+    v = rules(r).get(name)
+    if v is None or v == "":
+        return default
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return default
+
+
 def local_now(r):
     """The restaurant's wall-clock time, as a naive datetime."""
     try:
@@ -186,7 +219,7 @@ def add_history(res, by, what, kind=None, **extra):
 def history_flags(res):
     """The no-show shield, read from the history (no extra column): the last reminder {at, channel} and when the guest
     tapped "Yes, we're coming" (None when they haven't). Both start again when the booking moves to another time."""
-    reminded, coming = None, None
+    reminded, coming, asked = None, None, None
     for h in res["history"] or []:
         kind = h.get("kind") if isinstance(h, dict) else None
         if kind == "remind":
@@ -195,7 +228,11 @@ def history_flags(res):
             coming = h.get("at") or ""
         elif kind == "moved":
             reminded, coming = None, None
-    return {"reminded": reminded, "coming": coming}
+        elif kind == "cancel_request":
+            asked = {"at": h.get("at") or "", "why": h.get("why") or ""}
+        elif kind == "cancel_kept":
+            asked = None
+    return {"reminded": reminded, "coming": coming, "cancel_request": asked}
 
 
 def _created_key(row):
@@ -244,15 +281,21 @@ def period_for(periods, d):
     return sorted(hits, key=key)[0]
 
 
+def hour_periods(ctx):
+    """The periods that set opening hours (a special period can keep the regular hours: week None)."""
+    return [p for p in ctx.periods if p["week"] is not None]
+
+
 def day_hours(ctx, d):
-    """(intervals in minutes, source) for date d. Special days override the regular hours."""
+    """(intervals in minutes, source) for date d. A special day beats a special period, which beats the regular hours.
+    A special day or period that only changes the menu or the room keeps the hours (hours/week None)."""
     sp = ctx.specials.get(d)
-    if sp is not None:
+    if sp is not None and (sp["closed"] or sp["hours"] is not None):
         label = sp["label"] or "Special day"
         if sp["closed"]:
             return [], {"kind": "special", "label": label, "closed": True}
         return clean_intervals(sp["hours"]), {"kind": "special", "label": label, "closed": False}
-    p = period_for(ctx.periods, d)
+    p = period_for(hour_periods(ctx), d)
     if p is None:
         return [], {"kind": "none", "label": "No opening hours set", "closed": True}
     iv = clean_intervals((p["week"] or {}).get(str(d.weekday()), []))
@@ -263,21 +306,73 @@ def is_open_at(ctx, d, t):
     return any(o <= t < c for o, c in day_hours(ctx, d)[0])
 
 
-# ---------------------------------------------------------------- special menu days
-# (Menu tab, 2026-12-08) A special menu (Valentine's tasting menu, Christmas Eve set menu...) runs on a
-# date or a span of dates, all day or between two times. Guests booking a table then see it, and must tick
-# "I understand" (Public.book, Public.change_reservation).
-def special_menus(r):
-    """The restaurant's special menu rows, by first day. [] while the special_menus table isn't accepted yet."""
+# ---------------------------------------------------------------- special menus
+# (2026-12-09) A set menu belongs to a special day, a special period or an event (Special days & periods page, Events).
+# Guests booking a table then see it and must tick "I understand" (Public.book, Public.change_reservation).
+# Most specific first: an event's menu during its hours, then a special day's (for the whole day), then a period's.
+def menu_of(row):
+    """A row's set menu {title, description, price, start, end}, or None (also while the column is missing)."""
+    m = col(row, "menu")
+    return m if isinstance(m, dict) and str(m.get("title") or "").strip() else None
+
+
+def _mins(m, key):
+    v = m.get(key)
+    if v in (None, ""):
+        return None
     try:
-        return sorted(app_tables.special_menus.search(restaurant=r), key=lambda s: (s["date_from"], int(s["start_min"] or 0)))
+        return parse_hm(v, closing=key == "end") if isinstance(v, str) else int(v)
+    except (ValueError, TypeError):
+        return None
+
+
+def _menu_entry(kind, key, m, a, b, label="", start=None, end=None):
+    return {"id": "%s:%s" % (kind, key), "kind": kind, "title": str(m.get("title") or "")[:100],
+            "description": str(m.get("description") or "")[:1500], "price": str(m.get("price") or "")[:80],
+            "date_from": a, "date_to": b, "start_min": start, "end_min": end, "label": label}
+
+
+def special_menus(r, ctx=None):
+    """Every special menu as a dict, most specific first (special_at takes the first that matches)."""
+    out = []
+    try:
+        evs = ctx.events if ctx is not None else list(app_tables.events.search(restaurant=r))
+        days = list(ctx.specials.values()) if ctx is not None else list(app_tables.special_days.search(restaurant=r))
+        periods = ctx.periods if ctx is not None else list(app_tables.periods.search(restaurant=r))
     except Exception:
         return []
+    for e in sorted(evs, key=lambda e: (e["date"], int(e["start_min"] or 0))):
+        m = menu_of(e)
+        if m and e["date"]:
+            out.append(_menu_entry("event", e.get_id(), m, e["date"], e["date"], e["title"] or "",
+                                   int(e["start_min"] or 0), int(e["end_min"] or 0)))
+    own = set()
+    for s in sorted(days, key=lambda s: s["date"]):
+        m = menu_of(s)
+        if m:
+            own.add(s["date"])
+            out.append(_menu_entry("day", s["date"].isoformat(), m, s["date"], s["date"], s["label"] or "",
+                                   _mins(m, "start"), _mins(m, "end")))
+    dated = [p for p in periods if p["start"] is not None and p["end"] is not None and menu_of(p)]
+    dated.sort(key=lambda p: ((p["end"] - p["start"]).days, -_created_key(p)))  # the shorter period wins
+    for p in dated:
+        m, a, d = menu_of(p), None, p["start"]
+        while d <= p["end"] + timedelta(days=1):  # pieces between the special days that have their own menu
+            inside = d <= p["end"] and d not in own
+            if inside and a is None:
+                a = d
+            elif not inside and a is not None:
+                out.append(_menu_entry("period", p.get_id(), m, a, d - timedelta(days=1), p["name"] or "",
+                                       _mins(m, "start"), _mins(m, "end")))
+                a = None
+            d += timedelta(days=1)
+    return out
 
 
 def special_view(s, today=None):
     sm, em = s["start_min"], s["end_min"]
-    return {"id": s.get_id(), "title": s["title"] or "", "description": s["description"] or "", "price": s["price"] or "",
+    return {"id": s["id"], "kind": s.get("kind") or "", "label": s.get("label") or "", "title": s["title"] or "",
+            "description": s["description"] or "", "price": s["price"] or "",
             "from": iso(s["date_from"]), "to": iso(s["date_to"] or s["date_from"]),
             "start": hm(int(sm)) if sm is not None else "", "end": hm(int(em)) if em is not None else "",
             "past": bool(today and (s["date_to"] or s["date_from"]) < today)}
@@ -306,12 +401,59 @@ def events_on(ctx, d):
     return [e for e in ctx.events if e["date"] == d]
 
 
+def setup_of(row):
+    """A special day's or period's own room {layout, groups, removed}, or None (the standard layout)."""
+    s = col(row, "setup")
+    return s if isinstance(s, dict) else None
+
+
+def day_setup(ctx, d):
+    """The room for date d from a special day, else from a special period (dict + label, kind), or None."""
+    sp = ctx.specials.get(d)
+    s = setup_of(sp) if sp is not None else None
+    if s is not None:
+        return dict(s, label=sp["label"] or "Special day", kind="day", key=d.isoformat())
+    p = period_for([x for x in ctx.periods if x["start"] is not None and setup_of(x) is not None], d)
+    if p is not None:
+        return dict(setup_of(p), label=p["name"] or "Special period", kind="period", key=p.get_id())
+    return None
+
+
 def setup_at(ctx, d, t):
-    """The event whose own room set-up applies at minute t of date d, or None (the everyday layout applies)."""
+    """The room set-up at minute t of date d, or None (the standard layout applies). Most specific first: an event with
+    its own room (during its hours), then a special day, then a special period."""
     for e in events_on(ctx, d):
         if e["layout"] is not None and int(e["start_min"] or 0) <= t < int(e["end_min"] or 0):
             return e
-    return None
+    return day_setup(ctx, d)
+
+
+def _part(s, k):
+    try:
+        return s[k]
+    except Exception:
+        return None
+
+
+def room_changes(ctx, setup):
+    """What staff change in the room for a set-up, compared with the standard layout (plain sentences)."""
+    if not setup:
+        return []
+    by = {t.get_id(): t for t in ctx.all_tables}
+    removed = [i for i in (_part(setup, "removed") or []) if i in by]
+    out = ["Take %s out of the room." % by[i]["name"] for i in removed]
+    for g in _part(setup, "groups") or []:
+        ids = [i for i in (g.get("tables") or []) if i in by and i not in removed]
+        if len(ids) >= 2:
+            out.append("Push %s together (%d seats)%s." % (" + ".join(by[i]["name"] for i in ids), int(g.get("seats") or 0),
+                                                           (", “%s”" % g["label"]) if g.get("label") else ""))
+    for tid, pos in (_part(setup, "layout") or {}).items():
+        t = by.get(tid)
+        if t is None or tid in removed or not pos:
+            continue
+        if abs(float(pos[0]) - float(t["x"] or 0)) > 2 or abs(float(pos[1]) - float(t["y"] or 0)) > 2:
+            out.append("Move %s to its new place on the plan." % t["name"])
+    return out
 
 
 def blocked(ctx, d, t, dur):
@@ -347,7 +489,11 @@ def units_at(ctx, d, t):
     ev = setup_at(ctx, d, int(t))
     if ev is not None:
         return _event_units(ctx, ev)
-    hour, wd = min(int(t) // 60, 23), d.weekday()
+    return standard_units(ctx, d.weekday(), min(int(t) // 60, 23))
+
+
+def standard_units(ctx, wd, hour):
+    """The bookable units of the standard layout on weekday wd at that hour (tables, and joins active then)."""
     used, units = set(), []
     for j in ctx.joins:
         ids = [i for i in (j["tables"] or []) if i in ctx.by_id]
@@ -387,17 +533,95 @@ def busy_ids(ctx, d, t, dur, exclude=None, also=None):
     return out
 
 
-def occupancy(ctx, d, t, dur, exclude=None):
-    """How full the restaurant is at its busiest moment in [t, t+dur), in % of seats at occupied tables."""
-    if not ctx.total_seats:
-        return 100
+def taken_seats(ctx, d, t, dur, exclude=None):
+    """Seats at occupied tables at the busiest moment in [t, t+dur)."""
     step = max(5, setting(ctx.r, "slot_min"))
     peak = 0
     for m in range(int(t), int(t + dur), step):
         ids = busy_ids(ctx, d, m, 1, exclude)
         seats = sum(int(ctx.by_id[i]["seats"] or 0) for i in ids if i in ctx.by_id)
         peak = max(peak, seats)
-    return int(round(100.0 * peak / ctx.total_seats))
+    return peak
+
+
+def occupancy(ctx, d, t, dur, exclude=None):
+    """How full the restaurant is at its busiest moment in [t, t+dur), in % of seats at occupied tables."""
+    if not ctx.total_seats:
+        return 100
+    return int(round(100.0 * taken_seats(ctx, d, t, dur, exclude) / ctx.total_seats))
+
+
+def usual_seats(ctx):
+    """The seats guests can usually book at one time: the standard layout (no special days or events) at the opening
+    hours of the regular week, the most common count (tables joined at an hour count as one table)."""
+    if getattr(ctx, "_usual", None) is not None:
+        return ctx._usual
+    counts = {}
+    regular = [p for p in hour_periods(ctx) if p["start"] is None and p["end"] is None] or hour_periods(ctx)
+    for p in regular[:1]:
+        for wd in range(7):
+            hours = set()
+            for o, c in clean_intervals((p["week"] or {}).get(str(wd), [])):
+                hours |= set(range(o // 60, (c + 59) // 60))
+            for h in hours:
+                n = sum(u["seats"] for u in standard_units(ctx, wd, min(h, 23)))
+                counts[n] = counts.get(n, 0) + 1
+    ctx._usual = max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0] if counts else ctx.total_seats
+    return ctx._usual
+
+
+def seats_at(ctx, d, t):
+    """The seats guests can book at minute t of date d (the room that day: special day, period or event)."""
+    return sum(u["seats"] for u in units_at(ctx, d, t))
+
+
+def auto_level(ctx, d=None, t=None):
+    """(level, usual): new bookings confirm by themselves while fewer than `level` seats are taken at their time.
+    level None = the restaurant still uses the old percentage (auto_threshold). On a day with a different room the
+    level grows or shrinks with its seats."""
+    usual = usual_seats(ctx)
+    n = rule(ctx.r, "auto_seats")
+    if n is None:
+        return None, usual
+    if d is not None and t is not None and usual:
+        here = seats_at(ctx, d, t)
+        if here != usual:
+            n = int(round(n * here / float(usual)))
+    return n, usual
+
+
+def over_limit(ctx, d, t, dur, exclude=None):
+    """Is the restaurant past its auto-confirm level at this time? (bool, why)"""
+    level, usual = auto_level(ctx, d, t)
+    if level is None:
+        pct, thr = occupancy(ctx, d, t, dur, exclude), setting(ctx.r, "auto_threshold")
+        return pct >= thr, "The restaurant is %d%% booked at this time (auto-approval stops at %d%%)." % (pct, thr)
+    taken = taken_seats(ctx, d, t, dur, exclude)
+    return taken >= level, "%d seats are already taken at this time (auto-approval stops at %d)." % (taken, level)
+
+
+def cancel_needs_staff(res):
+    """Does a guest's cancellation wait for staff to process it? "big" (a large party, always), "soon" (inside the
+    restaurant's cancel_review_h before the visit) or None (cancelled straight away)."""
+    r = res["restaurant"]
+    if int(res["party"] or 0) >= rule(r, "cancel_review_party"):
+        return "big"
+    h = rule(r, "cancel_review_h")
+    if h and res["date"] is not None:
+        start = datetime.combine(res["date"], time()) + timedelta(minutes=int(res["start_min"] or 0))
+        if start - local_now(r) < timedelta(hours=h):
+            return "soon"
+    return None
+
+
+def late_cancel(res):
+    """Inside the cancellation notice the restaurant asks for (cancel_notice_h)?"""
+    r = res["restaurant"]
+    h = rule(r, "cancel_notice_h")
+    if not h or res["date"] is None:
+        return False
+    start = datetime.combine(res["date"], time()) + timedelta(minutes=int(res["start_min"] or 0))
+    return start - local_now(r) < timedelta(hours=h)
 
 
 def free_units(ctx, d, t, party, dur, exclude=None):
@@ -592,10 +816,11 @@ def check_rules(ctx, d, t, party, dur, exclude=None, notes=""):
     notes = what the guest wrote under "requests" (only matters when the restaurant reads requests before confirming)."""
     r = ctx.r
     pct = occupancy(ctx, d, t, dur, exclude)
-    thr, max_auto = setting(r, "auto_threshold"), setting(r, "max_auto_party")
+    max_auto = setting(r, "max_auto_party")
     reasons = []
-    if pct >= thr:
-        reasons.append("The restaurant is %d%% booked at this time (auto-approval stops at %d%%)." % (pct, thr))
+    over, why = over_limit(ctx, d, t, dur, exclude)
+    if over:
+        reasons.append(why)
     if party > max_auto:
         reasons.append("A party of %d is above the auto-approval limit of %d." % (party, max_auto))
     if str(notes or "").strip() and flag(r, "review_notes"):
@@ -628,7 +853,7 @@ def guest_slots(ctx, d, party, exclude=None):
             out.append({"time": hm(t), "state": "full"})
             continue
         status, reason, pct = check_rules(ctx, d, t, party, dur, exclude)
-        if walk_in_mode and pct >= setting(r, "auto_threshold"):
+        if walk_in_mode and over_limit(ctx, d, t, dur, exclude)[0]:
             out.append({"time": hm(t), "state": "walk_in"})
         else:  # tables pushed together always wait for a manager
             out.append({"time": hm(t), "state": "open", "review": status == "pending" or plan is not None})
@@ -646,6 +871,7 @@ def reservation_view(res, ctx=None, staff=False):
     }
     flags = history_flags(res)
     v["coming"] = flags["coming"]
+    v["cancel_request"] = flags["cancel_request"] if res["status"] in ACTIVE else None
     if staff:
         v["reminded"] = flags["reminded"]
         names = []
@@ -661,7 +887,7 @@ def reservation_view(res, ctx=None, staff=False):
         })
         if ctx is not None and res["date"] is not None:  # a special menu that day/time (Menu tab), for the staff view
             if getattr(ctx, "_sm", None) is None:
-                ctx._sm = special_menus(ctx.r)
+                ctx._sm = special_menus(ctx.r, ctx)
             sp = special_at(ctx._sm, res["date"], t)
             v["special"] = special_line(sp) if sp is not None else ""
     return v
@@ -684,7 +910,8 @@ def public_restaurant(r, lang=None):
             "phone": r["phone"] or "", "email": r["email"] or "", "website": r["website"] or "",
             "form_note": dict(r["form_notes"] or {}).get(lang) or r["form_note"] or "", "privacy_text": r["privacy_text"] or DEFAULT_PRIVACY_BY_LANG.get(lang, DEFAULT_PRIVACY),
             "max_party": setting(r, "max_party"), "accepting": r["accepting"] is not False,
-            "duration_min": setting(r, "duration_min"), "language": language(r), "languages": languages(r)}
+            "duration_min": setting(r, "duration_min"), "language": language(r), "languages": languages(r),
+            "cancel_notice_h": rule(r, "cancel_notice_h")}
 
 
 def language(r):

@@ -1,0 +1,47 @@
+<div class="ui pp pp-dlg pp-giftsell">
+  <anvil-component type="Label" name="title_label" prop:role='["dlg-title"]' prop:text="Sell tickets"></anvil-component>
+  <div class="ui-stack" anvil:name="form_box">
+    <anvil-component type="Label" name="info_label" prop:role='["muted", "small"]'></anvil-component>
+    <div><span class="field-cap">Tickets</span>
+      <anvil-component type="RepeatingPanel" name="qty_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+    <label class="ui-field"><span>Or type how many</span><anvil-component type="TextBox" name="qty_box" prop:type="number"></anvil-component></label>
+    <div><span class="field-cap">Paid</span>
+      <anvil-component type="RepeatingPanel" name="paid_panel" prop:item_template="PlanPlate_2_0.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+    <div class="pp-split">
+      <label class="ui-field"><span>Name (optional)</span><anvil-component type="TextBox" name="name_box"></anvil-component></label>
+      <label class="ui-field"><span>Email, for the ticket and the invoice (optional)</span><anvil-component type="TextBox" name="email_box" prop:type="email"></anvil-component></label>
+    </div>
+    <anvil-component type="Label" name="total_label" prop:role='["strong"]'></anvil-component>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn"]'></anvil-component>
+      <anvil-component type="Button" name="make_button" prop:text="Make the tickets" prop:role='["btn", "btn-primary"]'></anvil-component>
+    </div>
+  </div>
+  <div class="ui-stack pp-gs-pay" anvil:name="pay_box">
+    <anvil-component type="Label" name="pay_amount" prop:role='["pp-gs-amount"]'></anvil-component>
+    <div class="pp-gs-ways">
+      <div class="pp-gs-way">
+        <div class="pp-gs-qr" anvil:dom-node="qr"></div>
+        <p><b>On the customer's phone</b><br><span class="muted small">They scan the code and pay on Stripe's page, with the card or by tapping Apple Pay / Google Pay.</span></p>
+      </div>
+      <div class="pp-gs-way">
+        <anvil-component type="Button" name="here_button" prop:text="Pay on this device" prop:role='["btn", "btn-primary", "ic-lock"]'></anvil-component>
+        <p class="muted small">Opens Stripe's secure page in a new tab: hand the device over and the customer types the card. Come back to this tab after.</p>
+      </div>
+    </div>
+    <div class="pp-gs-wait" role="status" aria-live="polite"><span class="pp-gs-dot" aria-hidden="true"></span><anvil-component type="Label" name="pay_status" prop:text="Waiting for the payment…"></anvil-component></div>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="pay_cancel" prop:text="Cancel the payment" prop:role='["btn"]'></anvil-component>
+    </div>
+    <anvil-component type="Timer" name="pay_timer" prop:interval="0"></anvil-component>
+  </div>
+  <div class="ui-stack" anvil:name="done_box">
+    <div class="pp-tix-done"><div class="pp-gs-qr" anvil:dom-node="done_qr"></div>
+      <div><anvil-component type="Label" name="done_code" prop:role='["pp-tix-code"]'></anvil-component>
+        <anvil-component type="Label" name="done_label" prop:role='["muted"]'></anvil-component></div></div>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="close_button" prop:text="Done" prop:role='["btn", "btn-primary"]'></anvil-component>
+    </div>
+  </div>
+</div>

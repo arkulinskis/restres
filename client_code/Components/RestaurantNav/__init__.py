@@ -1,4 +1,5 @@
 from anvil import *
+import anvil.js
 
 from ._anvil_designer import RestaurantNavTemplate
 from ... import pp, router, state
@@ -6,14 +7,14 @@ from ... import pp, router, state
 # the how-to guide's section for each tab (docs/howto/guide.json ids; staff land on their own section for Today)
 HELP = {"today": "today", "reservations": "reservations", "guests": "guests", "giftcards": "giftcards", "hours": "hours", "tables": "tables",
         "events": "events", "dishes": "menu", "gallery": "gallery", "website": "website", "elements": "elements", "share": "share",
-        "settings": "settings"}
+        "settings": "settings", "special": "special"}
 
 
 class RestaurantNav(RestaurantNavTemplate):
     """The restaurant sub-menu (see the help text in form_template.html)."""
 
     def __init__(self, **properties):
-        self._nav = None
+        self._nav: dict = {"restaurant": {}}
         self.init_components(**properties)
 
     def show(self, nav):
@@ -35,9 +36,45 @@ class RestaurantNav(RestaurantNavTemplate):
         self.tabs_panel.items = [{"href": router.href(page, r["id"]), "label": label, "icon": icon, "on": page == self.tab,
                                   "count": r.get("pending") if page == "reservations" else 0}
                                  for page, label, icon, need in pp.TABS if pp.can(role, need)]
+        manager = pp.can(role, "manager")
+        self.spec_bar.visible = manager
+        state.set_attr(self.spec_link, "href", router.href("special", r["id"]))
+        anvil.js.get_dom_node(self.spec_link).classList.toggle("on", self.tab == "special")
+        sp = r.get("special")
+        if sp:
+            when = pp.fmt_date(sp["date"]) if sp["date"] > pp.today_iso() else "now"
+            self.spec_next.text = "%s: %s%s" % ("Next" if when != "now" else "Now", sp["label"], (", " + when) if when != "now" else "") + (
+                " · %d planned" % sp["count"] if sp.get("count", 0) > 1 else "")
+        else:
+            self.spec_next.text = "None planned"
+        self.set_draft(bool(r.get("draft")) and manager)
         window_title = dict((p, label) for p, label, icon, need in pp.TABS).get(self.tab, "")
+        window_title = window_title or ("Special days & periods" if self.tab == "special" else "")
         from anvil.js import window
         window.document.title = "%s · %s · PlanPlate" % (window_title, r["name"])
+
+    def set_draft(self, on):
+        """Show or hide "Publish changes" (a page saved a draft: Settings, Website)."""
+        self.draft_box.visible = bool(on)
+
+    @handle("publish_button", "click")
+    def publish_button_click(self, **event_args):
+        r = state.call("publish_changes", self._nav["restaurant"]["id"])
+        if r:
+            self.set_draft(False)
+            state.toast("Published: guests see your changes now.", "ok")
+            self.raise_event("x-published")
+
+    @handle("discard_button", "click")
+    def discard_button_click(self, **event_args):
+        if not confirm("Everything you changed since the last publish goes back to what guests see now.",
+                       title="Discard your changes?", buttons=[("Keep them", False), ("Discard", True)]):
+            return
+        r = state.call("discard_changes", self._nav["restaurant"]["id"])
+        if r:
+            self.set_draft(False)
+            state.toast("Changes discarded", "ok")
+            self.raise_event("x-discarded")
 
     @handle("switcher", "change")
     def switcher_change(self, **event_args):

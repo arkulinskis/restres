@@ -4,7 +4,8 @@
 #   quick_hours        close today / change today's hours / back to regular hours (writes a special day)
 #   specials           dishes of the day or week (save_dish_special, toggle_dish_special, delete_dish_special)
 #   posts              photo of the day (post_photo, delete_post), shown on the restaurant's website
-#   events             planned events with their own room set-up (get_events, save_event, save_event_setup, delete_event)
+#   events             planned events with their own room set-up, set menu and tickets (get_events, save_event,
+#                      save_event_setup, delete_event; selling the tickets is Tickets.py)
 # Every callable checks the user's role with Portal._rest. Staff can see Today and post the photo of the day.
 from datetime import date, timedelta
 
@@ -14,7 +15,7 @@ from anvil.tables import app_tables
 
 from . import Booking as B
 from . import Media as MD
-from .Portal import _rest, _child, _nav, _user, _role, _pending, _int, ROLES
+from .Portal import _rest, _child, _nav, _user, _role, _pending, _cancel_requests, _int, ROLES
 
 KINDS = ("public", "private")
 
@@ -74,7 +75,17 @@ def event_view(e, origin=None):
             "end": B.hm(int(e["end_min"] or 0)), "kind": e["kind"] or "public", "description": e["description"] or "",
             "photo": MD.view(e["photo"], origin), "guests": int(e["guests"] or 0), "host": e["host"] or "", "notes": e["notes"] or "",
             "blocks": bool(e["blocks"]), "on_site": bool(e["on_site"]), "has_setup": e["layout"] is not None,
-            "layout": e["layout"] or {}, "groups": e["groups"] or [], "removed": e["removed"] or []}
+            "layout": e["layout"] or {}, "groups": e["groups"] or [], "removed": e["removed"] or [],
+            "menu": B.menu_of(e), "tickets": _tickets_summary(e)}
+
+
+def _tickets_summary(e):
+    try:
+        from . import Tickets
+        return Tickets.summary(e)
+    except Exception as ex:
+        print("tickets summary:", ex)
+        return None
 
 
 def events_between(r, a, b):
@@ -151,7 +162,7 @@ def _today(r):
         "ok": True, "nav": _nav(r), "role": role, "can_manage": ROLES[role] >= ROLES["manager"],
         "today": today.isoformat(), "now": B.hm(t), "weekday": B.DAY_NAMES[today.weekday()],
         "status": {"state": state, "text": status, "hours": B.intervals_text(iv), "kind": src["kind"], "label": src["label"]},
-        "stats": {"bookings": len(res), "covers": sum(int(x["party"] or 0) for x in res), "pending": len(_pending(r)),
+        "stats": {"bookings": len(res), "covers": sum(int(x["party"] or 0) for x in res), "pending": len(_pending(r)) + len(_cancel_requests(r)),
                   "in_now": sum(int(x["party"] or 0) for x in res if int(x["start_min"]) <= t < int(x["start_min"]) + int(x["duration"] or 0)),
                   "free_tables": len([x for x in ctx.tables if x.get_id() not in busy]), "tables": len(ctx.tables)},
         "arrivals": arrivals[:8], "more_arrivals": max(0, len(arrivals) - 8), "week": week, "tomorrow": reminders,
@@ -163,7 +174,13 @@ def _today(r):
                  "views": int((s["views"] or 0) if s else 0)},
         "checklist": _checklist(r, s),
         "default_hours": _regular_hours(ctx, today),
+        "rooms": _rooms(ctx, today),
     }
+
+
+def _rooms(ctx, d):
+    from .Portal import room_notes
+    return [x for x in room_notes(ctx, d) if x["changes"]]
 
 
 QUIET = 0.4  # an open day with fewer guests booked than this share of the seats gets the "Quiet" chip
@@ -267,7 +284,7 @@ def get_fill_kit(rid, day):
 
 def _regular_hours(ctx, d):
     """The regular (period) hours for date d, ignoring special days: what "back to regular hours" restores."""
-    p = B.period_for(ctx.periods, d)
+    p = B.period_for(B.hour_periods(ctx), d)
     return B.intervals_text(B.clean_intervals((p["week"] or {}).get(str(d.weekday()), []))) if p else []
 
 
@@ -283,7 +300,9 @@ def quick_hours(rid, action, hours=None, label=None):
     today = B.local_now(r).date()
     row = app_tables.special_days.get(restaurant=r, date=today)
     if action == "regular":
-        if row is not None:
+        if row is not None and (B.menu_of(row) or B.setup_of(row) is not None):
+            row.update(closed=False, hours=None)  # keep the day's set menu and room (Special days & periods)
+        elif row is not None:
             row.delete()
         return dict(_today(r), ok=True, message="Back to the regular hours today.")
     if action == "close":
@@ -429,12 +448,52 @@ def save_event(rid, data):
               "description": str(data.get("description") or "").strip()[:1000], "photo": photo,
               "guests": _int(data.get("guests"), 0, 2000, 0), "host": str(data.get("host") or "").strip()[:200],
               "notes": str(data.get("notes") or "").strip()[:1000]}
+    from . import Special
+    menu, err = Special.clean_menu(data.get("menu")) if "menu" in data else (None, None)
+    if err:
+        return {"ok": False, "error": err}
+    tickets, err = _clean_tickets(data.get("tickets")) if "tickets" in data else (None, None)
+    if err:
+        return {"ok": False, "error": err}
     if data.get("id"):
         e = _child(app_tables.events, r, data["id"])
         e.update(**fields)
     else:
         e = app_tables.events.add_row(restaurant=r, created=B.now_utc(), layout=None, groups=None, removed=None, **fields)
+    extra = {}
+    if "menu" in data and (menu is not None or B.menu_of(e) is not None):
+        extra["menu"] = menu
+    if "tickets" in data and (tickets is not None or B.col(e, "tickets") is not None):
+        extra["tickets"] = tickets
+    for k, v in extra.items():
+        try:
+            e[k] = v
+        except Exception as ex:
+            print("event column missing:", ex)
+            return dict(_events_reply(r), ok=False, id=e.get_id(), error="The event is saved. Its set menu and tickets need a database "
+                                                                           "update: accept the schema change in the Anvil editor, then save again.")
     return dict(_events_reply(r), ok=True, id=e.get_id())
+
+
+def _clean_tickets(data):
+    """(tickets dict or None, error): {on, price (major units from the browser), capacity, max_per_order, note}."""
+    t = dict(data or {})
+    if not t:
+        return None, None
+    on = bool(t.get("on"))
+    try:
+        price = int(round(float(str(t.get("price") or 0).replace(",", ".")) * 100))
+    except (TypeError, ValueError):
+        return None, "Type the ticket price, e.g. 85."
+    capacity = _int(t.get("capacity"), 0, 5000, 0)
+    if on and price <= 0:
+        return None, "Give the tickets a price (per guest)."
+    if on and capacity <= 0:
+        return None, "Say how many tickets you sell (the number of guests)."
+    if price > 1000000:
+        return None, "That price is too high."
+    return {"on": on, "price": max(0, price), "capacity": capacity, "max_per_order": _int(t.get("max_per_order"), 1, 50, 10),
+            "note": str(t.get("note") or "").strip()[:300]}, None
 
 
 @anvil.server.callable(require_user=True)
