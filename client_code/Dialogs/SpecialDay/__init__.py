@@ -73,7 +73,11 @@ class SpecialDay(SpecialDayTemplate):
                 "to": to.isoformat() if to else None, "label": self.label_box.text or "", "mode": self.mode, "hours": ivs,
                 "no_online": bool(self.no_online_box.checked) and self.mode != "closed",
                 "menu": self.menu.value() if self.mode != "closed" else None, "room": room}
-        r = anvil.server.call("save_special_day", self.rid, data, self.D["month"])
+        self.save_button.enabled = self.room_button.enabled = False  # no second save while this one is on its way
+        try:
+            r = anvil.server.call("save_special_day", self.rid, data, self.D["month"])
+        finally:
+            self.save_button.enabled = self.room_button.enabled = True
         if r and r.get("ok") is False:
             return self._err(r.get("error") or "Could not save.")
         if room:

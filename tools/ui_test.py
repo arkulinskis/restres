@@ -146,10 +146,11 @@ def main():
             failed = True
     if "--shots" in args:
         dest = pathlib.Path(args[args.index("--shots") + 1])
-        guest = [("landing", "#landing"), ("auth", "#auth/signup"), ("book", "#book/maison-lumiere"), ("menu", "#menu/maison-lumiere")]
+        guest = [("landing", "#landing"), ("auth", "#auth/signup"), ("howto", "#howto"), ("book", "#book/maison-lumiere"),
+                 ("menu", "#menu/maison-lumiere"), ("giftcard", "#giftcard/maison-lumiere")]
         member = [("dashboard", "#dashboard")] + [(p, "'#%s/' + encodeURIComponent(window.SEED.rid)" % p) for p in
-                                                  ("today", "reservations", "guests", "hours", "tables", "events", "dishes", "gallery",
-                                                   "website", "elements", "share", "settings")]
+                                                  ("today", "reservations", "guests", "giftcards", "hours", "special", "tables", "events",
+                                                   "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")]
         for window, tag in (("1280,1000", ""), ("390,844", "_phone")):
             for theme in ("light", "dark"):
                 js = "UI.setTheme(%s)" % json.dumps(theme)

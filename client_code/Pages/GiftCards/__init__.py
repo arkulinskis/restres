@@ -54,8 +54,11 @@ class GiftCards(GiftCardsTemplate):
         self.owner_note.visible = not D["owner"]
         self.connected_box.visible = D["connected"]
         if D["connected"]:
-            self.connected_label.text = ("Stripe connected (account …%s). " % D["account"]) + \
-                ("Guests can buy cards online." if D["selling"] else "Online sales are switched off below.")
+            # charges False: Stripe says this account can't take payments yet (a new account not fully set up)
+            self.connected_label.text = ("Stripe connected (account …%s). " % D["account"]) + (
+                "It can't take payments yet: finish setting up your account at stripe.com, then open this page again. "
+                "Until then cards are sold at the till only." if not D.get("charges", True) else
+                "Guests can buy cards online." if D["selling"] else "Online sales are switched off below.")
             self.shop_url_label.text = D["shop_url"]
             state.set_attr(self.shop_link, "href", D["shop_url"])
             state.set_attr(self.elements_link, "href", router.href("elements", self.rid) + "#el-gift")
@@ -122,9 +125,20 @@ class GiftCards(GiftCardsTemplate):
         self._find(str(text))
 
     def _use(self, amount):
-        if self.card is None:
+        # one at a time: a second tap (or Enter, then the button) while the server answers would take the money twice
+        card = self.card
+        if card is None or getattr(self, "_busy", False):
             return
-        r = anvil.server.call("redeem_giftcard", self.rid, self.card["code"], amount)
+        self._busy = True
+        self.use_button.enabled = self.all_button.enabled = False
+        try:
+            self._take(card, amount)
+        finally:
+            self._busy = False
+            self.use_button.enabled = self.all_button.enabled = True
+
+    def _take(self, card, amount):
+        r = anvil.server.call("redeem_giftcard", self.rid, card["code"], amount)
         self.use_msg.visible = True
         if r.get("ok"):
             self.card = r["card"]

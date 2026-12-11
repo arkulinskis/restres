@@ -64,7 +64,7 @@ class AuthBox(AuthBoxTemplate):
     def mode_click(self, event):
         event.preventDefault()
         self.mode = event.currentTarget.getAttribute("data-mode")
-        if router.current() == "auth":
+        if router.current() == "auth" and not router.waiting():  # (an invitation or approval link keeps its address)
             router.replace("auth", "" if self.mode == "login" else self.mode)
         self._draw()
 

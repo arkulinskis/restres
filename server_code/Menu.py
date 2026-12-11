@@ -233,8 +233,9 @@ WIDGET_JS = r"""(function(){
     }).join('');
   }
   function hours(){
-    var rows=DATA.week.map(function(d){return '<tr><td style="padding:.2em 1.2em .2em 0">'+esc(d.day)+'</td><td>'+(d.closed?'Closed':esc(d.hours.map(function(h){return h[0]+'–'+h[1];}).join(', ')))+'</td></tr>';}).join('');
-    var sp=DATA.special_days.slice(0,5).map(function(s){return '<li>'+esc(new Date(s.date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}))+' · '+esc(s.label||'')+': '+(s.closed?'Closed':esc(s.hours.map(function(h){return h[0]+'–'+h[1];}).join(', ')))+'</li>';}).join('');
+    var shut=esc(DATA.closed_word||'Closed');
+    var rows=DATA.week.map(function(d){return '<tr><td style="padding:.2em 1.2em .2em 0">'+esc(d.day)+'</td><td>'+(d.closed?shut:esc(d.hours.map(function(h){return h[0]+'–'+h[1];}).join(', ')))+'</td></tr>';}).join('');
+    var sp=DATA.special_days.slice(0,5).map(function(s){return '<li>'+esc(new Date(s.date+'T12:00').toLocaleDateString(DATA.lang||undefined,{day:'numeric',month:'short'}))+' · '+esc(s.label||'')+': '+(s.closed?shut:esc(s.hours.map(function(h){return h[0]+'–'+h[1];}).join(', ')))+'</li>';}).join('');
     return '<table class="pp-hours" style="border-collapse:collapse">'+rows+'</table>'+(sp?'<ul class="pp-hours-special" style="padding-left:1.1em;margin:.8em 0 0">'+sp+'</ul>':'');
   }
   var html=KIND==='menu'?menu():hours();
@@ -253,8 +254,17 @@ def menu_js(r=None, **kw):
 
 
 @anvil.server.http_endpoint("/hours.js")
-def hours_js(r=None, **kw):
+def hours_js(r=None, lang=None, **kw):
+    """The hours widget, in the restaurant's language (or ?lang=en|fr|lv): day names, "Closed" and the dates."""
     rest = _find(r)
     if rest is None:
         return _missing()
-    return _js(WIDGET_JS % {"data": json.dumps(hours_feed(rest)), "kind": json.dumps("hours")})
+    from . import Legacy
+    lang = lang if lang in B.LANGS else B.language(rest)
+    feed = hours_feed(rest)
+    for i, day in enumerate(feed["week"]):
+        day["day"] = Legacy.DAYS[lang][i]
+    for day in feed["next_days"]:
+        day["day"] = Legacy.DAYS[lang][B.parse_date(day["date"]).weekday()]
+    feed.update(lang=lang, closed_word=Legacy.LANG_WORDS["closed"][lang])
+    return _js(WIDGET_JS % {"data": json.dumps(feed), "kind": json.dumps("hours")})

@@ -5,7 +5,7 @@
       <div class="pp-set-layout">
         <nav class="pp-toc">
           <a href="javascript:void(0)" data-to="st-details" anvil:on-dom:click="self.toc_click">Details</a>
-          <a href="javascript:void(0)" data-to="st-old" anvil:on-dom:click="self.toc_click">Old PlanPlate</a>
+          <a href="javascript:void(0)" anvil:name="old_link" data-to="st-old" anvil:on-dom:click="self.toc_click">Old PlanPlate</a>
           <a href="javascript:void(0)" data-to="st-rules" anvil:on-dom:click="self.toc_click">Booking rules</a>
           <a href="javascript:void(0)" data-to="st-approval" anvil:on-dom:click="self.toc_click">Approvals</a>
           <a href="javascript:void(0)" data-to="st-cancel" anvil:on-dom:click="self.toc_click">Cancellations</a>
@@ -37,7 +37,7 @@
             </div>
           </section>
 
-          <section class="ui-card pp-sec" id="st-old"><h2>Coming from the old PlanPlate</h2><p class="pp-lead">If your website still has the old PlanPlate code (a booking pop-up from client.planplate.com, hours and menu boxes, the gallery), paste your old restaurant ID here. The old code then shows this restaurant's booking form, hours, menu files and photos, and new photos go into the same Cloudinary folder.</p>
+          <section class="ui-card pp-sec" id="st-old" anvil:name="old_sec"><h2>Coming from the old PlanPlate</h2><p class="pp-lead">If your website still has the old PlanPlate code (a booking pop-up from client.planplate.com, hours and menu boxes, the gallery), paste your old restaurant ID here. The old code then shows this restaurant's booking form, hours, menu files and photos, and new photos go into the same Cloudinary folder.</p>
             <label class="ui-field"><span>Old PlanPlate ID</span><anvil-component type="TextBox" name="legacy_box" prop:placeholder="e.g. a022c1f9-7cc3-44ce-9523-0952a8b6f8be"></anvil-component>
               <span class="ui-hint">It is in your website's code: restaurant="…" or client.planplate.com/restaurant/…</span></label>
           </section>
@@ -71,7 +71,7 @@
               </div>
               <anvil-component type="Label" name="notes_hint" prop:role='["field-cap"]' prop:text="Guests who switch the form to another language see that language's note. Left empty, they see the note above."></anvil-component>
               <label class="ui-field"><span>Privacy notice</span><anvil-component type="TextArea" name="privacy_box" prop:height="140"></anvil-component>
-                <span class="ui-hint">Guests must tick a box confirming they have read this before they can book. Leave it empty to use the standard text shown above. The text each guest agreed to is saved with their booking.</span></label>
+                <span class="ui-hint">Guests accept this by booking: a line by the Book button links to it. Leave it empty to use the standard text shown in the box. The text each guest saw is saved with their booking.</span></label>
             </div>
           </section>
 
@@ -107,7 +107,7 @@
               <anvil-component type="DropDown" name="invite_role" prop:items='[["Staff", "staff"], ["Manager", "manager"]]'></anvil-component>
               <anvil-component type="Button" name="invite_button" prop:text="Invite" prop:role='["btn", "btn-primary", "ic-plus"]'></anvil-component>
             </div>
-            <p class="ui-hint" anvil:name="invite_hint">They sign in, or create an account, with that email and the restaurant appears in their list. We email them an invitation.</p>
+            <p class="ui-hint" anvil:name="invite_hint">We email them an invitation with a personal link: they open it and sign in, or create an account. Invite the same address again to send it once more.</p>
           </section>
 
           <section class="ui-card pp-sec pp-danger" id="st-danger" anvil:name="danger"><h2>Delete restaurant</h2><p class="pp-lead">Removes the restaurant with its hours, tables, menu, guest book and every reservation. This can't be undone.</p>

@@ -65,10 +65,15 @@ class EventShop(EventShopTemplate):
                 self.menu_desc.text, self.menu_desc.visible = m.get("description") or "", bool(m.get("description"))
             self.ev_note.text, self.ev_note.visible = E.get("note") or "", bool(E.get("note"))
             window.document.title = "%s · %s" % (E["title"], R.get("name") or "")
-        step = "done" if self.done.get("state") == "paid" else "wait" if self.token else "buy" if self.D.get("ok") else "problem"
+        # lost: a "done" link whose order the server doesn't know (mistyped or cut short), so waiting would never end
+        lost = self.done.get("state") == "unknown"
+        step = "done" if self.done.get("state") == "paid" else "problem" if lost else "wait" if self.token else \
+            "buy" if self.D.get("ok") else "problem"
         self.problem_card.visible, self.buy_card.visible = step == "problem", step == "buy"
         self.wait_card.visible, self.done_card.visible = step == "wait", step == "done"
-        if step == "problem":
+        if step == "problem" and lost:
+            self.problem_title.text, self.problem_text.text = T("tk_not_found"), T("tk_not_found_t")
+        elif step == "problem":
             err = self.D.get("error")
             self.problem_title.text = T({"not_found": "tk_missing", "sold_out": "tk_sold_out"}.get(err, "tk_closed"))
             self.problem_text.text = "" if err == "not_found" else T("tk_sold_out_t" if err == "sold_out" else "tk_closed_t")

@@ -338,6 +338,24 @@
     ok(/Links to share/.test(shareText) && !/embed\.js/.test(shareText), 'share: QR codes and links (codes moved to Elements): ' + ascii(shareText.replace(/\s+/g, ' ')).slice(0, 160));
     await page('#settings/' + rid, () => $('.pp-set'));
     ok($$('.pp-rule').length >= 9 && /Cancellations/.test($('#st-cancel').textContent) && /seats taken/.test($('#st-approval').textContent), 'settings: booking rules, auto-confirm in seats, cancellations');
+    // Publish right after typing: the change still waiting for its autosave is published too (and put back after)
+    const descWas = $('#st-details textarea').value;
+    const publish = async (text, what) => {
+      type($('#st-details textarea'), text);
+      await until(() => btn('.pp-draftbox', 'Publish changes'), 'the Publish bar after a typed change (' + what + ')');
+    };
+    await publish(descWas + ' Draft.', 'first');
+    type($('#st-details textarea'), descWas + ' Typed last.');
+    btn('.pp-draftbox', 'Publish changes').click();  // at once: no wait for the autosave
+    await until(() => !vis($('.pp-draftbox')), 'published');
+    await page('#book/maison-lumiere', () => $('.pp-bhead'), 'booking form after the publish');
+    ok(/Typed last\./.test(document.body.textContent) && !/Draft\./.test($('.pp-bhead').textContent), 'settings: Publish takes the change typed a moment before with it');
+    await page('#settings/' + rid, () => $('.pp-set') && $('#st-details textarea'));
+    await publish(descWas, 'putting it back');
+    btn('.pp-draftbox', 'Publish changes').click();
+    await until(() => !vis($('.pp-draftbox')), 'published back');
+    await page('#book/maison-lumiere', () => $('.pp-bhead'), 'booking form after putting it back');
+    ok(!/Typed last\./.test(document.body.textContent), 'settings: the description is back as it was');
     say('PASSED');
     return { ok: true, log: log };
   } catch (e) {

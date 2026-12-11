@@ -212,6 +212,7 @@ def old_import_preview(files):
 
 
 JOB_KEY = "old_import"
+STALE_S = 900  # a running job that hasn't reported progress for this long has died
 
 
 def _job(**changes):
@@ -235,7 +236,7 @@ def old_import(files, timezone_name="Europe/Riga", only=None):
     if only is not None and not [x for x in only if _s(x)]:
         return C.fail("Tick at least one restaurant to import.")
     cur = C.get_setting(JOB_KEY) or {}
-    if cur.get("state") == "running" and B.now_utc().timestamp() - float(cur.get("at") or 0) < 1800:
+    if cur.get("state") == "running" and B.now_utc().timestamp() - float(cur.get("at") or 0) < STALE_S:
         return C.fail("An import is already running. Wait for it to finish.")
     tz = timezone_name if B.valid_timezone(timezone_name) else "Europe/Riga"
     job = uuid.uuid4().hex
@@ -265,6 +266,10 @@ def old_import_status(job):
     v = dict(C.get_setting(JOB_KEY) or {})
     if v.get("id") != job:
         return C.fail("That import isn't known (another one started since).")
+    if v.get("state") == "running" and B.now_utc().timestamp() - float(v.get("at") or 0) > STALE_S:
+        # the background task was stopped (Anvil's time limit, a restart): say so instead of "running" for ever
+        v = _job(state="failed", error="The import stopped before it finished (no progress for %d minutes). What it brought in "
+                                       "so far is kept: run it again with the same files to carry on." % (STALE_S // 60))
     return C.ok(state=v.get("state"), step=v.get("step", ""), done=v.get("done", 0), total=v.get("total", 0),
                 report=v.get("report"), error=v.get("error", ""))
 
@@ -277,13 +282,14 @@ class Importer:
         self.n: dict = {}
         self.warnings: list = []
         self.rest: dict = {}  # old uid -> restaurant row
+        self.old_pw = {_s(u.get("email")).lower(): _s(u.get("password_hash")) for u in self.d.get("users") or []}
         self.today = B.now_utc().date()
         file_ids = {_s(r.get("uid")).lower() for r in self.d.get("restaurants") or []}
         self.chosen = {u for u in file_ids if UUID_RE.match(u) and (self.only is None or u in self.only)}
 
     def progress(self, step, done=None):
-        if self.job:
-            _job(step=step, **({"done": done} if done is not None else {}))
+        if self.job:  # "at" is the job's clock: old_import_status reports a job that stopped ticking as failed
+            _job(step=step, at=B.now_utc().timestamp(), **({"done": done} if done is not None else {}))
 
     def count(self, what, k=1):
         self.n[what] = self.n.get(what, 0) + k
@@ -299,6 +305,7 @@ class Importer:
         self.progress("Restaurants, hours and tables")
         for row in self.d.get("restaurants") or []:
             self.restaurant(row, access)
+            self.progress("Restaurants, hours and tables")
         for uid, r in list(self.rest.items()):
             self.team(uid, r, access)
         self.closures()
@@ -321,7 +328,17 @@ class Importer:
             u = app_tables.users.add_row(email=email, enabled=True, signed_up=B.now_utc(), display_name=name or None)
             self.count("people added")
             self.warn("%s had no row in the users file: they set a password with 'Forgot password' (or use Google)." % email)
+        else:
+            self.unproven(u, email)
         return u
+
+    def unproven(self, u, email):
+        """An account that was here before the import, with a password of its own and an address nobody proved
+        (sign-up doesn't confirm emails): it may not be the person the old app knows. It gets the access, loudly."""
+        from . import AdminAccess
+        if u["password_hash"] and u["password_hash"] != self.old_pw.get(email) and not AdminAccess.verified(u):
+            self.warn("%s already had an account here, made with a password and never confirmed by email. It now has "
+                      "that person's restaurants: check it is really them (Admin -> Users) before you tell the restaurant." % email)
 
     def users(self, access):
         """Only the people on a chosen restaurant's team come along (test accounts and people of restaurants left behind don't)."""
@@ -344,6 +361,7 @@ class Importer:
                 u["password_hash"] = pw  # their old password works here too; an existing password is never replaced
                 self.count("passwords kept")
             else:
+                self.unproven(u, email)
                 self.count("people already here")
 
     def access(self):
@@ -403,6 +421,16 @@ class Importer:
                 self.warn("%s: turn on Settings -> Approvals -> “Read requests first” to keep the old rule." % name)
             self.count("restaurants added")
         else:
+            cur = r["owner"]
+            if cur is not None and cur != owner and cur != self.admin and not cur["is_admin"]:
+                # the old ID sits on a restaurant of somebody the old app doesn't know: never write a real
+                # restaurant's bookings and guests into it
+                self.warn("%s was skipped: a restaurant here owned by %s already carries its old ID, and they are not its "
+                          "owner in the old app. Check that restaurant (Admin -> Restaurants), clear its old ID if it is "
+                          "wrong, then run the import again." % (name, cur["email"] or "someone without an email"))
+                self.count("restaurants skipped")
+                self.chosen.discard(uid)  # its bookings stay behind too (reservations() looks chosen ones up by old ID)
+                return
             r.update(**fields)
             self.count("restaurants updated")
         self.rest[uid] = r
@@ -568,6 +596,7 @@ class Importer:
                                                   position=len(list(app_tables.menu_files.search(restaurant=r))), created=B.now_utc())
             if f["file"] is not None:
                 continue
+            self.progress("Menus and photos")  # each file can take up to a minute: keeps the job's clock fresh
             media = self.fetch_menu(_s(row.get("restaurant")).lower(), key)
             if media is not None:
                 f.update(file=media, content_type=(media.content_type or "").lower())

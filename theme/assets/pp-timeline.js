@@ -39,15 +39,18 @@
         ';width:calc(' + w(D.settings.slot_min) + ' - 2px);height:' + Math.max(2, c.pct * .32) + 'px"></span>';
     }).join('');
     var rows = D.tables.map(function (t) { return { id: t.id, name: t.name, seats: t.seats }; });
-    if (live.some(function (r) { return !r.tables.length; })) rows.push({ id: '', name: 'No table', seats: '' });
+    // a booking whose table was deleted or switched off since (its id is in no row) belongs under "No table": never hidden
+    var known = {}; D.tables.forEach(function (t) { known[t.id] = 1; });
+    live.forEach(function (r) { r._rows = (r.tables || []).filter(function (id) { return known[id]; }); });
+    if (live.some(function (r) { return !r._rows.length; })) rows.push({ id: '', name: 'No table', seats: '' });
     var nowLine = D.now_min != null && D.now_min >= lo && D.now_min <= hi
       ? '<span class="now" style="left:calc(var(--lab) + (100% - var(--lab)) * ' + ((D.now_min - lo) / span) + ')"></span>' : '';
     return '<div class="tl" style="--hours:' + hours + '"><div class="tl-in" style="min-width:calc(var(--lab) + ' + hours * HOUR + 'px)">' + nowLine +
       '<div class="tl-row head"><div class="lab">Table</div><div class="lane">' + ticks + '</div></div>' +
       '<div class="tl-row occ"><div class="lab">Booked</div><div class="lane">' + occ + '</div></div>' +
       rows.map(function (row) {
-        var blocks = live.filter(function (r) { return row.id ? r.tables.indexOf(row.id) >= 0 : !r.tables.length; }).map(function (r) {
-          var joined = r.tables.length > 1 ? ' · ' + r.table_names.join('+') : '';
+        var blocks = live.filter(function (r) { return row.id ? r._rows.indexOf(row.id) >= 0 : !r._rows.length; }).map(function (r) {
+          var joined = r._rows.length > 1 ? ' · ' + r.table_names.join('+') : '';
           var vip = (r.guest && r.guest.visits > 2 ? ' ★' : '') + (r.coming && r.status === 'confirmed' ? ' ✓' : '');
           return '<button type="button" class="blk ' + r.status + '" data-id="' + esc(r.id) + '" style="left:' + pos(r.start_min) + ';width:' + w(r.duration) + '" title="' +
             esc(r.time + '–' + r.end + ' · ' + r.name + ' · ' + r.party + ' guests' + (r.status === 'pending' ? ' · awaiting approval' : r.status === 'seated' ? ' · seated' : '')) +

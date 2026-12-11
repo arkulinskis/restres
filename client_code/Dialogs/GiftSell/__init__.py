@@ -29,7 +29,7 @@ class GiftSell(GiftSellTemplate):
         sym = self.D.get("symbol", "")
         self.amounts_panel.items = [{"label": "%s%s" % (sym, a), "value": a, "on": self.amount == a} for a in self.D["settings"]["amounts"]]
         choices = [("cash", "Cash"), ("terminal", "Card terminal")]
-        if self.D.get("connected"):
+        if self.D.get("connected") and self.D.get("charges", True):  # charges False: Stripe can't take payments yet
             choices.append(("stripe", "Card now (Stripe)"))
         if self.D.get("manager"):
             choices.append(("free", "Gift from us"))
@@ -58,6 +58,18 @@ class GiftSell(GiftSellTemplate):
 
     @handle("make_button", "click")
     def make_button_click(self, **event_args):
+        # a second tap while the server answers would make a second card for the same payment
+        if getattr(self, "_busy", False):
+            return
+        self._busy = True
+        self.make_button.enabled = False
+        try:
+            self._make()
+        finally:
+            self._busy = False
+            self.make_button.enabled = True
+
+    def _make(self):
         self.message.visible = False
         if self.paid == "stripe":
             r = anvil.server.call("start_till_payment", self.rid, self._data())
@@ -122,7 +134,9 @@ class GiftSell(GiftSellTemplate):
         if r.get("state") == "paid":
             return self._show(r["card"], r.get("emailed", ""))
         self.pay = {}
-        self._fail("Payment cancelled: nothing was charged.")
+        # still_open: Stripe didn't answer, so its page couldn't be closed and stays payable for up to half an hour
+        self._fail("Nothing was charged, but the payment page couldn't be closed. If the customer still pays on it, the card "
+                   "is made and emailed, and you get the invoice." if r.get("still_open") else "Payment cancelled: nothing was charged.")
         self._draw()
 
     @handle("print_button", "click")

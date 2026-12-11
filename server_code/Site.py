@@ -56,6 +56,7 @@ SECTIONS = ["today", "about", "specials", "menu", "events", "location", "gallery
 # "live" = today strip + specials + events. No saved order = the classic order below (today, about, specials, menu...).
 ORDERABLE = ["about", "menu", "live", "location", "gallery", "reviews", "highlights", "contact"]
 SOCIAL = ["facebook", "instagram", "tripadvisor", "google", "tiktok", "youtube"]
+REST_FIELDS = {"name": 80, "address": 200, "phone": 40, "email": 200}  # kept on the restaurant row: field -> longest
 URL_RE = re.compile(r"^https?://[^\s<>\"']{3,500}$")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -68,7 +69,8 @@ LABELS = {
            "reviews": "What our guests say", "full_menu": "Full menu", "special_days": "Coming up", "private": "Private event",
            "until": "Until", "only_today": "Today only", "every": "Every", "book_event": "Reserve for this event",
            "skip": "Skip to content", "menu_soon": "Our menu is coming soon.", "map": "Map", "rating": "Rated %d out of 5",
-           "reserve_short": "Reserve", "open_menu": "Menu", "close": "Close", "posted": "Posted", "special_hours": "Special hours"},
+           "reserve_short": "Reserve", "open_menu": "Menu", "close": "Close", "posted": "Posted", "special_hours": "Special hours",
+           "tickets": "Buy tickets"},
     "fr": {"reserve": "Réserver une table", "menu": "Menu", "about": "À propos", "location": "Horaires et adresse", "gallery": "Galerie",
            "contact": "Contact", "events": "Événements", "specials": "Suggestions", "view_menu": "Voir le menu", "open_today": "Ouvert aujourd'hui",
            "closed_today": "Fermé aujourd'hui", "today": "Aujourd'hui", "photo_of_day": "Photo du jour", "today_specials": "Aujourd'hui",
@@ -77,7 +79,8 @@ LABELS = {
            "reviews": "Ce qu'en disent nos clients", "full_menu": "Menu complet", "special_days": "Dates à noter", "private": "Événement privé",
            "until": "Jusqu'au", "only_today": "Aujourd'hui seulement", "every": "Chaque", "book_event": "Réserver pour cet événement",
            "skip": "Aller au contenu", "menu_soon": "Notre menu arrive bientôt.", "map": "Carte", "rating": "Noté %d sur 5",
-           "reserve_short": "Réserver", "open_menu": "Menu", "close": "Fermer", "posted": "Publié", "special_hours": "Horaires spéciaux"},
+           "reserve_short": "Réserver", "open_menu": "Menu", "close": "Fermer", "posted": "Publié", "special_hours": "Horaires spéciaux",
+           "tickets": "Acheter des billets"},
     "lv": {"reserve": "Rezervēt galdiņu", "menu": "Ēdienkarte", "about": "Par mums", "location": "Darba laiks un adrese", "gallery": "Galerija",
            "contact": "Kontakti", "events": "Pasākumi", "specials": "Piedāvājumi", "view_menu": "Skatīt ēdienkarti", "open_today": "Šodien atvērts",
            "closed_today": "Šodien slēgts", "today": "Šodien", "photo_of_day": "Dienas foto", "today_specials": "Šodien",
@@ -86,7 +89,8 @@ LABELS = {
            "reviews": "Viesu atsauksmes", "full_menu": "Pilna ēdienkarte", "special_days": "Īpašas dienas", "private": "Privāts pasākums",
            "until": "Līdz", "only_today": "Tikai šodien", "every": "Katru", "book_event": "Rezervēt šim pasākumam",
            "skip": "Pāriet uz saturu", "menu_soon": "Ēdienkarte drīzumā.", "map": "Karte", "rating": "Vērtējums %d no 5",
-           "reserve_short": "Rezervēt", "open_menu": "Izvēlne", "close": "Aizvērt", "posted": "Publicēts", "special_hours": "Īpašs darba laiks"},
+           "reserve_short": "Rezervēt", "open_menu": "Izvēlne", "close": "Aizvērt", "posted": "Publicēts", "special_hours": "Īpašs darba laiks",
+           "tickets": "Pirkt biļetes"},
 }
 DAYS = {"en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         "fr": ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"],
@@ -205,7 +209,7 @@ def map_src(text):
     m = re.search(r'src="([^"]+)"', text)
     if m:
         text = _html.unescape(m.group(1))
-    if re.match(r"^https://(www\.)?google\.[a-z.]+/maps/embed\?", text) or re.match(r"^https://www\.openstreetmap\.org/export/embed\.html\?", text):
+    if re.match(r"^https://(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})/maps/embed\?", text) or re.match(r"^https://www\.openstreetmap\.org/export/embed\.html\?", text):
         return text[:2000]
     return ""
 
@@ -327,6 +331,8 @@ def save_site_draft(rid, data):
     s = MD.site_row(r)
     data = dict(data or {})
     data.pop("published", None)
+    if not str(data.get("path") or "").strip():
+        data.pop("path", None)  # an emptied address box keeps the address the site has
     path = B.slugify(data.get("path") or s["path"] or "")
     if path in MD.RESERVED:
         return {"ok": False, "error": "“%s” is reserved. Pick another web address." % path}
@@ -336,6 +342,12 @@ def save_site_draft(rid, data):
     rest = dict(data.get("restaurant") or {})
     if "name" in rest and not str(rest["name"] or "").strip():
         return {"ok": False, "error": "The restaurant needs a name."}
+    # Name, address, phone and email are shared with Settings: the draft keeps only the ones changed HERE, so
+    # publishing the website never puts back an older value over one changed in Settings meanwhile.
+    rest = {k: rest[k] for k in REST_FIELDS if k in rest and str(rest[k] or "").strip() != (r[k] or "")}
+    data.pop("restaurant", None)
+    if rest:
+        data["restaurant"] = rest
     if not _set_site_draft(r, data):
         out = save_site(rid, data)
         return dict(out, live=True) if isinstance(out, dict) else out
@@ -352,7 +364,7 @@ def _apply(r, s, data):
     """Check and store the builder's form. Returns an error message or None."""
     data = dict(data or {})
     upd = {}
-    if "path" in data:
+    if str(data.get("path") or "").strip():  # (an empty address box keeps the address: slugify("") is "restaurant")
         path = B.slugify(data["path"])
         if path in MD.RESERVED:
             return "“%s” is reserved. Pick another web address." % path
@@ -370,7 +382,7 @@ def _apply(r, s, data):
         upd["content"] = clean_content(data["content"], r)
     rest = dict(data.get("restaurant") or {})
     rupd = {}
-    for k, n in (("name", 80), ("address", 200), ("phone", 40), ("email", 200)):
+    for k, n in REST_FIELDS.items():
         if k in rest:
             rupd[k] = _s(rest[k], n)
     if "name" in rupd and not rupd["name"]:
@@ -461,7 +473,8 @@ def download_site(rid):
         z.writestr("index.html", page)
         for name, data in files.items():
             z.writestr(name, data, compress_type=zipfile.ZIP_STORED)
-        z.writestr("README.txt", README % {"name": r["name"], "url": site_url(s, origin), "origin": origin})
+        z.writestr("README.txt", README % {"name": r["name"], "url": site_url(s, origin), "origin": origin,
+                                           "state": README_ON if s["published"] else README_OFF})
     name = (s["path"] or "website") + "-website.zip"
     return anvil.BlobMedia("application/zip", buf.getvalue(), name=name)
 
@@ -472,18 +485,27 @@ README = """%(name)s website, made with PlanPlate
 To put it online, upload everything in this folder (index.html and the images folder) to any web host:
 your current hosting, Netlify Drop (drag the folder onto app.netlify.com/drop), GitHub Pages, or similar.
 
-It stays connected to PlanPlate. Every time someone opens the page it refreshes, from PlanPlate:
+This copy holds the website as it was last published ("Publish changes" in PlanPlate). Changes that
+were still waiting to be published on the day of the download are not in it.
+
+It stays connected to PlanPlate while your PlanPlate website is online ("Put online" on the Website
+page). Every time someone opens the page it then refreshes, from PlanPlate:
   - today's opening hours and the week's hours
   - your specials, events and photo of the day
-  - your menu and your photo gallery
-"Reserve a table" opens your PlanPlate booking form.
+  - your menu
+While the PlanPlate website is offline, these stay as they were on the day of the download.
+Your photo gallery always comes from PlanPlate, and "Reserve a table" always opens your PlanPlate
+booking form.
 
 So keep updating everything in PlanPlate; you only need to download a new copy after changing the
 website's text, photos or colours.
 
-Your PlanPlate-hosted website is at:
+%(state)s
 %(url)s
 """
+README_ON = "Your PlanPlate-hosted website is at:"
+README_OFF = ("On the day of this download your PlanPlate website was OFFLINE, so this copy does not refresh yet.\n"
+              "Put it online on the Website page to keep the hours, specials, events and menu current. Its address:")
 
 
 def _photo_bytes(row, origin):
@@ -661,15 +683,33 @@ class Render(object):
             if which != "poster_url" and row["key"] in self.local:
                 return self.local[row["key"]]
         u = MD.urls(row, self.origin)
-        return u.get(which) or u["url"]
+        return u.get(which) or ("" if which == "poster_url" else u["url"])  # no still frame: never the video file itself
+
+    def dims(self, row):
+        """ width="…" height="…" for a picture whose size is known, so the page doesn't jump while it loads."""
+        w, h = row["width"], row["height"]
+        return ' width="%d" height="%d"' % (int(w), int(h)) if w and h else ""
 
     def img(self, row, cls="", sizes_full=True, eager=False):
         if row is None:
             return ""
-        w, h = row["width"], row["height"]
-        dims = ' width="%d" height="%d"' % (int(w), int(h)) if w and h else ""
         return '<img%s src="%s" alt="%s"%s%s>' % (' class="%s"' % cls if cls else "", esc(self.src(row, "url" if sizes_full else "thumb_url")),
-                                                  esc(row["caption"] or self.name), dims, "" if eager else ' loading="lazy" decoding="async"')
+                                                  esc(row["caption"] or self.name), self.dims(row), "" if eager else ' loading="lazy" decoding="async"')
+
+    def share_image(self):
+        """The picture for link previews and Google: the top photo, else the top video's still frame, an About photo
+        or the first gallery photo."""
+        h, a = self.c.get("hero") or {}, self.c.get("about") or {}
+        top = self.photo(h.get("photo"))
+        if top is None and h.get("kind") == "video":
+            video = self.photo(h.get("video"))
+            frame = MD.urls(video, self.origin)["poster_url"] if video is not None else ""
+            if frame:
+                return frame
+        for row in [top, self.photo(a.get("photo1")), self.photo(a.get("photo2"))] + MD.gallery_photos(self.r)[:1]:
+            if row is not None and (row["kind"] or "image") == "image":
+                return MD.urls(row, self.origin)["url"]
+        return ""
 
     # -- small pieces
     def fdate(self, d):
@@ -681,8 +721,23 @@ class Render(object):
     def heading(self, text, eyebrow=""):
         return ('<div class="eyebrow">%s</div>' % esc(eyebrow) if eyebrow else "") + "<h2>%s</h2>" % esc(text)
 
-    def book_btn(self, label=None, cls="btn"):
-        return '<a class="%s" href="%s" target="_blank" rel="noopener" data-pp-book>%s</a>' % (cls, esc(self.book_url), esc(label or self.L["reserve"]))
+    def book_btn(self, label=None, cls="btn", day=None):
+        """The Reserve button. With a day (an event's date) the booking form opens on that day."""
+        url = self.book_url + ("/" + day.isoformat() if day else "")
+        return '<a class="%s" href="%s" target="_blank" rel="noopener" data-pp-book>%s</a>' % (cls, esc(url), esc(label or self.L["reserve"]))
+
+    def event_btn(self, e):
+        """An event's button: "Buy tickets" when it sells tickets online, else Reserve for that day (not for events
+        that close the room)."""
+        try:
+            from . import Tickets
+            shop = Tickets.shop_url(e) if Tickets.selling(e) else ""
+        except Exception as err:
+            print("event tickets:", err)
+            shop = ""
+        if shop:
+            return '<a class="btn sm" href="%s" target="_blank" rel="noopener">%s</a>' % (esc(shop), esc(self.L["tickets"]))
+        return self.book_btn(self.L["book_event"], "btn sm line", e["date"]) if not e["blocks"] else ""
 
     # -- sections
     def css(self):
@@ -712,7 +767,7 @@ class Render(object):
 
     def header(self):
         logo = self.photo(self.c.get("logo"))
-        brand = ('<img src="%s" alt="%s"%s>' % (esc(self.src(logo)), esc(self.name), ' class="inv"' if (self.palette["key"] == "noir") else "")
+        brand = ('<img src="%s" alt="%s"%s%s>' % (esc(self.src(logo)), esc(self.name), self.dims(logo), ' class="inv"' if (self.palette["key"] == "noir") else "")
                  if logo else "<span>%s</span>" % esc(self.name))
         links = []
         if self.on.get("menu"):
@@ -738,10 +793,14 @@ class Render(object):
         bg = ""
         if h.get("kind") == "video" and self.photo(h.get("video")) is not None:
             v = self.photo(h.get("video"))
-            poster = self.src(v, "poster_url") or (self.src(photo) if photo else "")
+            # The owner's photo (or else the video's own still frame) lies under the video: it shows while the video
+            # loads and stays when the video is hidden (visitors who asked for reduced motion).
+            frame = self.src(v, "poster_url")
+            still = self.img(photo, "poster", eager=True) if photo else ('<img class="poster" src="%s" alt="">' % esc(frame) if frame else "")
+            poster = (self.src(photo) if photo else "") or frame
             ctype = {"mp4": "video/mp4", "webm": "video/webm", "mov": "video/mp4"}.get((v["format"] or "mp4").lower(), "video/mp4")
-            bg = ('<video autoplay muted loop playsinline preload="metadata"%s><source src="%s" type="%s"></video>'
-                  % (' poster="%s"' % esc(poster) if poster else "", esc(self.src(v)), ctype))
+            bg = still + ('<video autoplay muted loop playsinline preload="metadata"%s><source src="%s" type="%s"></video>'
+                          % (' poster="%s"' % esc(poster) if poster else "", esc(self.src(v)), ctype))
         elif h.get("kind") == "youtube" and h.get("youtube"):
             yid = h["youtube"]
             bg = ((self.img(photo, "poster", eager=True) if photo else "") +
@@ -751,7 +810,7 @@ class Render(object):
         elif photo is not None:
             bg = self.img(photo, eager=True)
         logo = self.photo(self.c.get("logo"))
-        title = ('<img class="hero-logo%s" src="%s" alt="%s">' % (" light" if self.c.get("logo_light") else "", esc(self.src(logo)), esc(self.name))
+        title = ('<img class="hero-logo%s" src="%s" alt="%s"%s>' % (" light" if self.c.get("logo_light") else "", esc(self.src(logo)), esc(self.name), self.dims(logo))
                  if logo else esc(self.name))
         btns = self.book_btn() + ('<a class="btn line" href="#menu">%s</a>' % esc(self.L["view_menu"]) if self.on.get("menu") else "")
         return ('<section class="hero%s" id="top"><div class="bg">%s</div><div class="wrap in">%s<h1>%s</h1>%s<div class="btns">%s</div></div></section>'
@@ -859,7 +918,7 @@ class Render(object):
                              self.img(e["photo"], "evpic", sizes_full=False) if e["photo"] is not None else "", d.day, esc(MONTHS[self.lang][d.month - 1]),
                              esc(e["title"]), esc(DAYS[self.lang][d.weekday()]), B.hm(int(e["start_min"] or 0)), B.hm(int(e["end_min"] or 0)),
                              '<p>%s</p>' % esc(e["description"]) if e["description"] else "",
-                             self.book_btn(self.L["book_event"], "btn sm line") if not e["blocks"] else ""))
+                             self.event_btn(e)))
         return ('<section class="events" id="events" data-live="events"><div class="wrap">%s<div class="evs">%s</div></div></section>'
                 % (self.heading(self.c.get("events_heading") or self.L["events"], self.L["coming_up"]), "".join(cards)))
 
@@ -955,32 +1014,45 @@ class Render(object):
         for i, w in enumerate(f["week"]):
             for a, b in w["hours"]:
                 spec.append({"@type": "OpeningHoursSpecification", "dayOfWeek": B.DAY_NAMES[i], "opens": a, "closes": "23:59" if b == "24:00" else b})
+        days = []  # holidays and other special days: closed = opens and closes at 00:00 (schema.org's convention)
+        for x in f["special_days"]:
+            for a, b in (x["hours"] if not x["closed"] and x["hours"] else [("00:00", "00:00")]):
+                days.append({"@type": "OpeningHoursSpecification", "validFrom": x["date"], "validThrough": x["date"],
+                             "opens": a, "closes": "23:59" if b == "24:00" else b})
+        hosted = self.mode == "hosted"
         data = {"@context": "https://schema.org", "@type": "Restaurant", "name": self.name, "acceptsReservations": self.book_url,
-                "hasMenu": "%s/#menu/%s" % (self.origin, self.r["slug"]), "openingHoursSpecification": spec}
-        if self.mode == "hosted":
+                "hasMenu": (site_url(self.s, self.origin) + "#menu") if (hosted and self.on.get("menu")) else "%s/#menu/%s" % (self.origin, self.r["slug"]),
+                "openingHoursSpecification": spec}
+        if days:
+            data["specialOpeningHoursSpecification"] = days
+        if hosted:
             data["url"] = site_url(self.s, self.origin)
         if self.address:
             data["address"] = {"@type": "PostalAddress", "streetAddress": self.address}
         if self.phone:
             data["telephone"] = self.phone
+        if self.email:
+            data["email"] = self.email
         if self.c.get("cuisine"):
             data["servesCuisine"] = self.c["cuisine"]
-        hero = self.photo((self.c.get("hero") or {}).get("photo"))
-        if hero is not None:
-            data["image"] = MD.urls(hero, self.origin)["url"]
+        image = self.share_image()
+        if image:
+            data["image"] = image
         same = [v for v in (self.c.get("social") or {}).values() if v]
         if same:
             data["sameAs"] = same
-        return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+        # every "<" goes out as its JSON escape: no text typed by the owner can close (or open) a script tag in here
+        return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
 
     def live_parts(self):
         return {"today": self.today_part(), "specials": self.specials_part(), "menu": self.menu_part(),
                 "events": self.events_part(), "hours": self.hours_part()}
 
     def page(self):
-        hero_row = self.photo((self.c.get("hero") or {}).get("photo"))
-        og = MD.urls(hero_row, self.origin)["url"] if hero_row is not None else ""
-        desc = self.c.get("seo") or self.c.get("tagline") or ""
+        og = self.share_image()
+        desc = self.c.get("seo") or self.c.get("tagline") or " · ".join(x for x in (self.name, self.c.get("cuisine"), self.address) if x)
+        america = str(self.r["timezone"] or "").startswith("America/")
+        locale = {"lv": "lv_LV", "fr": "fr_CA" if america else "fr_FR", "en": "en_US" if america else "en_GB"}[self.lang]
         title = self.name + (" – " + self.c["cuisine"] if self.c.get("cuisine") else "")
         logo = self.photo(self.c.get("logo"))
         canonical = site_url(self.s, self.origin) if self.mode == "hosted" else ""
@@ -990,8 +1062,10 @@ class Render(object):
                 '<meta name="viewport" content="width=device-width, initial-scale=1">', "<title>%s</title>" % esc(title),
                 '<meta name="description" content="%s">' % esc(desc), '<meta name="generator" content="PlanPlate">',
                 '<meta name="theme-color" content="%s">' % self.palette["deep"],
-                '<meta property="og:type" content="restaurant"><meta property="og:title" content="%s"><meta property="og:description" content="%s">'
-                % (esc(title), esc(desc))]
+                '<meta property="og:type" content="website"><meta property="og:title" content="%s"><meta property="og:description" content="%s">'
+                % (esc(title), esc(desc)),
+                '<meta property="og:site_name" content="%s"><meta property="og:locale" content="%s"><meta name="twitter:card" content="%s">'
+                % (esc(self.name), locale, "summary_large_image" if og else "summary")]
         if og:
             head.append('<meta property="og:image" content="%s">' % esc(og))
         if canonical:
@@ -1006,13 +1080,14 @@ class Render(object):
         head.append("</head>")
         body = ['<body><a class="skip" href="#main">%s</a>' % esc(self.L["skip"]), self.header(), '<main id="main">%s</main>' % main, self.footer(),
                 "<script>%s</script>" % (SITE_JS.replace("__BOOK__", json.dumps(self.book_url)).replace("__LIVE__", json.dumps(live))
-                                         .replace("__CLOSE__", json.dumps(self.L["close"]))), "</body></html>"]
+                                         .replace("__CLOSE__", json.dumps(self.L["close"])).replace("__RESERVE__", json.dumps(self.L["reserve"]))),
+                "</body></html>"]
         return "\n".join(head + body)
 
 
 # The page's small script: phone menu, booking pop-up, menu tabs, and (downloaded copies) live refresh from PlanPlate.
 SITE_JS = r"""(function(){
-  var BOOK=__BOOK__, LIVE=__LIVE__, CLOSE=__CLOSE__, d=document;
+  var BOOK=__BOOK__, LIVE=__LIVE__, CLOSE=__CLOSE__, RESERVE=__RESERVE__, d=document;
   d.documentElement.classList.add('js');
   var hd=d.querySelector('[data-hd]');
   d.addEventListener('click',function(e){
@@ -1023,15 +1098,19 @@ SITE_JS = r"""(function(){
     if(t){var box=t.closest('section');box.querySelectorAll('[data-tab]').forEach(function(x){x.classList.toggle('on',x===t);x.setAttribute('aria-pressed',x===t?'true':'false');});
       box.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('on',p.getAttribute('data-panel')===t.getAttribute('data-tab'));});return;}
     var k=e.target.closest('[data-pp-book]');
-    if(k&&!e.metaKey&&!e.ctrlKey&&window.innerWidth>0){e.preventDefault();book();}
+    if(k&&!e.metaKey&&!e.ctrlKey&&window.innerWidth>0){e.preventDefault();book(k);}
   });
-  function book(){
+  function book(from){
+    var href=from.getAttribute('href')||'', url=href.indexOf(BOOK)===0?href:BOOK;  // an event's button opens its day
     var o=d.createElement('div');o.className='ppbook';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
-    o.innerHTML='<div class="box"><button class="x" type="button" aria-label="'+CLOSE+'">&times;</button><iframe title="Booking" src="'+BOOK+'"></iframe></div>';
-    function close(){o.remove();d.removeEventListener('keydown',esc);d.body.style.overflow='';}
+    o.setAttribute('aria-label',RESERVE);
+    o.innerHTML='<div class="box"><button class="x" type="button">&times;</button><iframe></iframe></div>';
+    var x=o.querySelector('.x'), fr=o.querySelector('iframe');
+    x.setAttribute('aria-label',CLOSE);fr.setAttribute('title',RESERVE);fr.src=url;
+    function close(){o.remove();d.removeEventListener('keydown',esc);d.body.style.overflow='';if(from.focus)from.focus();}
     function esc(e){if(e.key==='Escape')close();}
     o.addEventListener('click',function(e){if(e.target===o||e.target.closest('.x'))close();});
-    d.addEventListener('keydown',esc);d.body.appendChild(o);d.body.style.overflow='hidden';o.querySelector('.x').focus();
+    d.addEventListener('keydown',esc);d.body.appendChild(o);d.body.style.overflow='hidden';x.focus();
   }
   if(LIVE&&window.fetch){
     fetch(LIVE).then(function(r){return r.ok?r.json():null;}).then(function(parts){
@@ -1085,6 +1164,7 @@ section{padding:clamp(56px,8vw,104px) 0}
 .hero{position:relative;min-height:min(86vh,780px);display:grid;place-items:center;text-align:center;color:#fff;overflow:hidden;background:var(--deep);padding:90px 0}
 .hero .bg{position:absolute;inset:0}
 .hero .bg img,.hero .bg video{width:100%;height:100%;object-fit:cover}
+.hero .bg video{position:absolute;inset:0}
 .hero .bg .yt{position:absolute;top:50%;left:50%;width:max(100%,calc(min(86vh,780px)*1.78));aspect-ratio:16/9;height:auto;min-height:100%;transform:translate(-50%,-50%);border:0;pointer-events:none}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.5) 60%,rgba(0,0,0,.6))}
 .hero.plain::after{display:none}
@@ -1237,6 +1317,6 @@ def load_demo_site(rid):
         "seo": "Maison Lumière, a demo French bistro in Old Montréal run on PlanPlate: book a table, see the menu and today's specials.",
     }
     s.update(content=clean_content(content, r), palette="bordeaux" if "bordeaux" in PALETTE else s["palette"], accent="",
-             language="en", path="maison-lumiere", updated=B.now_utc())
+             language="en", path=MD._free_path("maison-lumiere", r), updated=B.now_utc())  # (never a path another site holds)
     _apply(r, s, {"published": True})
     return _reply(r, s)

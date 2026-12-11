@@ -15,6 +15,7 @@
 import secrets as pysecrets
 import urllib.parse
 from datetime import timedelta
+from typing import cast
 
 import anvil.server
 import anvil.tables as tables
@@ -94,16 +95,61 @@ def left(e):
     return max(0, int(c["capacity"] or 0) - sold(e) - _held(e)) if c["capacity"] else 0
 
 
+def _sweep(e, limit=5):
+    """Before seats are counted for a sale: open orders past their hold are checked with Stripe. A paid one becomes its
+    ticket now (nobody may be sold its seats while it waits for the hourly task); one whose page has expired is closed."""
+    since = C.now() - timedelta(minutes=HOLD_MIN)
+    n = 0
+    for o in app_tables.gift_orders.search(restaurant=e["restaurant"], status="open"):
+        d = o["data"] or {}
+        if d.get("type") == "tickets" and d.get("event") == e.get_id() and o["session"] and o["created"] and o["created"] <= since:
+            if n >= limit:
+                break
+            n += 1
+            G.settle(o)
+
+
+def unrefunded(e):
+    """Guests holding tickets paid on Stripe for an event that is still to come: deleting it would strand their money."""
+    if not e["date"] or e["date"] < _today(e["restaurant"]):
+        return 0
+    return sum(int(t["qty"] or 0) for t in _tickets_of(e) if t["status"] != "cancelled" and t["stripe_pi"])
+
+
+def delete_blocker(e):
+    """Why this event can't be deleted yet, or None (Board.delete_event)."""
+    n = unrefunded(e)
+    if n:
+        return ("%d guest%s paid for tickets on Stripe. Cancel and refund those tickets first (Tickets), then delete the event."
+                % (n, "" if n == 1 else "s"))
+    try:
+        if not G.close_open_orders(e["restaurant"], e):
+            return "Someone is paying for tickets right now. Try again in half an hour."
+    except Exception as ex:  # the orders table isn't in the live database yet: nothing can be open
+        print("delete_blocker:", ex)
+    n = unrefunded(e)  # a payment that came in while its page was being closed is a ticket now
+    if n:
+        return "A payment for %d guest%s just came in. Cancel and refund that ticket first (Tickets), then delete the event." % (n, "" if n == 1 else "s")
+    return None
+
+
 def _today(r):
     return B.local_now(r).date()
 
 
+def _ahead(e):
+    """The event hasn't ended yet, by the restaurant's clock (no sales at 23:30 for a dinner that ended at 22:00)."""
+    now = B.local_now(e["restaurant"])
+    if not e["date"] or e["date"] < now.date():
+        return False
+    return e["date"] > now.date() or now.hour * 60 + now.minute < int(e["end_min"] or 1440)
+
+
 def selling(e):
-    """Guests can buy online: tickets on, a price and a number, the event still ahead, Stripe connected."""
+    """Guests can buy online: tickets on, a price and a number, the event still ahead, Stripe connected and able to take payments."""
     c = cfg(e)
     r = e["restaurant"]
-    return bool(c["on"] and c["price"] and c["capacity"] and e["date"] and e["date"] >= _today(r) and G.account(r) and G._key()
-                and _table_ok())
+    return bool(c["on"] and c["price"] and c["capacity"] and _ahead(e) and G.till_ready(r) and _table_ok())
 
 
 def shop_url(e):
@@ -287,17 +333,50 @@ def after_sale(order, tickets):
                 lang=d.get("lang") if d.get("lang") in B.LANGS else None)
 
 
+def lost_sale(order, pi_id):
+    """A ticket order was paid but its event is gone (claim marked it failed), so no ticket can be made: the restaurant
+    is told, once, to refund the payment. Never raises."""
+    try:
+        r, d = order["restaurant"], dict(order["data"] or {})
+        if r is None or d.get("lost_told"):
+            return
+        order["data"] = dict(d, lost_told=True)
+        to = r["notify_email"] or r["email"] or (r["owner"]["email"] if r["owner"] is not None else "")
+        if not to:
+            return
+        who = " / ".join(x for x in (d.get("buyer_name"), d.get("buyer_email")) if x) or "A customer"
+        line = ("%s paid %s for %d ticket%s to an event that has since been deleted, so no ticket was made. Please refund "
+                "this payment in your Stripe account%s." % (who, G.money(order["amount"] or 0, order["currency"]), int(d.get("qty") or 1),
+                                                           "" if int(d.get("qty") or 1) == 1 else "s", (" (payment %s)" % pi_id) if pi_id else ""))
+        N._send(to, "A ticket payment to refund", line, N._page("A ticket payment to refund", [N._esc(line)]), r)
+    except Exception as ex:
+        print("lost ticket sale email failed:", ex)
+
+
+@tables.in_transaction
+def _hold(eid, qty, fields):
+    """Count the free seats and add the order that holds them in ONE step, so two buyers of the last seats can't both
+    get through. Returns the order row, or None when fewer than qty are left."""
+    e = app_tables.events.get_by_id(eid)
+    if e is None or (cfg(e)["capacity"] and qty > left(e)):
+        return None
+    return app_tables.gift_orders.add_row(**fields)
+
+
 def _open_order(r, e, qty, data, till=False, by=None):
-    """A gift_orders row + a Stripe Checkout page for qty tickets. Returns (order, session) or raises RuntimeError."""
+    """A gift_orders row + a Stripe Checkout page for qty tickets. Returns (order, session), (None, None) when the seats
+    are gone, or raises RuntimeError."""
     c = cfg(e)
     amount = qty * int(c["price"])
     token = B.new_token()
-    order = app_tables.gift_orders.add_row(
+    order = _hold(e.get_id(), qty, dict(
         restaurant=r, token=token, session="", account=G.account(r), amount=amount, currency=c["currency"], status="open",
         data={"type": "tickets", "event": e.get_id(), "qty": qty, "till": till, "by": by.get_id() if by is not None else "",
               "buyer_name": str(data.get("buyer_name") or "").strip()[:100], "buyer_email": str(data.get("buyer_email") or "").strip()[:200],
               "lang": str(data.get("lang") or "")[:2]},
-        cards=[], created=C.now(), updated=C.now())
+        cards=[], created=C.now(), updated=C.now()))
+    if order is None:
+        return None, None
     origin = N.origin()
     name = "%s · %s" % (e["title"] or "Event", r["name"])
     pi: dict = {"description": "%d × %s" % (qty, name), "metadata": {"planplate_order": token}}
@@ -312,8 +391,9 @@ def _open_order(r, e, qty, data, till=False, by=None):
            "payment_intent_data": pi, "invoice_creation": {"enabled": True}}
     if order["data"]["buyer_email"]:
         req["customer_email"] = order["data"]["buyer_email"]
-    if till:
-        req["expires_at"] = int((C.now() + timedelta(minutes=G.TILL_MINUTES, seconds=30)).timestamp())
+    # every ticket page closes after 30 minutes, online ones too: seats are held for HOLD_MIN, and a page that outlived
+    # its hold (Stripe's own default is 24 hours) could be paid after the seats were sold to someone else
+    req["expires_at"] = int((C.now() + timedelta(minutes=G.TILL_MINUTES, seconds=30)).timestamp())
     lang = order["data"]["lang"] or B.language(r)
     if lang in ("en", "fr", "lv"):
         req["locale"] = lang
@@ -321,6 +401,7 @@ def _open_order(r, e, qty, data, till=False, by=None):
         s = G.stripe("POST", "checkout/sessions", req, G.account(r))
     except Exception as ex:
         order["status"] = "failed"
+        G._check_account(r)  # an account that can't take payments stops selling instead of failing every buyer
         raise RuntimeError("Stripe couldn't open the payment page. Try again in a minute. (%s)" % ex)
     order["session"] = s.get("id") or ""
     return order, s
@@ -359,22 +440,43 @@ def start_ticket_checkout(slug, eid, data):
     data = dict(data or {})
     c = cfg(e)
     try:
-        qty = int(data.get("qty"))
+        qty = int(data.get("qty") or 0)
     except (TypeError, ValueError):
         return C.fail("bad_qty")
     if not 1 <= qty <= int(c["max_per_order"] or 10):
         return C.fail("bad_qty")
-    if qty > left(e):
-        return C.fail("sold_out")
     if not str(data.get("buyer_name") or "").strip() or not G.EMAIL_OK(str(data.get("buyer_email") or "").strip()):
         return C.fail("bad_buyer")
     if not data.get("agree"):
         return C.fail("agree")
+    _release_mine()
+    _sweep(e)
     try:
         order, s = _open_order(r, e, qty, data)
     except RuntimeError as ex:
         return C.fail(str(ex))
+    if order is None:
+        return C.fail("sold_out")
+    cast(dict, anvil.server.session)["ticket_order"] = order["token"]
     return C.ok(url=s.get("url"))
+
+
+def _release_mine():
+    """A buyer who went back from Stripe (to change the number of guests) and starts again: their earlier unpaid page is
+    closed, so it stops holding seats, their own included. Only this browser's last order; a paid one is left alone."""
+    try:
+        token = anvil.server.session.get("ticket_order")
+        o = app_tables.gift_orders.get(token=token) if token else None
+        d = (o["data"] or {}) if o is not None else {}
+        if o is None or o["status"] != "open" or not o["session"] or d.get("type") != "tickets" or d.get("till"):
+            return
+        if G.close_page(o):
+            o["status"] = "cancelled"
+            o["updated"] = C.now()
+        else:
+            G.settle(o)  # Stripe wouldn't close it: paid just now, or already expired
+    except Exception as ex:
+        print("release of the earlier ticket order failed:", ex)
 
 
 @anvil.server.callable
@@ -406,6 +508,8 @@ def get_ticket(code):
                           "languages": B.languages(t["restaurant"])}}
     if role:
         out["rid"] = t["restaurant"].get_id()
+    else:  # a ticket gets forwarded: whoever opens it must not learn who paid
+        out["ticket"].update(buyer_name="", buyer_email="", note="")
     return out
 
 
@@ -419,7 +523,7 @@ def _list(r, e):
     return {"ok": True, "event": dict(_event_public(e), tickets=summary(e)), "tickets": [ticket_view(t, code=True) for t in rows],
             "guests": sum(int(t["qty"] or 0) for t in rows if t["status"] != "cancelled"),
             "checked_in": sum(int(t["checked_in"] or 0) for t in rows if t["status"] != "cancelled"),
-            "till": bool(G.account(r) and G._key()), "table_ok": _table_ok()}
+            "till": G.till_ready(r), "table_ok": _table_ok()}
 
 
 @anvil.server.callable(require_user=True)
@@ -454,14 +558,16 @@ def sell_tickets(rid, eid, data):
     if qty is None:
         return C.fail("How many tickets? (1 to 200)")
     c = cfg(e)
-    if c["capacity"] and qty > left(e) and not data.get("over"):
-        return C.fail("Only %d tickets are left." % left(e))
     email = str(data.get("buyer_email") or "").strip()[:200]
     if email and not G.EMAIL_OK(email):
         return C.fail("That email address doesn't look right.")
-    t = _make(e, qty, "free" if paid == "free" else paid, by=u, amount=0 if paid == "free" else qty * int(c["price"] or 0),
-              buyer_name=str(data.get("buyer_name") or "").strip()[:100], buyer_email=email,
-              note={"cash": "Paid in cash", "terminal": "Paid by card at the till", "free": "Given by the restaurant"}[paid])
+    _sweep(e)
+    t = _sell(e.get_id(), qty, bool(data.get("over")), "free" if paid == "free" else paid, u, dict(
+        amount=0 if paid == "free" else qty * int(c["price"] or 0),
+        buyer_name=str(data.get("buyer_name") or "").strip()[:100], buyer_email=email,
+        note={"cash": "Paid in cash", "terminal": "Paid by card at the till", "free": "Given by the restaurant"}[paid]))
+    if t is None:
+        return C.fail("Only %d tickets are left." % left(e))
     if paid != "free":
         sale_emails(t, email, invoice_of(t, paid))
     elif email:
@@ -472,11 +578,20 @@ def sell_tickets(rid, eid, data):
     return dict(_list(r, e), ticket=ticket_view(t, code=True))
 
 
+@tables.in_transaction
+def _sell(eid, qty, over, kind, by, f):
+    """Count the free seats and make the ticket in ONE step (two waiters selling the last seats at once). None = no room."""
+    e = app_tables.events.get_by_id(eid)
+    if e is None or (cfg(e)["capacity"] and qty > left(e) and not over):
+        return None
+    return _make(e, qty, kind, by=by, **f)
+
+
 @anvil.server.callable(require_user=True)
 def start_ticket_till(rid, eid, data):
     r = _rest(rid, "staff")
-    if not (G.account(r) and G._key()):
-        return C.fail("Connect the restaurant's Stripe account first (Gift cards, owner).")
+    if not G.till_ready(r):
+        return C.fail(G.NOT_READY if G.account(r) and G._key() else "Connect the restaurant's Stripe account first (Gift cards, owner).")
     if not _table_ok():
         return C.fail("Tickets need a database update: accept the schema change in Anvil.")
     e = _ev(r, eid)
@@ -486,15 +601,16 @@ def start_ticket_till(rid, eid, data):
         return C.fail("How many tickets? (1 to 200)")
     if not int(cfg(e)["price"] or 0):
         return C.fail("Give the tickets a price first (edit the event).")
-    if cfg(e)["capacity"] and qty > left(e):
-        return C.fail("Only %d tickets are left." % left(e))
     email = str(data.get("buyer_email") or "").strip()[:200]
     if email and not G.EMAIL_OK(email):
         return C.fail("That email address doesn't look right.")
+    _sweep(e)
     try:
         order, s = _open_order(r, e, qty, dict(data, lang=B.language(r)), till=True, by=anvil.users.get_user())
     except RuntimeError as ex:
         return C.fail(str(ex))
+    if order is None:
+        return C.fail("Only %d tickets are left." % left(e))
     return C.ok(token=order["token"], url=s.get("url"), minutes=G.TILL_MINUTES)
 
 
@@ -526,13 +642,13 @@ def cancel_ticket_till(rid, token):
     if got:
         return {"ok": True, "state": "paid", "ticket": ticket_view(got[0], code=True), "emailed": got[0]["buyer_email"] or ""}
     if order["status"] == "open" and order["session"]:
-        try:
-            G.stripe("POST", "checkout/sessions/%s/expire" % urllib.parse.quote(order["session"]), None, order["account"])
-        except Exception as ex:
-            print("expire failed:", ex)
-            got = G.settle(order)
+        if not G.close_page(order):
+            got = G.settle(order)  # paid this very second?
             if got:
                 return {"ok": True, "state": "paid", "ticket": ticket_view(got[0], code=True), "emailed": got[0]["buyer_email"] or ""}
+            if order["status"] == "open":  # Stripe didn't answer, so the page can still be paid: see GiftCards.close_page
+                return {"ok": True, "state": "cancelled", "still_open": True}
+            return {"ok": True, "state": "cancelled"}
     order["status"] = "cancelled"
     order["updated"] = C.now()
     return {"ok": True, "state": "cancelled"}
@@ -554,13 +670,20 @@ def _find(r, code_or_id):
 
 
 @anvil.server.callable(require_user=True)
-def check_in_ticket(rid, code, guests=None):
-    """Mark guests of a ticket as arrived (all of them by default)."""
+def check_in_ticket(rid, code, guests=None, eid=None):
+    """Mark guests of a ticket as arrived (all of them by default). eid = the event whose list the host has open: a
+    ticket for another evening is refused there. A ticket whose guests are all in is refused too (a forwarded copy)."""
     r = _rest(rid, "staff")
     t = _find(r, code)
     if t["status"] == "cancelled":
         return C.fail("This ticket was cancelled.")
+    e = t["event"]
+    if eid and e is not None and e.get_id() != eid:
+        return C.fail("This ticket is for another event: %s, %s." % (e["title"] or "", B.iso(e["date"]) or ""))
     q = int(t["qty"] or 0)
+    if guests is None and q and int(t["checked_in"] or 0) >= q:
+        return C.fail("Already checked in: %s on this ticket %s arrived." % ("the guest" if q == 1 else "all %d guests" % q,
+                                                                             "has" if q == 1 else "have"))
     t["checked_in"] = q if guests is None else max(0, min(q, int(guests)))
     return C.ok(ticket=ticket_view(t, code=True))
 
@@ -574,7 +697,7 @@ def cancel_ticket(rid, tid, refund=False):
         return dict(_list(r, t["event"]))
     if refund and t["stripe_pi"]:
         try:
-            G.stripe("POST", "refunds", {"payment_intent": t["stripe_pi"]}, G.account(r))
+            G.stripe("POST", "refunds", {"payment_intent": t["stripe_pi"]}, G._paid_on(t, r))  # the account it was paid on
         except Exception as ex:
             return C.fail("Stripe couldn't refund it (%s). Nothing was changed." % ex)
         t["note"] = ((t["note"] or "") + " · Refunded on Stripe").strip(" ·")

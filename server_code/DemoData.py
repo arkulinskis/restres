@@ -12,6 +12,7 @@ so remove() deletes exactly what load() added, and real restaurants are never to
 """
 import datetime as dt
 
+import anvil.server
 import anvil.users
 from anvil.tables import app_tables
 
@@ -44,7 +45,27 @@ DEMO_TABLES: list = []  # rows hang off the demo restaurant (see remove)
 
 
 def state():
-    return C.get_setting("demo", "never")  # "never" | "loaded" | "removed"
+    return C.get_setting("demo", "never")  # "never" | "loaded" | "removed" | "failed"
+
+
+@anvil.server.callable
+def landing_info():
+    """For the landing page (visitors, nothing private): whether its "Book a table at Maison Lumière" links lead
+    somewhere, and the plan's price while billing is on. `demo`: the demo is loaded at its own address, or will be
+    built the first time its booking form opens; `site`: its generated website is published at that address."""
+    s = state()
+    r = app_tables.restaurants.get(slug=SLUG)
+    owner = r["owner"] if r is not None else None
+    mine = owner is not None and bool(owner["is_demo"])
+    site = app_tables.sites.get(path=SLUG) if mine else None
+    try:
+        from . import Billing
+        pricing = Billing.get_pricing()
+    except Exception as e:
+        print("landing_info, pricing:", e)
+        pricing = {"on": False, "price": ""}
+    return {"demo": (s == "loaded" and mine) or (s == "never" and r is None),
+            "site": bool(site is not None and site["restaurant"] == r and site["published"]), "pricing": pricing}
 
 
 def ensure_loaded():
@@ -55,7 +76,11 @@ def ensure_loaded():
         load()
     except Exception as e:  # never let the demo break a real page; Admin -> Demo data can retry
         print("demo restaurant failed to load:", repr(e))
-        remove(remember=False)
+        try:
+            remove(remember=False)
+        finally:
+            # tried once: without this every dashboard and demo-page visit would build and delete it all over again
+            C.set_setting("demo", "failed")
 
 
 def _as(user):
@@ -212,6 +237,14 @@ def remove(remember=True):
                           app_tables.guests, app_tables.menu_files):
                 for row in list(table.search(restaurant=r)):
                     row.delete()
+            # newer tables: the demo has no rows there today, but anyone can buy a ticket or a gift card on its
+            # public pages; skipped while the live database lacks the table
+            for name in ("menu_backgrounds", "event_tickets", "gift_ledger", "gift_orders", "gift_cards"):
+                try:
+                    for row in list(getattr(app_tables, name).search(restaurant=r)):
+                        row.delete()
+                except Exception as e:
+                    print("demo clean-up, %s: %s" % (name, e))
             from . import Waitlist
             Waitlist.delete_for(r)
             r.delete()

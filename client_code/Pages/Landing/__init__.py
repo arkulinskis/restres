@@ -14,13 +14,21 @@ class Landing(LandingTemplate):
         self.add_event_handler("show", self._price)  # after the page is on screen, so the price never slows it down
 
     def _price(self, **event_args):
+        """One quiet call: the price (only while billing is on) and whether there is a demo restaurant to show."""
         try:
-            p = anvil.server.call_s("get_pricing")
+            info = anvil.server.call_s("landing_info")
         except Exception:
             return
+        p = info.get("pricing") or {}
         if p.get("on") and p.get("price"):
             self.price_label.text = "%s, everything included. Cancel any time." % p["price"]
             self.price_label.visible = True
+            hero = self.dom_nodes["hero_price"]  # the same line under the headline, so nobody has to scroll for it
+            hero.textContent = "%s, everything included." % p["price"]
+            hero.hidden = False
+        # the demo was removed (Admin -> Demo data) or could not be built: no dead "Book a table" links
+        self.demo_sec.visible = self.demo_jump.visible = bool(info.get("demo"))
+        self.demo_site.visible = bool(info.get("site"))
 
     def jump_click(self, event):
         window.PP.scrollToId(event.currentTarget.getAttribute("data-jump"))

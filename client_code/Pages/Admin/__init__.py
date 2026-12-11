@@ -1,6 +1,7 @@
 import time
 
 from anvil import *
+import anvil.js
 import anvil.media
 
 from ._anvil_designer import AdminTemplate
@@ -30,12 +31,16 @@ class Admin(AdminTemplate):
         getattr(self, "_" + self.tab)()
 
     # ---- overview
+    DEMO = {"never": "has not been loaded yet", "loaded": "is loaded", "removed": "was removed",
+            "failed": "could not be built: press Load demo data to try again and see why"}
+
     def _overview(self):
         d = state.call("admin_overview")
         self.s_users.text, self.s_admins.text = str(d["users"]), str(d["admins"])
         self.s_admins_label.text = "admin" if d["admins"] == 1 else "admins"
         self.s_feedback.text, self.s_items.text = str(d["feedback_new"]), str(d["restaurants"])
-        self.demo_line.text = "The demo restaurant (Maison Lumière) is %s. Manage it in the Demo data tab." % d["demo"]["state"]
+        self.demo_line.text = "The demo restaurant (Maison Lumière) %s. Manage it in the Demo data tab." % self.DEMO.get(
+            d["demo"]["state"], "is " + d["demo"]["state"])
 
     # ---- feedback
     def _feedback(self):
@@ -184,7 +189,7 @@ class Admin(AdminTemplate):
     def _demo(self):
         d = state.call("admin_overview")["demo"]
         counts = ", ".join("%s %s" % (v, k) for k, v in d["counts"].items())
-        self.demo_status.text = "Status: %s · %s" % (d["state"], counts)
+        self.demo_status.text = "Status: %s · %s" % ("could not be built" if d["state"] == "failed" else d["state"], counts)
         self.demo_load_button.text = "Reload demo data" if d["state"] == "loaded" else "Load demo data"
 
     @handle("demo_load_button", "click")
@@ -260,6 +265,8 @@ class Admin(AdminTemplate):
         self.import_report.text = "Importing… (this page can stay open; thousands of bookings take a few minutes)"
         s = None
         while True:  # the import runs as a background task on the server; read its progress every 2 seconds
+            if not anvil.js.get_dom_node(self).isConnected:
+                return  # the admin opened another page or tab: stop asking (the import itself carries on)
             s = state.call_quiet("old_import_status", r["job"])
             if s and (not s.get("ok") or s.get("state") in ("done", "failed")):
                 break

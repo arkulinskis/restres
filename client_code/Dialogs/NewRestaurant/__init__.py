@@ -15,8 +15,10 @@ class NewRestaurant(NewRestaurantTemplate):
         if copy_of:
             self.title_label.text = "Copy " + copy_of["name"]
             self.intro.visible = True
-            self.intro.text = ("The copy gets the same settings, opening hours, special days, tables and joins. "
-                               "Reservations stay with the original.")
+            self.intro.text = ("The copy gets the same settings (booking rules, texts, languages, guest messages), opening hours, "
+                               "special days and periods with their set menus and rooms, tables and joins, and the menu. It is yours, "
+                               "with a booking link of its own. Reservations, guests, the team, events, the website, photos and "
+                               "gift cards stay with the original.")
             self.name_caption.text = "Name of the new restaurant"
             self.name_box.text = copy_of["name"] + " (copy)"
             self.tz_part.visible = False

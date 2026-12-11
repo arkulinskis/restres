@@ -1,4 +1,7 @@
-"""Feedback: anyone (even signed out) can report a bug or an idea; admins read them in Admin -> Feedback."""
+"""Feedback the app collected itself before Prepsto: admins read the rows in Admin -> Feedback.
+
+New feedback goes to Prepsto ("Submit feedback" in the footer), the app's only feedback channel, so nothing here
+takes messages from visitors any more (the open `submit_feedback` callable was removed 2026-12-11)."""
 import anvil.server
 from anvil.tables import app_tables
 import anvil.tables as tables
@@ -7,33 +10,6 @@ from . import common as C
 
 KINDS = {"bug": "Bug", "idea": "Idea", "question": "Question", "other": "Other"}
 STATUSES = ["new", "read", "done"]
-LIMIT_PER_HOUR = 5
-
-
-def _context(ctx):
-    """Keep only short, known details the page sends (screen, page, browser)."""
-    if not isinstance(ctx, dict):
-        return {}
-    out = {}
-    for k in ("page", "screen", "browser", "theme", "app_version"):
-        if k in ctx:
-            out[k] = C.text(ctx[k], 300)
-    return out
-
-
-@anvil.server.callable
-def submit_feedback(kind, message, email=None, context=None):
-    message = C.text(message, 4000, multiline=True)
-    if len(message) < 5:
-        return C.fail("Please write a little more (at least 5 characters).")
-    if C.rate_limited("feedback", LIMIT_PER_HOUR, 3600):
-        return C.fail("Thanks! You've sent a lot of messages this hour. Please try again a bit later.")
-    user = C.me()
-    email = C.text(email, 120).replace(" ", "") or (user["email"] if user else "")
-    app_tables.feedback.add_row(user=user, name=C.name_of(user) if user else "Guest", email=email or None,
-                                kind=kind if kind in KINDS else "other", message=message,
-                                context=_context(context), status="new", note="", created=C.now())
-    return C.ok()
 
 
 def _row(r):

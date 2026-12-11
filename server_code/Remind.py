@@ -233,7 +233,9 @@ def get_reminders(rid, day=None):
         return {"ok": False, "error": "That day is over. Reminders are for bookings still to come."}
     rows = _rows(r, d, now)
     items = [item(r, x, today) for x in rows]
-    waiting = len([x for x in app_tables.reservations.search(restaurant=r, date=d) if x["status"] == "pending"])
+    mins = now.hour * 60 + now.minute
+    waiting = len([x for x in app_tables.reservations.search(restaurant=r, date=d)
+                   if x["status"] == "pending" and (d > today or int(x["start_min"] or 0) > mins)])  # still to come, like the list
     word = day_word(d, today)
     return {"ok": True, "date": d.isoformat(), "today": today.isoformat(), "word": word,
             "title": title_for(word),

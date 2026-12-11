@@ -59,13 +59,18 @@ class SpecialDish(SpecialDishTemplate):
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
         photo = self.photo_field.photo
-        self._done(anvil.server.call("save_dish_special", self.rid, {
-            "id": self.special["id"] if self.special else None, "title": self.name_box.text or "", "price": self.price_box.text or "",
-            "description": self.desc_box.text or "", "photo": photo["key"] if photo else None, "when": self.when,
-            "start": self.start_picker.date.isoformat() if self.start_picker.date else None,
-            "end": self.end_picker.date.isoformat() if self.end_picker.date else None,
-            "days": [] if self.when == "today" else sorted(self.days),
-            "active": (self.special or {}).get("active", True) is not False}))
+        self.save_button.enabled = False  # a double tap would add the dish twice
+        try:
+            r = anvil.server.call("save_dish_special", self.rid, {
+                "id": self.special["id"] if self.special else None, "title": self.name_box.text or "", "price": self.price_box.text or "",
+                "description": self.desc_box.text or "", "photo": photo["key"] if photo else None, "when": self.when,
+                "start": self.start_picker.date.isoformat() if self.start_picker.date else None,
+                "end": self.end_picker.date.isoformat() if self.end_picker.date else None,
+                "days": [] if self.when == "today" else sorted(self.days),
+                "active": (self.special or {}).get("active", True) is not False})
+        finally:
+            self.save_button.enabled = True
+        self._done(r)
 
     @handle("delete_button", "click")
     def delete_button_click(self, **event_args):

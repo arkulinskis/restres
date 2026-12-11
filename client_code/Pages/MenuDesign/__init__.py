@@ -278,9 +278,13 @@ class MenuDesign(MenuDesignTemplate):
             return
         pdf = self.d["format"] in PRINT
         title = (self.d.get("subtitle") or "Menu")[:60]
-        with Notification("Making the file…", timeout=None):
-            f = self.M.file(self.spec(), "pdf" if pdf else "jpg", self._name("pdf" if pdf else "jpg"))
-        r = state.call("save_menu_export", self.rid, anvil.js.to_media(f), title, "")
+        self.guest_button.enabled = False  # making and sending the file takes a moment: a second click would add it twice
+        try:
+            with Notification("Making the file…", timeout=None):
+                f = self.M.file(self.spec(), "pdf" if pdf else "jpg", self._name("pdf" if pdf else "jpg"))
+            r = state.call("save_menu_export", self.rid, anvil.js.to_media(f), title, "")
+        finally:
+            self.guest_button.enabled = True
         if r:
             self._save()
             state.toast("Added to the guest menu as “%s”. Rename or remove it on the Menu tab." % title, "ok")

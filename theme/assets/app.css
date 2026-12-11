@@ -442,7 +442,9 @@ html.ui-modal-open { overflow: hidden; }
 .anvil-notification.alert-danger, .anvil-notification.anvil-notification-danger { background: var(--c-bad); color: var(--c-on-status); }
 
 /* The open-source runtime (App Server 1.18) wraps named elements and components in <anvil-dropzone> tags; hosted Anvil
-   has dropped them. Make them invisible to layout so child selectors and grids behave the same on both. */
+   has dropped them. Make them invisible to layout so grids and flex rows behave the same on both. A CHILD selector
+   onto a component ("parent > .anvil-role-x") still only matches on hosted Anvil: write "parent .anvil-role-x", or
+   name both shapes ("parent > .anvil-role-x, parent > anvil-dropzone > .anvil-role-x"). */
 anvil-dropzone { display: contents; }
 /* Notifications on the open-source runtime (1.18): Bootstrap-style alerts. Same look as .anvil-notification above. */
 [data-notify="container"].anvil-alert { background: var(--c-ink); color: var(--c-bg); border: 2.5px solid var(--c-line); border-radius: 14px;
@@ -881,7 +883,7 @@ html.ui-dark .lp-land img.dk { display: block !important; }
 .pp-rc-today { margin: 14px 0 16px; font-size: .88rem; display: flex; gap: 7px; align-items: center; }
 .pp-rc-today .ic { color: var(--c-accent); }
 .pp-rc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 0; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
-.pp-rc-nums span { display: block; margin-top: 4px; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--c-muted); }
+.pp-rc-nums > div > span { display: block; margin-top: 4px; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--c-muted); }
 .pp-rc-acts { display: flex; gap: 4px; align-items: center; margin-top: auto; padding-top: 12px; flex-wrap: wrap; }
 .pp-dash-new { display: grid; place-items: center; text-align: center; border-style: dashed !important; color: var(--c-muted); min-height: 236px; cursor: pointer;
   font: inherit; background: transparent !important; box-shadow: none !important; }
@@ -1447,7 +1449,7 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 .daterangepicker select { background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-line); border-radius: 6px; }
 .daterangepicker .drp-buttons { border-top-color: var(--c-line); }
 /* Reservations: status badges keep their own width; the Upcoming date stays on one line; a phone gets one tidy row each */
-.pp-res-main > .anvil-role-badge { justify-self: start; }
+.pp-res-main > .anvil-role-badge, .pp-res-main > anvil-dropzone > .anvil-role-badge { justify-self: start; }
 .pp-res-dated .pp-res-main { grid-template-columns: 150px minmax(0, 2.2fr) 70px minmax(0, 1fr) 150px 90px; }
 .pp-res-dated .anvil-role-pp-t { white-space: nowrap; }
 @media (max-width: 720px) {
@@ -1455,8 +1457,8 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
   .pp-res-dated .pp-res-main { grid-template-columns: 88px minmax(0, 1fr) 30px auto; }
   .pp-res-dated .anvil-role-pp-t { white-space: normal; }
   .pp-res-tools .ui-spacer { flex-basis: 100%; height: 0; }
-  .pp-res-tools > .anvil-role-btn:not(.anvil-role-btn-sm) { flex: 1; }
-  .pp-res-tools > .anvil-role-btn:not(.anvil-role-btn-sm) > button { width: 100%; }
+  .pp-res-tools > .anvil-role-btn:not(.anvil-role-btn-sm), .pp-res-tools > anvil-dropzone > .anvil-role-btn:not(.anvil-role-btn-sm) { flex: 1; }
+  .pp-res-tools .anvil-role-btn:not(.anvil-role-btn-sm) > button { width: 100%; }
 }
 .au-links a { display: inline-flex; align-items: center; min-height: 32px; }
 [data-notify="container"] .anvil-close, [data-notify="container"] [data-notify="dismiss"] { min-width: 28px; min-height: 28px; }
@@ -1607,8 +1609,8 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 .pp-shield-txt { display: grid; gap: 2px; min-width: 0; }
 @media (max-width: 560px) {
   .pp-shield { grid-template-columns: auto minmax(0, 1fr); }
-  .pp-shield > .anvil-role-btn { grid-column: 1 / -1; }
-  .pp-shield > .anvil-role-btn > button { width: 100%; }
+  .pp-shield > .anvil-role-btn, .pp-shield > anvil-dropzone > .anvil-role-btn { grid-column: 1 / -1; }
+  .pp-shield .anvil-role-btn > button { width: 100%; }
 }
 /* the reminder list (Dialogs/Reminders) */
 .pp-remind-list { margin-top: 6px; }
@@ -1642,7 +1644,7 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 .pp-wkrow.quiet .bar > span { background: var(--c-warn); }
 @media (max-width: 560px) {
   .pp-wkrow { grid-template-columns: 76px minmax(0, 1fr) auto; }
-  .pp-wkrow > .anvil-role-pp-fill-btn { grid-column: 2 / -1; justify-self: start; }
+  .pp-wkrow .anvil-role-pp-fill-btn { grid-column: 2 / -1; justify-self: start; }
 }
 /* the share kit (Dialogs/FillNight) */
 .pp-fill-grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 14px; }
@@ -1847,3 +1849,39 @@ a.anvil-file-loader.anvil-component[class*="anvil-role-ic-"] label i.anvil-compo
 .pp-ev-menu { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--c-accent-soft); margin-top: 6px; }
 .anvil-role-pp-prewrap { white-space: pre-line; }
 .pp-ticket { display: grid; gap: 8px; text-align: center; justify-items: center; }
+
+/* ---------------------------------------------------------------- 2026-12-11: found in the review screenshots */
+/* an icon drawn as an inline <svg class="ic"> (PP.icon: the time-zone field's arrow) is not a mask: without this the
+   mask rule of icons.css painted it as a solid square */
+svg.ic { background: none; -webkit-mask: none; mask: none; }
+/* a Label keeps Anvil's own left alignment even inside a centred box (the event date tiles showed "17 / DEC" at the
+   tile's left edge; two-line texts on the confirmation cards wrapped to the left): centre it there */
+.ui-empty .anvil-label, .pp-accept .anvil-label, .pp-done .anvil-label, .pp-status .anvil-label, .pp-qr .anvil-label, .pp-evd .anvil-label,
+.pp-ec-d .anvil-label, .pp-coming .anvil-label, .pp-ticket .anvil-label, .pp-masthead .anvil-label { text-align: center !important; }  /* Anvil's own alignment rule is the stronger one */
+/* Share: a long link under a QR code wraps instead of being cut off */
+.pp-qr .anvil-role-pp-code { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+/* phone layouts */
+/* Tables: the "At" chips scroll inside their own strip (it is a flex item of .pp-when through display: contents) */
+.pp-when-std > div { min-width: 0; max-width: 100%; }
+@media (max-width: 720px) {
+  /* Reservations: arrows and the day on the first line, Today and the date box on the second */
+  .pp-daybar .anvil-role-sec-title { flex: 1 1 calc(100% - 116px); }
+  .pp-daybar .anvil-role-pp-date { flex: 1; }
+  .pp-daybar .anvil-role-pp-date input { width: 100% !important; }
+  /* Remind / Walk-in / New booking: each as wide as its words (never "Walk-" over "in"); what doesn't fit takes its own line */
+  .pp-res-tools > .anvil-role-btn:not(.anvil-role-btn-sm), .pp-res-tools > anvil-dropzone > .anvil-role-btn:not(.anvil-role-btn-sm) { flex: 1 1 auto; }
+  .pp-res-tools .anvil-role-btn:not(.anvil-role-btn-sm) > button { white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  /* the waitlist row: who and when on top, the buttons under (this rule used to sit above the desktop one and lost) */
+  .pp-wrow { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  /* Today, the reminder card: a fixed icon column, so the full-width button under it cannot stretch that column */
+  .pp-shield { grid-template-columns: 22px minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  /* the restaurant card: all five actions on one line */
+  .pp-rc { padding-left: 16px; padding-right: 16px; }
+  .pp-rc-acts { gap: 2px; }
+}

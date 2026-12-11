@@ -39,7 +39,10 @@ EXPIRY_CHOICES = (0, 6, 12, 24, 36)
 DEFAULTS = {"on": True, "amounts": [25, 50, 100, 150], "custom": True, "min": 10, "max": 500, "currency": "",
             "expiry_months": 0, "terms": "", "bonus": None}
 OPEN_MAX = 48  # hours an unpaid online order is still checked with Stripe
-KIND = {"online": "Online", "till": "At the till", "bonus": "Bonus", "free": "From the restaurant"}
+SLOW_MAX = 14  # days for a payment Stripe is still collecting (bank debits take days): its order stays open that long
+INVOICE_WAIT = (1.5, 1.5)  # seconds: Stripe writes the invoice a moment after the payment; settle looks again this often
+DOUBLE_S = 10  # the same amount off the same card by the same person within these seconds = a double tap, refused
+KIND ={"online": "Online", "till": "At the till", "bonus": "Bonus", "free": "From the restaurant"}
 
 
 # ---------------------------------------------------------------- settings and Stripe
@@ -91,9 +94,39 @@ def account(r):
         return ""
 
 
+def charges_ok(r):
+    """The connected Stripe account can take payments. False only when Stripe said so (a new account whose owner hasn't
+    finished Stripe's questions); unknown counts as yes. Kept in the gift settings as "_charges" (no column of its own)."""
+    return cfg(r).get("_charges") is not False
+
+
+def _check_account(r):
+    """Ask Stripe whether the connected account can take payments, and remember the answer. Never raises."""
+    acct = account(r)
+    if not acct:
+        return
+    try:
+        info = stripe("GET", "accounts/" + acct) or {}
+        if "charges_enabled" in info:
+            c = cfg(r)
+            if c.get("_charges") != bool(info["charges_enabled"]):
+                c["_charges"] = bool(info["charges_enabled"])
+                _save_cfg(r, c)
+    except Exception as e:
+        print("account check failed:", e)
+
+
 def selling(r):
-    """Guests can buy online: switched on and a Stripe account connected."""
-    return bool(cfg(r)["on"] and account(r) and _key())
+    """Guests can buy online: switched on and a Stripe account connected that can take payments."""
+    return bool(cfg(r)["on"] and account(r) and _key() and charges_ok(r))
+
+
+class StripeNo(RuntimeError):
+    """Stripe answered with an error. status 4xx = a clear no (nothing happened); anything else is not certain."""
+
+    def __init__(self, status):
+        RuntimeError.__init__(self, "Stripe said no (%s)." % status)
+        self.status = status
 
 
 def stripe(method, path, data=None, account_id=None):
@@ -110,7 +143,7 @@ def stripe(method, path, data=None, account_id=None):
         return anvil.http.request(url, method=method, data=body, json=True, headers=headers)
     except anvil.http.HttpError as e:
         print("stripe error", e.status, str(getattr(e, "content", ""))[:300])
-        raise RuntimeError("Stripe said no (%s)." % e.status)
+        raise StripeNo(e.status)
 
 
 def oauth(path, data):
@@ -136,7 +169,7 @@ def _cents(value, lo, hi):
     """Major units from the browser (50, "50", "49.90", "49,90") -> cents within [lo, hi] (cents), or None."""
     try:
         c = int(round(float(str(value).replace(",", ".").strip()) * 100))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # OverflowError: "inf" or "1e999" from a hand-made request
         return None
     return c if lo <= c <= hi else None
 
@@ -163,6 +196,15 @@ def pretty(code):
 
 def _today(r):
     return B.local_now(r).date()
+
+
+def _local_date(r, when):
+    """The restaurant's calendar day of a stored (UTC) time: 19:30 on the 24th in Montréal is already the 25th in UTC."""
+    try:
+        from zoneinfo import ZoneInfo
+        return when.astimezone(ZoneInfo(r["timezone"] or "UTC")).date()
+    except Exception:
+        return when.date()
 
 
 def state_of(card, today=None):
@@ -449,7 +491,7 @@ def _reply(r, query=None):
     acct = account(r)
     return {"nav": _nav(r), "role": role, "manager": manager, "owner": role == "owner", "settings": pub,
             "symbol": CURRENCIES[c["currency"]], "connected": bool(acct), "account": acct[-6:] if acct else "",
-            "platform": platform_ready(), "selling": selling(r), "shop_url": "%s/#giftcard/%s" % (N.origin(), r["slug"]),
+            "charges": charges_ok(r), "platform": platform_ready(), "selling": selling(r), "shop_url": "%s/#giftcard/%s" % (N.origin(), r["slug"]),
             "origin": N.origin(), "slug": r["slug"], "totals": _totals(r) if manager else None,
             "cards": [view(x) for x in _cards_of(r, query)[:100]] if (manager or query) else [],
             "default_terms": terms_text(r)}
@@ -459,6 +501,8 @@ def _reply(r, query=None):
 def get_giftcards(rid, query=None):
     r = _rest(rid, "staff")
     _settle_open(r, limit=5)
+    if not charges_ok(r):  # the owner may have finished setting up Stripe since: look again
+        _check_account(r)
     return _reply(r, query)
 
 
@@ -503,14 +547,20 @@ def save_giftcard_settings(rid, data):
         try:
             every, give = int(b.get("every") or 0), int(b.get("give") or 0)
             start, end = B.parse_date(b.get("from")), B.parse_date(b.get("to"))
+            until = B.parse_date(b.get("until")) if b.get("until") else None
         except (TypeError, ValueError):
             return C.fail("Check the bonus offer: amounts are whole numbers and dates are days.")
         if not (1 <= give < every <= 5000) or start is None or end is None or end < start:
             return C.fail("Bonus offer: the bonus must be smaller than the amount it rewards, and the last day after the first.")
+        if until is not None and until <= end:  # bonus cards start the day after the offer: an earlier end = never usable
+            return C.fail("Bonus offer: bonus cards can be used from the day after the offer ends, so their last day must be later than that.")
         bonus = {"on": True, "every": every, "give": give, "from": start.isoformat(), "to": end.isoformat(),
-                 "until": (B.parse_date(b.get("until")) or end).isoformat() if b.get("until") else ""}
+                 "until": until.isoformat() if until is not None else ""}
+    # "chosen" only when the manager really picked another currency: otherwise connecting Stripe may still set the
+    # account's own currency (a New York restaurant must not stay on the guessed Canadian dollars; both show "$")
+    chosen = bool(c.get("currency_chosen")) or cur != c["currency"]
     c.update({"on": bool(data.get("on", True)), "amounts": amounts, "custom": bool(data.get("custom")), "min": lo, "max": hi,
-              "currency": cur, "currency_chosen": True, "expiry_months": months, "terms": str(data.get("terms") or "").strip()[:1500], "bonus": bonus})
+              "currency": cur, "currency_chosen": chosen, "expiry_months": months, "terms": str(data.get("terms") or "").strip()[:1500], "bonus": bonus})
     _save_cfg(r, c)
     return C.ok(**_reply(r))
 
@@ -543,7 +593,9 @@ def _back(rid, what):
     return anvil.server.HttpResponse(302, "", headers={"Location": target})
 
 
-@anvil.server.http_endpoint("/stripe/connect")
+# cross_site_session: the browser arrives here from stripe.com, and Anvil gives such a request an empty session unless
+# asked. We need the real one to see who is signed in; the one-time code in `state` is what guards against forged calls.
+@anvil.server.http_endpoint("/stripe/connect", cross_site_session=True)
 def stripe_connect_return(code=None, state=None, error=None, error_description=None, **kw):
     rid, _, nonce = str(state or "").partition(".")
     r = C.row_by_id(app_tables.restaurants, rid)
@@ -556,6 +608,14 @@ def stripe_connect_return(code=None, state=None, error=None, error_description=N
         fresh = fresh and (C.now() - datetime.fromisoformat(st["at"])).total_seconds() < 3600
     except Exception:
         fresh = False
+    # the person finishing at Stripe must be the owner who pressed Connect, in the same browser: someone sent an
+    # owner's link would otherwise connect THEIR Stripe account to that owner's restaurant
+    u = anvil.users.get_user()
+    if fresh and (u is None or not st.get("u") or u.get_id() != st.get("u")):
+        print("stripe connect: started by %s, finished by %s" % (st.get("u"), u.get_id() if u is not None else "nobody signed in"))
+        fresh = False
+        c.pop("_state", None)  # that link is used up either way
+        _save_cfg(r, c)
     if not fresh:
         return _back(rid, "connect-expired")
     c.pop("_state", None)
@@ -569,11 +629,14 @@ def stripe_connect_return(code=None, state=None, error=None, error_description=N
         if not acct.startswith("acct_"):
             raise RuntimeError("no account in Stripe's answer")
         r["stripe_account"] = acct
+        c.pop("_charges", None)
         try:
             info = stripe("GET", "accounts/" + acct)
             cur = str(info.get("default_currency") or "").lower()
             if cur in CURRENCIES and not c.get("currency_chosen"):
                 c["currency"] = cur
+            if "charges_enabled" in info:  # False: a brand-new Stripe account that can't take payments yet (charges_ok)
+                c["_charges"] = bool(info["charges_enabled"])
         except Exception as e:
             print("account lookup failed:", e)
         c["on"] = True
@@ -594,6 +657,10 @@ def disconnect_stripe(rid):
         except Exception as e:
             print("deauthorize failed (the account is unlinked here anyway):", e)
     r["stripe_account"] = ""
+    c = cfg(r)
+    if "_charges" in c:
+        c.pop("_charges")
+        _save_cfg(r, c)
     return C.ok(**_reply(r))
 
 
@@ -639,14 +706,17 @@ TILL_MINUTES = 30  # Stripe's shortest Checkout lifetime
 
 
 def till_ready(r):
-    return bool(account(r) and _key())
+    return bool(account(r) and _key() and charges_ok(r))
+
+
+NOT_READY = "The restaurant's Stripe account can't take payments yet. The owner has to finish setting it up at stripe.com."
 
 
 @anvil.server.callable(require_user=True)
 def start_till_payment(rid, data):
     r = _rest(rid, "staff")
     if not till_ready(r):
-        return C.fail("Connect the restaurant's Stripe account first (Gift cards, owner).")
+        return C.fail(NOT_READY if account(r) and _key() else "Connect the restaurant's Stripe account first (Gift cards, owner).")
     u = anvil.users.get_user()
     data = data or {}
     amount = _cents(data.get("amount"), 100, 500000)
@@ -683,6 +753,7 @@ def start_till_payment(rid, data):
         s = stripe("POST", "checkout/sessions", req, account(r))
     except Exception as e:
         order["status"] = "failed"
+        _check_account(r)  # if the account can't take payments (any more), say so from now on instead of failing each time
         return C.fail("Stripe couldn't open the payment page. Try again in a minute. (%s)" % e)
     order["session"] = s.get("id") or ""
     return C.ok(token=token, url=s.get("url"), minutes=TILL_MINUTES)
@@ -717,16 +788,28 @@ def cancel_till_payment(rid, token):
     if cards:
         return {"ok": True, "state": "paid", "card": view(cards[0], code=True), "emailed": cards[0]["buyer_email"] or ""}
     if order["status"] == "open" and order["session"]:
-        try:
-            stripe("POST", "checkout/sessions/%s/expire" % urllib.parse.quote(order["session"]), None, order["account"])
-        except Exception as e:  # already expired, or paid this very second: check once more
-            print("expire failed:", e)
-            cards = settle(order)
+        if not close_page(order):
+            cards = settle(order)  # paid this very second?
             if cards:
                 return {"ok": True, "state": "paid", "card": view(cards[0], code=True), "emailed": cards[0]["buyer_email"] or ""}
+            if order["status"] == "open":  # Stripe didn't answer, so the page can still be paid: see close_page
+                return {"ok": True, "state": "cancelled", "still_open": True}
+            return {"ok": True, "state": "cancelled"}
     order["status"] = "cancelled"
     order["updated"] = C.now()
     return {"ok": True, "state": "cancelled"}
+
+
+def close_page(order):
+    """Close an order's Stripe page so it can't be paid any more. True when Stripe did it (the order is then marked
+    cancelled by the caller). False when Stripe refused or didn't answer: the page may still be payable, or was just paid,
+    so the order must stay as it is: marked cancelled it would never be checked again and a payment would make no card."""
+    try:
+        stripe("POST", "checkout/sessions/%s/expire" % urllib.parse.quote(order["session"]), None, order["account"])
+        return True
+    except Exception as e:
+        print("expire failed:", e)
+        return False
 
 
 def EMAIL_OK(s):
@@ -764,6 +847,11 @@ def _take(card_id, cents, note, by):
                 "later": "This bonus card can be used from %s." % (card["valid_from"].isoformat() if card["valid_from"] else "later")}[st]
     if cents > card["balance"]:
         return "Only %s is left on this card." % money(card["balance"], card["currency"])
+    # a double tap on "Use" sends the same amount twice, and money taken off a card can't be put back
+    since = C.now() - timedelta(seconds=DOUBLE_S)
+    for x in app_tables.gift_ledger.search(card=card, kind="used"):
+        if x["amount"] == -cents and x["by"] == by and x["at"] and x["at"] > since:
+            return "%s was just taken off this card. If you mean to take it again, wait a few seconds." % money(cents, card["currency"])
     card["balance"] = card["balance"] - cents
     _ledger(card, "used", -cents, note, by)
     return None
@@ -795,22 +883,75 @@ def void_giftcard(rid, card_id, reason="", refund=False):
     card = C.row_by_id(app_tables.gift_cards, card_id)
     if card is None or card["restaurant"] != r:
         return C.fail("That card isn't here.")
-    if card["status"] == "void":
-        return C.fail("This card is already cancelled.")
+    u = anvil.users.get_user()
     note = str(reason or "").strip()[:200]
+    # The card is cancelled FIRST, in one step, and only then is Stripe asked for the money: nobody can spend the card
+    # (or refund it twice) while Stripe answers. If Stripe clearly says no, the card is put back.
+    problem, undo = _void(card.get_id(), bool(refund), ("Refunded. " + note).strip() if refund else note, u)
+    if problem:
+        return C.fail(problem)
+    warn = ""
+    if refund:
+        try:
+            stripe("POST", "refunds", {"payment_intent": card["stripe_pi"], "metadata": {"planplate_card": card["code"][-4:]}},
+                   _paid_on(card, r))
+        except Exception as e:
+            if 400 <= (getattr(e, "status", None) or 0) < 500:  # a clear no from Stripe: nothing was refunded
+                _unvoid(undo, "Stripe didn't refund it", u)
+                return C.fail("Stripe couldn't refund it (%s). Nothing was changed." % e)
+            # no answer, or a Stripe fault: the money may or may not have gone back. The card stays cancelled, so a
+            # refunded card can never be spent; the manager checks Stripe.
+            print("refund not confirmed:", e)
+            warn = ("Stripe didn't confirm the refund. The card is cancelled. Look at this payment in your Stripe account: "
+                    "if it isn't refunded there, refund it there.")
+    card = app_tables.gift_cards.get_by_id(card.get_id())
+    return C.ok(card=view(card, code=True, history=True), warning=warn)
+
+
+def _paid_on(card, r):
+    """The Stripe account the card was paid on: the one on its order (the restaurant may have connected another since)."""
+    order = app_tables.gift_orders.get(token=card["order"]) if card["order"] else None
+    return (order["account"] if order is not None else "") or account(r)
+
+
+@tables.in_transaction
+def _void(card_id, refund, note, by):
+    """Cancel a card in one step. A refund also cancels the bonus card that came free with it (same order), and is
+    refused when either was already used. Returns (problem, [(card id, balance before)]) so a failed refund can undo it."""
+    card = app_tables.gift_cards.get_by_id(card_id)
+    if card is None:
+        return "That card isn't here.", []
+    if card["status"] == "void":
+        return "This card is already cancelled.", []
+    cards = [card]
     if refund:
         if not card["stripe_pi"] or card["balance"] != card["amount"]:
-            return C.fail("Only an unused card bought online can be refunded here. Refund the rest yourself, then cancel the card.")
-        try:
-            stripe("POST", "refunds", {"payment_intent": card["stripe_pi"], "metadata": {"planplate_card": card["code"][-4:]}}, account(r))
-        except Exception as e:
-            return C.fail("Stripe couldn't refund it (%s). Nothing was changed." % e)
-        note = ("Refunded. " + note).strip()
-    left = card["balance"]
-    card["status"] = "void"
-    card["balance"] = 0
-    _ledger(card, "refund" if refund else "void", -left, note, anvil.users.get_user())
-    return C.ok(card=view(card, code=True, history=True))
+            return "Only an unused card bought online can be refunded here. Refund the rest yourself, then cancel the card.", []
+        for b in (app_tables.gift_cards.search(order=card["order"], kind="bonus") if card["order"] else []):
+            if b["status"] == "void":
+                continue
+            if b["balance"] != b["amount"]:
+                return ("The bonus card that came with this one (…%s) has already been used, so it can't be refunded here. "
+                        "Refund what's fair in your Stripe account, then cancel this card." % b["code"][-4:]), []
+            cards.append(b)
+    undo = []
+    for x in cards:
+        left = x["balance"]
+        undo.append((x.get_id(), left))
+        x["status"] = "void"
+        x["balance"] = 0
+        _ledger(x, "refund" if refund else "void", -left, note if x == card else "Came free with a card that was refunded", by)
+    return None, undo
+
+
+@tables.in_transaction
+def _unvoid(undo, note, by):
+    for card_id, left in undo:
+        card = app_tables.gift_cards.get_by_id(card_id)
+        if card is not None and card["status"] == "void":
+            card["status"] = "active"
+            card["balance"] = left
+            _ledger(card, "restored", left, note, by)
 
 
 @anvil.server.callable(require_user=True)
@@ -867,8 +1008,10 @@ def start_gift_checkout(slug, data):
         return C.fail("Too many tries. Wait a few minutes and try again.")
     c = cfg(r)
     data = data or {}
-    amount = _cents(data.get("amount"), c["min"] * 100, c["max"] * 100)
-    if amount is None or (not c["custom"] and amount not in [a * 100 for a in c["amounts"]]):
+    # a listed amount is always fine; smallest/largest only limit the "other amount" (a 600 button with largest 500 must work)
+    amount = _cents(data.get("amount"), 100, 500000)
+    listed = amount in [a * 100 for a in c["amounts"]]
+    if amount is None or not (listed or (c["custom"] and c["min"] * 100 <= amount <= c["max"] * 100)):
         return C.fail("bad_amount")
     buyer_name = str(data.get("buyer_name") or "").strip()[:100]
     buyer_email = str(data.get("buyer_email") or "").strip()[:200]
@@ -910,6 +1053,7 @@ def start_gift_checkout(slug, data):
         s = stripe("POST", "checkout/sessions", req, account(r))
     except Exception as e:
         order["status"] = "failed"
+        _check_account(r)  # an account that can't take payments closes the shop instead of failing every buyer
         return C.fail("Stripe couldn't open the payment page. Try again in a minute. (%s)" % e)
     order["session"] = s.get("id") or ""
     return C.ok(url=s.get("url"))
@@ -945,7 +1089,7 @@ def _claim(order_id, pi_id):
     if b and b.get("on") and not till:  # the bonus offer is for online sales (like cash sales at the till, none here)
         bought = order["created"]
         start, end = B.parse_date(b["from"]), B.parse_date(b["to"])
-        when = B.local_now(r).date() if bought is None else bought.date()
+        when = B.local_now(r).date() if bought is None else _local_date(r, bought)  # the day the shop showed the offer
         times = order["amount"] // (b["every"] * 100)
         if start and end and start <= when <= end and times > 0:
             use_from = _bonus_start(r, b)
@@ -970,20 +1114,36 @@ def settle(order):
         from . import Tickets
     if order["status"] == "done":
         return Tickets.claim(order.get_id(), "")[0] if tickets else _claim(order.get_id(), "")[0]
-    if order["status"] != "open" or not order["session"]:
+    if order["status"] == "failed" or not order["session"]:
         return []
+    # Stripe decides, not our status: an order we marked cancelled or expired can still have been paid (its Stripe page
+    # was still open, or a bank debit arrived days later). Paid money always becomes its card.
+    late = order["status"] != "open"
     try:
         s = stripe("GET", "checkout/sessions/" + urllib.parse.quote(order["session"]), None, order["account"])
     except Exception as e:
         print("checkout lookup failed:", e)
         return []
     if s.get("payment_status") != "paid":
-        if s.get("status") == "expired":
+        if s.get("status") == "expired" and not late:
             order["status"] = "expired"
+        elif s.get("status") == "complete" and not (order["data"] or {}).get("slow"):
+            # the buyer finished Stripe's page with a payment that takes days (bank debit): _settle_open keeps waiting
+            order["data"] = dict(order["data"] or {}, slow=True)
         return []
     d = dict(order["data"] or {})
     if not d.get("buyer_email"):
         d["buyer_email"] = str((s.get("customer_details") or {}).get("email") or "")[:200]
+    for wait in INVOICE_WAIT:  # the invoice number and PDF belong in the emails, and those go out only once
+        if s.get("invoice") or d.get("invoice"):
+            break
+        import time
+        time.sleep(wait)
+        try:
+            s = stripe("GET", "checkout/sessions/" + urllib.parse.quote(order["session"]), None, order["account"])
+        except Exception as e:
+            print("checkout lookup failed:", e)
+            break
     inv = s.get("invoice")
     if inv and not d.get("invoice"):
         try:
@@ -999,6 +1159,8 @@ def settle(order):
         got, new = Tickets.claim(order.get_id(), pi_id)
         if new:
             Tickets.after_sale(order, got)
+        elif not got:
+            Tickets.lost_sale(order, pi_id)  # paid, but the event is gone: the restaurant is told to refund it
         return got
     cards, new = _claim(order.get_id(), pi_id)
     if new:
@@ -1020,16 +1182,69 @@ def _after_sale(order, cards):
 def _settle_open(r=None, limit=20):
     since = C.now() - timedelta(hours=OPEN_MAX)
     rows = app_tables.gift_orders.search(status="open", restaurant=r) if r is not None else app_tables.gift_orders.search(status="open")
+    slow_since = C.now() - timedelta(days=SLOW_MAX)
     n = 0
     for o in rows:
         if n >= limit:
             break
-        if o["created"] and o["created"] < since:
-            o["status"] = "expired"
-            continue
         if o["session"]:
             n += 1
-            settle(o)
+            if settle(o) or o["status"] != "open":  # paid (also late), or Stripe says its page has expired
+                continue
+        # still unpaid: an old order is given up, but never without that last look at Stripe just above
+        old = since if not (o["data"] or {}).get("slow") else slow_since
+        if o["created"] and o["created"] < old:
+            o["status"] = "expired"
+
+
+def close_open_orders(r, event=None):
+    """Before a restaurant (or one event) is deleted: nobody may be left on a Stripe page for it. Each open order is
+    checked (a paid one becomes its card or ticket) and its page closed. True when none is left open."""
+    clear = True
+    for o in app_tables.gift_orders.search(restaurant=r, status="open"):
+        d = o["data"] or {}
+        if event is not None and not (d.get("type") == "tickets" and d.get("event") == event.get_id()):
+            continue
+        if not o["session"]:
+            o["status"] = "expired"
+            continue
+        if settle(o) or o["status"] != "open":
+            continue
+        if close_page(o):
+            o["status"] = "cancelled"
+            o["updated"] = C.now()
+        elif not settle(o) and o["status"] == "open":
+            clear = False
+    return clear
+
+
+def delete_blocker(r):
+    """Why this restaurant can't be deleted yet: its guests would lose money. None when it can (Portal.delete_restaurant).
+    Tables the live database doesn't have yet block nothing."""
+    try:
+        _settle_open(r, limit=50)  # a payment that just came in counts below as its card or ticket
+        today = _today(r)
+        live = [c for c in app_tables.gift_cards.search(restaurant=r) if state_of(c, today) in ("active", "later")]
+        if live:
+            total = money(sum(c["balance"] or 0 for c in live), live[0]["currency"])
+            return ("%d gift card%s still %s money on %s (%s). Cancel or refund them first (Gift cards), then delete the restaurant."
+                    % (len(live), "" if len(live) == 1 else "s", "has" if len(live) == 1 else "have", "it" if len(live) == 1 else "them", total))
+    except Exception as e:
+        print("delete_blocker (gift cards):", e)
+    try:
+        from . import Tickets
+        n = sum(Tickets.unrefunded(e) for e in app_tables.events.search(restaurant=r))
+        if n:
+            return ("Tickets paid on Stripe for %d guest%s of coming events are not refunded. Cancel and refund them first "
+                    "(Events, Tickets), then delete the restaurant." % (n, "" if n == 1 else "s"))
+    except Exception as e:
+        print("delete_blocker (tickets):", e)
+    try:  # last, so a buyer's payment page is only closed when the restaurant really goes
+        if not close_open_orders(r):
+            return "Someone is paying for a gift card or tickets right now. Try again in half an hour."
+    except Exception as e:
+        print("delete_blocker (orders):", e)
+    return None
 
 
 @anvil.server.callable
@@ -1072,7 +1287,7 @@ def get_gift_card(code):
     if not c or C.rate_limited("giftcard", 30, 300):
         return {"ok": False}
     card = app_tables.gift_cards.get(code=c)
-    if card is None:
+    if card is None or card["restaurant"] is None:  # no restaurant: a card left behind by a deleted restaurant
         return {"ok": False}
     u = anvil.users.get_user()
     role = _role(card["restaurant"], u) if u is not None else None

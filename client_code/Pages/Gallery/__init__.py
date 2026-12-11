@@ -222,12 +222,28 @@ class Gallery(GalleryTemplate):
 
     # ---------------------------------------------------------------- the look
     def _save_style(self, changes):
+        """Show the new look at once, then save it. If the save fails the page goes back to the saved look and says
+        so (it used to keep showing a look the website never got). True when saved."""
+        before = dict(self.D["style"])
         self.D["style"].update(changes)
         self._draw_look()
         self._preview()
-        r = anvil.server.call_s("save_gallery_style", self.rid, changes)
+        r, failed = None, True
+        try:
+            r = anvil.server.call_s("save_gallery_style", self.rid, changes)
+            failed = False
+        except anvil.server.AppOfflineError:
+            pass
+        finally:
+            if failed or not (r and r.get("style")):  # (any other error still reaches the app's error handler)
+                self.D["style"] = before
+                self._draw_look()
+                self._preview()
         if r and r.get("style"):
             self.D["style"] = r["style"]
+            return True
+        state.toast((r or {}).get("error") or "The look wasn't saved: you seem to be offline. Try again.", "error")
+        return False
 
     def _style_event(self, key, value, **event_args):
         changes = {key: value}
@@ -245,8 +261,8 @@ class Gallery(GalleryTemplate):
 
     @handle("reset_button", "click")
     def reset_button_click(self, **event_args):
-        self._save_style(dict(RECOMMENDED.get(self.D["style"].get("layout") or "mosaic", {}), lightbox="on"))
-        state.toast("Recommended look", "ok")
+        if self._save_style(dict(RECOMMENDED.get(self.D["style"].get("layout") or "mosaic", {}), lightbox="on")):
+            state.toast("Recommended look", "ok")
 
     def device_click(self, event):
         self.device = event.currentTarget.getAttribute("data-d")

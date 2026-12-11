@@ -11,6 +11,7 @@ links in emails, QR codes and websites keep working.
 """
 import anvil
 import anvil.js
+import anvil.server
 from anvil.js import window
 
 from . import state
@@ -35,6 +36,7 @@ PAGES = {
     "share": ("user", "Share & QR codes"),
     "settings": ("user", "Settings"),
     "profile": ("user", "Your profile"),
+    "join": ("user", "Join a restaurant"),
     "howto": (None, "How to use PlanPlate"),
     "admin": ("admin", "Admin"),
     "book": (None, "Book a table"),
@@ -49,7 +51,7 @@ NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
 PUBLIC = ("book", "r", "menu", "giftcard", "gift", "tickets", "ticket")
 RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "special", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
-_r: dict = {"after": "", "listening": False, "page": ""}
+_r: dict = {"after": "", "listening": False, "page": "", "asked": False}
 
 
 def _form(name):
@@ -123,6 +125,9 @@ def _form(name):
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile
+    if name == "join":
+        from .Pages.Join import Join
+        return Join
     if name == "howto":
         from .Pages.HowTo import HowTo
         return HowTo
@@ -158,9 +163,39 @@ def current():
     return _r["page"]
 
 
+def _who():
+    """Ask the server who is signed in: once, at the first page that needs to know. The guest pages (PUBLIC) open
+    without asking, so a manager who follows a booking link and then opens a page of their own is still known."""
+    if _r["asked"]:
+        return
+    _r["asked"] = True
+    state.set_me(anvil.server.call("get_me"))
+    if state.me():
+        from . import legal
+        legal.refresh_soon()
+
+
+def refused(err):
+    """True when the server refused a call: nobody is signed in, or no access to that restaurant
+    (anvil.server.PermissionDenied, anvil.users.AuthenticationFailed). Matched by name, like session_guard.is_expired:
+    the validator's stubs don't have the first class."""
+    return type(err).__name__ in ("PermissionDenied", "AuthenticationFailed")
+
+
+def _mark(name):
+    """The page that is about to open: its name, the browser-tab title, and no app frame on the guest pages."""
+    _r["page"] = name
+    window.document.title = PAGES[name][1] + " · " + APP_NAME
+    root = window.document.documentElement
+    if root is not None:
+        root.classList.toggle("pp-public", name in PUBLIC)
+
+
 def show():
     """Open the page for the current address."""
     name, args = parse(window.location.hash)
+    if name not in PUBLIC:
+        _who()
     if name not in PAGES:
         name, args = home_page(), []
     who = PAGES[name][0]
@@ -170,19 +205,37 @@ def show():
         name, args = "dashboard", []
     elif who in ("user", "admin") and not state.me():
         _r["after"] = window.location.hash
-        name, args = "auth", []
+        if name == "join":  # a team invitation: most people it reaches have no account yet
+            state.toast("Create an account, or sign in, to join the restaurant.")
+            name, args = "auth", ["signup"]
+        else:
+            name, args = "auth", []
     elif who == "admin" and not state.is_admin():
         state.toast("That page is for admins only.", "error")
         name, args = "dashboard", []
     if name in RESTAURANT and not args:
         name, args = "dashboard", []
-    _r["page"] = name
-    window.document.title = PAGES[name][1] + " · " + APP_NAME
-    root = window.document.documentElement
-    if root is not None:
-        root.classList.toggle("pp-public", name in PUBLIC)
+    _mark(name)
     window.UI_READY = False
-    page = _form(name)(args=args)
+    try:
+        page = _form(name)(args=args)
+    except Exception as e:
+        # The server refused the page's first call: a deleted restaurant, a link to somebody else's, access taken
+        # away, or signed out in another tab. Say so and open a page that works, instead of leaving this one blank.
+        if not refused(e):
+            raise
+        state.set_me(anvil.server.call("get_me"))
+        if state.me():
+            if name == "dashboard":
+                raise
+            state.toast(str(e.args[0]) if getattr(e, "args", None) else "You don't have access to that page.", "error")
+            name, args = "dashboard", []
+            replace("dashboard")
+        else:
+            _r["after"] = window.location.hash
+            name, args = "auth", []
+        _mark(name)
+        page = _form(name)(args=args)
     anvil.open_form(page)
     shell = getattr(page, "layout", None)
     if shell is not None and hasattr(shell, "refresh"):
@@ -209,14 +262,22 @@ def after_sign_in():
     """Where to go once someone signs in: the page they were heading for, or their restaurants."""
     target = _r["after"]
     _r["after"] = ""
-    if target and target != window.location.hash:
-        window.location.hash = target
-    else:
+    if not target:
         go("dashboard")
+    elif target == window.location.hash:
+        show()  # the address never changed (the sign-in box was shown in the page's place): open the page itself
+    else:
+        window.location.hash = target
 
 
 def remember_after(target):
     _r["after"] = target
+
+
+def waiting():
+    """True while the sign-in box stands in for the page in the address bar (an invitation or approval link opened
+    signed out): the address must stay as it is, so that a reload still leads to that page."""
+    return bool(_r["after"]) and _r["after"] == window.location.hash
 
 
 def _on_hash(event):

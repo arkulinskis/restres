@@ -7,8 +7,12 @@ Rules every callable follows:
   - expected problems return C.fail("Message the user can read"); the page shows it
 """
 import datetime as dt
+import hashlib
+import hmac
+import secrets
 import typing
 import re
+import urllib.parse
 
 import anvil.server
 import anvil.users
@@ -50,12 +54,26 @@ def text(value, limit=200, multiline=False):
     return s[:limit]
 
 
+def signed_in():
+    """The signed-in user, or None. An account switched off on the Admin page (Users -> Active) is signed out
+    here, so an open tab or a remembered sign-in stops at its next call. The demo owner is a row nobody signs
+    in to (enabled is off on purpose): DemoData acts as it while it builds the demo restaurant."""
+    u = anvil.users.get_user()
+    if u is not None and u["enabled"] is False and not u["is_demo"]:
+        try:
+            anvil.users.logout()
+        except Exception as e:
+            print("sign-out of a switched-off account failed:", e)
+        return None
+    return u
+
+
 def me():
-    return anvil.users.get_user()
+    return signed_in()
 
 
 def require_user():
-    u = anvil.users.get_user()
+    u = signed_in()
     if u is None:
         raise anvil.server.PermissionDenied("Please sign in first.")
     return u
@@ -111,3 +129,24 @@ def set_setting(key, value):
         app_tables.app_settings.add_row(key=key, value=value)
     else:
         row["value"] = value
+
+
+# ---------------------------------------------------------------- team invitations (Portal.invite_member)
+def invite_sig(member_id):
+    """The signature in an invitation link: only the server can make one for a given team row, so holding the
+    link proves the invitation email was received. The key is made once and kept in app_settings."""
+    key = get_setting("invite_key")
+    if not key:
+        key = secrets.token_hex(32)
+        set_setting("invite_key", key)
+    return hmac.new(str(key).encode("utf-8"), str(member_id).encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+
+
+def invite_link(member):
+    """The address in the invitation email: #join/<team row id>/<signature> (client_code/Pages/Join)."""
+    mid = member.get_id()
+    try:
+        origin = anvil.server.get_app_origin() or ""
+    except Exception:
+        origin = ""
+    return "%s/#join/%s/%s" % (origin, urllib.parse.quote(mid, safe=""), invite_sig(mid))

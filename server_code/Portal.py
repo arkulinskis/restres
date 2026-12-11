@@ -18,7 +18,8 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # ---------------------------------------------------------------- access
 def _user():
-    u = anvil.users.get_user()
+    from . import common as C
+    u = C.signed_in()  # None too for an account switched off on the Admin page
     if u is None:
         raise anvil.users.AuthenticationFailed("Please sign in.")
     return u
@@ -28,14 +29,22 @@ ROLES = {"staff": 1, "manager": 2, "owner": 3}
 ROLE_NAMES = {"owner": "Owner", "manager": "Manager", "staff": "Staff"}
 
 
+def _proven_email(u):
+    """The account's address in lower case, or "" when nobody has proven it is theirs."""
+    from . import AdminAccess
+    return (u["email"] or "").strip().lower() if AdminAccess.verified(u) else ""
+
+
 def _role(r, u):
     """The user's role at restaurant r: owner, manager, staff, or None. An invite by email is
-    claimed the first time that user turns up."""
+    claimed the first time that user turns up, if the account's address is proven (Google sign-in or a
+    confirmed email: sign-up does not confirm addresses). Everyone else uses the link in the invitation
+    email (Accounts.claim_invite)."""
     if r is None or u is None:
         return None
     if r["owner"] == u:
         return "owner"
-    email = (u["email"] or "").strip().lower()
+    email = _proven_email(u)
     for m in app_tables.members.search(restaurant=r):
         if m["user"] == u or (m["user"] is None and email and (m["email"] or "") == email):
             if m["user"] is None:
@@ -47,7 +56,10 @@ def _role(r, u):
 def _rest(rid, need="staff"):
     """The restaurant with this id, if the signed-in user's role there is at least `need`."""
     u = _user()
-    r = app_tables.restaurants.get_by_id(rid) if rid else None
+    try:
+        r = app_tables.restaurants.get_by_id(rid) if rid and isinstance(rid, str) else None
+    except Exception:  # a mistyped or cut-off id in the address
+        r = None
     role = _role(r, u)
     if role is None or ROLES[role] < ROLES[need]:
         raise anvil.server.PermissionDenied("You don't have access to this." if role else "You don't have access to this restaurant.")
@@ -58,7 +70,7 @@ def _mine():
     """Every restaurant the user owns or is a member of (own ones first)."""
     u = _user()
     seen, out = set(), []
-    email = (u["email"] or "").strip().lower()
+    email = _proven_email(u)
     members = list(app_tables.members.search(user=u)) + (list(app_tables.members.search(email=email)) if email else [])
     for r in list(app_tables.restaurants.search(owner=u)) + [m["restaurant"] for m in members]:
         if r is not None and r.get_id() not in seen and _role(r, u):
@@ -166,8 +178,10 @@ def get_dashboard():
         ctx = B.Ctx(r)
         today = B.local_now(r).date()
         res = ctx.reservations(today)
+        done = list(app_tables.reservations.search(restaurant=r, date=today, status="done"))  # finished tables still count
         out.append({"id": r.get_id(), "name": r["name"], "slug": r["slug"], "address": r["address"] or "",
-                    "today": _today_line(ctx, today), "bookings": len(res), "covers": sum(int(x["party"] or 0) for x in res),
+                    "today": _today_line(ctx, today), "bookings": len(res) + len(done),
+                    "covers": sum(int(x["party"] or 0) for x in res + done),
                     "pending": len(_pending(r)), "tables": len(ctx.tables), "seats": ctx.total_seats,
                     "accepting": r["accepting"] is not False, "role": _role(r, _user())})
     from . import Billing
@@ -218,7 +232,9 @@ def create_restaurant(name, timezone_name="UTC", sample=True):
 
 @anvil.server.callable(require_user=True)
 def duplicate_restaurant(rid, name=None):
-    """Copy a restaurant's settings, hours, special days, tables and joins (not its reservations)."""
+    """A new restaurant with the same set-up: settings (texts, languages, booking rules, guest messages), opening
+    hours, special days and periods with their set menus and rooms, tables and joins, and the menu. Not copied:
+    reservations, guests, the team, events, the website, photos, gift cards. The copy belongs to whoever makes it."""
     src = _rest(rid, "manager")
     if len(_mine()) >= MAX_RESTAURANTS:
         return {"ok": False, "error": "You've reached the limit of %d restaurants." % MAX_RESTAURANTS}
@@ -228,22 +244,44 @@ def duplicate_restaurant(rid, name=None):
         return {"ok": False, "error": need, "needs_plan": True}
     name = str(name or "").strip()[:80] or (src["name"] + " (copy)")
     copy_cols = ["description", "address", "phone", "email", "website", "timezone", "form_note", "form_notes", "privacy_text",
-                 "accepting", "over_capacity"] + list(B.SETTINGS)
+                 "accepting", "over_capacity", "language", "languages", "emails_on", "notify_email", "msg_confirmed",
+                 "msg_pending", "msg_declined"] + list(B.SETTINGS)
     now = B.now_utc()
     r = app_tables.restaurants.add_row(owner=_user(), name=name, slug=B.unique_slug(name), created=now,
                                        position=len(_mine()), **{c: src[c] for c in copy_cols})
-    if B.flag(src, "review_notes"):
-        r["review_notes"] = True
-    for p in app_tables.periods.search(restaurant=src):
-        app_tables.periods.add_row(restaurant=r, name=p["name"], start=p["start"], end=p["end"], week=p["week"], created=p["created"] or now)
-    for s in app_tables.special_days.search(restaurant=src):
-        app_tables.special_days.add_row(restaurant=r, date=s["date"], label=s["label"], closed=s["closed"], hours=s["hours"],
-                                        no_online=s["no_online"])
+
+    def also(row, **cols):  # newer columns: skipped while the live database lacks them
+        try:
+            for k, v in cols.items():
+                if v is not None:
+                    row[k] = v
+        except Exception as e:
+            print("duplicate_restaurant:", e)
+
+    also(r, review_notes=B.flag(src, "review_notes") or None, review_no_shows=B.flag(src, "review_no_shows") or None,
+         rules=B.rules(src) or None)
     ids = {}
     for t in app_tables.dining_tables.search(restaurant=src):
         cols: dict = {c: t[c] for c in ("name", "seats", "min_party", "shape", "area", "x", "y", "position", "active")}
         n = app_tables.dining_tables.add_row(restaurant=r, **cols)
+        also(n, joinable=B.col(t, "joinable"))
         ids[t.get_id()] = n.get_id()
+
+    def room(row):  # a special day's or period's own room, with the copy's table ids
+        s = B.setup_of(row)
+        if s is None:
+            return None
+        groups = [dict(g, tables=[ids[i] for i in (g.get("tables") or []) if i in ids]) for g in s.get("groups") or []]
+        return {"layout": {ids[i]: list(pos) for i, pos in (s.get("layout") or {}).items() if i in ids},
+                "groups": [g for g in groups if len(g["tables"]) >= 2], "removed": [ids[i] for i in s.get("removed") or [] if i in ids]}
+
+    for p in app_tables.periods.search(restaurant=src):
+        n = app_tables.periods.add_row(restaurant=r, name=p["name"], start=p["start"], end=p["end"], week=p["week"], created=p["created"] or now)
+        also(n, menu=B.menu_of(p), setup=room(p))
+    for s in app_tables.special_days.search(restaurant=src):
+        n = app_tables.special_days.add_row(restaurant=r, date=s["date"], label=s["label"], closed=s["closed"], hours=s["hours"],
+                                            no_online=s["no_online"])
+        also(n, menu=B.menu_of(s), setup=room(s))
     for j in app_tables.table_joins.search(restaurant=src):
         app_tables.table_joins.add_row(restaurant=r, tables=[ids[i] for i in (j["tables"] or []) if i in ids], seats=j["seats"],
                                        label=j["label"], hours=j["hours"], days=j["days"], created=j["created"] or now)
@@ -260,12 +298,18 @@ def delete_restaurant(rid, confirm_name):
     r = _rest(rid, "owner")
     if str(confirm_name or "").strip() != r["name"]:
         return {"ok": False, "error": "Type the restaurant's name exactly to confirm."}
+    from . import GiftCards
+    why = GiftCards.delete_blocker(r)  # gift cards with money on them, Stripe tickets not refunded, someone paying right now
+    if why:
+        return {"ok": False, "error": why}
     for table in (app_tables.reservations, app_tables.periods, app_tables.special_days, app_tables.dining_tables, app_tables.table_joins,
                   app_tables.members, app_tables.menu_items, app_tables.menu_sections, app_tables.specials, app_tables.posts,
                   app_tables.events, app_tables.sites, app_tables.photos, app_tables.guests, app_tables.menu_files):
         for row in list(table.search(restaurant=r)):
             row.delete()
-    for name in ("menu_backgrounds", "event_tickets", "gift_orders"):  # newer tables: skipped while the live database lacks them
+    # newer tables: skipped while the live database lacks them. Gift cards go too (only used-up and cancelled ones are
+    # left by now: delete_blocker), or their pages would point at a restaurant that no longer exists.
+    for name in ("menu_backgrounds", "event_tickets", "gift_orders", "gift_ledger", "gift_cards"):
         try:
             for row in list(getattr(app_tables, name).search(restaurant=r)):
                 row.delete()
@@ -333,7 +377,8 @@ def get_share(rid):
     dishes = len([i for i in app_tables.menu_items.search(restaurant=r) if i["available"] is not False])
     photos = len([p for p in app_tables.photos.search(restaurant=r) if p["in_gallery"] and (p["kind"] or "image") == "image"])
     from . import GiftCards
-    return {"nav": _nav(r), "settings": _settings_view(r), "origin": origin, "site_url": url, "languages": B.languages(r),
+    # draft=False: links, QR codes and codes to paste are built from the LIVE booking link and name, never from a draft
+    return {"nav": _nav(r), "settings": _settings_view(r, draft=False), "origin": origin, "site_url": url, "languages": B.languages(r),
             "counts": {"files": files, "dishes": dishes, "photos": photos}, "gift_selling": GiftCards.selling(r)}
 
 
@@ -353,13 +398,34 @@ def save_settings_draft(rid, data):
     d = _draft(r)
     s = dict(d.get("settings") or {})
     s.update(data)
-    d["settings"] = s
+    live = _settings_view(r, draft=False)
+    # only what differs from the live settings is a draft: a field that was only clicked in, or typed back to what it
+    # was, leaves nothing to publish (and a stale browser tab can't put old values back over newer ones)
+    s = {k: v for k, v in s.items() if k not in live or not _same_setting(v, live[k])}
+    if s:
+        d["settings"] = s
+    else:
+        d.pop("settings", None)
     try:
-        r["draft"] = d
+        r["draft"] = d or None
     except Exception:  # before the owner accepts the new draft column: save straight away, as before
         out = save_settings(rid, data)
         return dict(out, live=True)
-    return {"ok": True, "settings": _settings_view(r), "nav": _nav(r)}
+    live.update({k: v for k, v in s.items() if k in live})
+    return {"ok": True, "settings": live, "nav": _nav(r)}
+
+
+def _same_setting(typed, stored):
+    """Is a value from the Settings page the same as the stored one? (" 12 " and 12, "" and None, notes left empty)"""
+    if isinstance(typed, dict) or isinstance(stored, dict):
+        def clean(x):
+            return {k: str(v).strip() for k, v in dict(x or {}).items() if str(v or "").strip()}
+        return clean(typed) == clean(stored)
+    if isinstance(typed, (list, tuple)) or isinstance(stored, (list, tuple)):
+        return sorted(str(x) for x in (typed or [])) == sorted(str(x) for x in (stored or []))
+    if isinstance(typed, bool) or isinstance(stored, bool):
+        return bool(typed) == bool(stored)
+    return str("" if typed is None else typed).strip() == str("" if stored is None else stored).strip()
 
 
 @anvil.server.callable(require_user=True)
@@ -367,13 +433,21 @@ def publish_changes(rid):
     """The "Publish changes" button (restaurant menu): settings and the website draft go live."""
     r = _rest(rid, "manager")
     d = _draft(r)
+    shared = ("name", "address", "phone", "email")  # these are on both the Settings page and the website form
+    before = {k: r[k] or "" for k in shared}
     if d.get("settings"):
         out = save_settings(rid, d["settings"])
         if not out.get("ok"):
             return out
     if d.get("site"):
         from . import Site
-        out = Site.save_site(rid, d["site"])
+        site = dict(d["site"])
+        if isinstance(site.get("restaurant"), dict):
+            # the website draft carries these four as they were when its form was opened: only the ones really changed
+            # there go live, or they would undo what Settings has just published
+            site["restaurant"] = {k: v for k, v in site["restaurant"].items()
+                                  if k not in shared or str(v or "").strip() != before[k]}
+        out = Site.save_site(rid, site)
         if isinstance(out, dict) and out.get("ok") is False:
             return out
     try:
@@ -407,7 +481,7 @@ def _settings_changes(r, data):
     if "slug" in data:
         slug = B.slugify(data["slug"])
         other = app_tables.restaurants.get(slug=slug)
-        if other is not None and other != r:
+        if (other is not None and other != r) or (slug != r["slug"] and B.slug_reserved(slug, r)):
             return {}, {}, {}, "The booking link “%s” is taken. Try another." % slug
         upd["slug"] = slug
     if "timezone" in data:
@@ -426,6 +500,9 @@ def _settings_changes(r, data):
         return {}, {}, {}, "The alert email address doesn't look right."
     if "legacy_id" in data:
         old = str(data["legacy_id"] or "").strip().lower()
+        if old != (r["legacy_id"] or "") and not _user()["is_admin"]:
+            # the old ID decides which restaurant the old website code and the import write to: an admin sets it
+            return {}, {}, {}, "The old PlanPlate ID is set by PlanPlate when a restaurant is moved over. Write to us to change it."
         if old and not re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", old):
             return {}, {}, {}, "The old PlanPlate ID looks like a022c1f9-7cc3-44ce-9523-0952a8b6f8be (from your old website code)."
         other = app_tables.restaurants.get(legacy_id=old) if old else None
@@ -440,7 +517,10 @@ def _settings_changes(r, data):
     rules = {}
     for k, (default, lo, hi) in B.RULES.items():
         if k in data:
-            rules[k] = _int(data[k], lo, hi, default if default is not None else 0)
+            if default is None and (data[k] is None or str(data[k]).strip() == ""):
+                rules[k] = None  # left empty = back to the standard level (not 0, which would send every request to staff)
+            else:
+                rules[k] = _int(data[k], lo, hi, default if default is not None else 0)
     return upd, flags, rules, None
 
 
@@ -573,8 +653,8 @@ def save_special(rid, data, month=None):
     if data.get("id") and to == d:
         row = _child(app_tables.special_days, r, data["id"])
         clash = app_tables.special_days.get(restaurant=r, date=d)
-        if clash is not None and clash != row:
-            clash.delete()
+        if clash is not None and clash != row:  # never deleted quietly: it may carry its own menu and room
+            return {"ok": False, "error": "Another special day is already on that date. Edit or remove it first."}
         row.update(date=d, **fields)
     else:
         day = d
@@ -607,9 +687,51 @@ def _open_hours(ctx):
     return sorted(h for h in hours if 0 <= h <= 23) or list(range(11, 23))
 
 
+def _upcoming(r, first=None, last=None):
+    """Bookings that hold a table, from today on (or between two dates, never before today)."""
+    today = B.local_now(r).date()
+    first = max(first or today, today)
+    when = q.between(first, last, max_inclusive=True) if last is not None else q.greater_than_or_equal_to(first)
+    return [x for x in app_tables.reservations.search(restaurant=r, date=when) if x["status"] in B.ACTIVE]
+
+
+def booked_at(r, tids, first=None, last=None, minutes=None):
+    """How many upcoming bookings sit at any of these tables (on those dates; minutes = (from, until) of the day)."""
+    tids = set(tids or [])
+    if not tids or (last is not None and last < B.local_now(r).date()):
+        return 0
+    n = 0
+    for x in _upcoming(r, first, last):
+        s = int(x["start_min"] or 0)
+        if minutes is not None and not (s < int(minutes[1]) and int(minutes[0]) < s + int(x["duration"] or 0)):
+            continue
+        if tids & set(x["tables"] or []):
+            n += 1
+    return n
+
+
+def _unseat(r, t, why):
+    """Table t is gone (deleted, or switched off): the bookings from today on that sat there lose it and get a history
+    line, so they show under "No table" for staff to seat again. Returns how many bookings that is."""
+    tid, n = t.get_id(), 0
+    today = B.local_now(r).date()
+    for x in app_tables.reservations.search(restaurant=r, date=q.greater_than_or_equal_to(today)):
+        if tid not in (x["tables"] or []):
+            continue
+        x["tables"] = [i for i in x["tables"] if i != tid]
+        if x["status"] in B.ACTIVE:  # a cancelled or finished one just forgets the table (it may be brought back later)
+            B.add_history(x, "staff", "Table %s %s: this booking needs a new table" % (t["name"], why))
+            n += 1
+    return n
+
+
 def _tables_reply(r):
     ctx = B.Ctx(r)
-    return {"ok": True, "nav": _nav(r), "tables": [B.table_view(t) for t in ctx.all_tables],
+    held = {}  # table id -> how many upcoming bookings sit there (asked before a table is deleted or switched off)
+    for x in _upcoming(r):
+        for i in x["tables"] or []:
+            held[i] = held.get(i, 0) + 1
+    return {"ok": True, "nav": _nav(r), "tables": [dict(B.table_view(t), upcoming=held.get(t.get_id(), 0)) for t in ctx.all_tables],
             "joins": [B.join_view(j) for j in ctx.joins], "open_hours": _open_hours(ctx),
             "seats": ctx.total_seats, "usual_seats": B.usual_seats(ctx), "today_weekday": B.local_now(r).date().weekday(),
             "now_hour": B.local_now(r).hour, "today": B.local_now(r).date().isoformat(),
@@ -655,7 +777,9 @@ def get_room_on(rid, day, time_text="19:00"):
         return {"ok": False, "error": "Pick a date and a time."}
     s = B.setup_at(ctx, d, t)
     iv, src = B.day_hours(ctx, d)
-    return {"ok": True, "date": d.isoformat(), "time": B.hm(t), "setup": setup_view(s), "changes": B.room_changes(ctx, s),
+    # the standard joins in force then (a special day's or period's room keeps the ones it doesn't touch)
+    joins = [{"tables": u["ids"], "seats": u["seats"]} for u in B.units_at(ctx, d, t) if u["join_id"]]
+    return {"ok": True, "date": d.isoformat(), "time": B.hm(t), "setup": setup_view(s), "changes": B.room_changes(ctx, s), "joins": joins,
             "seats": B.seats_at(ctx, d, t), "usual_seats": B.usual_seats(ctx), "open": B.is_open_at(ctx, d, t),
             "hours": B.intervals_text(iv), "hours_label": src["label"], "notes": room_notes(ctx, d),
             "busy": sorted(B.busy_ids(ctx, d, t, B.setting(r, "duration_min")))}
@@ -710,7 +834,12 @@ def save_table(rid, data):
     if fields.get("min_party") and fields.get("seats") and fields["min_party"] > fields["seats"]:
         fields["min_party"] = fields["seats"]
     if data.get("id"):
-        _child(app_tables.dining_tables, r, data["id"]).update(**fields)
+        row = _child(app_tables.dining_tables, r, data["id"])
+        off = fields.get("active") is False and row["active"] is not False
+        row.update(**fields)
+        if off:  # switched off: no booking can sit there any more
+            n = _unseat(r, row, "was switched off")
+            return dict(_tables_reply(r), unseated=n)
     else:
         fields.setdefault("shape", "square")
         fields.setdefault("min_party", 1)
@@ -733,8 +862,9 @@ def delete_table(rid, tid):
                 j.delete()
             else:
                 j["tables"] = rest
+    n = _unseat(r, t, "was removed")
     t.delete()
-    return _tables_reply(r)
+    return dict(_tables_reply(r), unseated=n)
 
 
 @anvil.server.callable(require_user=True)
@@ -844,10 +974,11 @@ def _analysis(ctx, x):
             "plan": (B.plan_of(x) or {}).get("text") or ""}
 
 
-def _with_guests(r, views):
-    """Add each guest's visits, no-shows, tags and note (the guest book) to reservation views."""
+def _with_guests(r, views, idx=None):
+    """Add each guest's visits, no-shows, tags and note (the guest book) to reservation views. idx = the guest index
+    when the caller already built it (it reads every booking of the restaurant: once per request is plenty)."""
     from . import Guests
-    idx = Guests.index(r)
+    idx = Guests.index(r) if idx is None else idx
     for v in views:
         v["guest"] = Guests.badge(idx.get(Guests.key_of(v.get("email"), v.get("phone"), v.get("name"))))
     return views
@@ -886,7 +1017,9 @@ def get_day(rid, day=None):
         v = B.reservation_view(x, ctx, staff=True)
         v["analysis"] = _analysis(ctx, x)  # ctx loads each date's reservations on first use
         pending.append(v)
-    pending = _with_guests(r, pending)
+    from . import Guests
+    idx = Guests.index(r)
+    pending = _with_guests(r, pending, idx)
     cancels, cancel_rows = [], sorted(_cancel_requests(r), key=lambda x: (x["date"], int(x["start_min"] or 0)))
     for x in cancel_rows:
         v = B.reservation_view(x, ctx, staff=True)
@@ -900,13 +1033,14 @@ def get_day(rid, day=None):
     return {
         "nav": _nav(r), "date": d.isoformat(), "today": now.date().isoformat(),
         "now_min": now.hour * 60 + now.minute if d == now.date() else None,
+        "clock": now.hour * 60 + now.minute,  # the restaurant's time right now, whichever day is shown (walk-ins)
         "weekday": B.DAY_NAMES[d.weekday()], "hours": B.intervals_text(iv), "hours_label": src["label"], "hours_kind": src["kind"],
         "tables": [B.table_view(t) for t in ctx.tables], "seats": ctx.total_seats,
-        "reservations": _with_guests(r, [B.reservation_view(x, ctx, staff=True) for x in rows]),
+        "reservations": _with_guests(r, [B.reservation_view(x, ctx, staff=True) for x in rows], idx),
         "summary": {"bookings": len(live), "covers": sum(int(x["party"] or 0) for x in live), "peak": peak,
                     "pending_today": len([x for x in live if x["status"] == "pending"])},
         "curve": curve, "pending": pending, "cancels": cancels, "rooms": room_notes(ctx, d),
-        "stamp": _stamp(rows, _pending(r) + cancel_rows, len(waitlist or [])),
+        "stamp": _stamp(rows, _pending(r) + cancel_rows, len(waitlist or []), now.date()),
         "waitlist": waitlist, "waitlist_on": waitlist is not None, "can_remind": d >= now.date(),
         "events": [{"id": e.get_id(), "title": e["title"] or "", "start": B.hm(int(e["start_min"] or 0)), "end": B.hm(int(e["end_min"] or 0)),
                     "kind": e["kind"] or "public", "blocks": bool(e["blocks"]), "guests": int(e["guests"] or 0),
@@ -915,12 +1049,17 @@ def get_day(rid, day=None):
     }
 
 
-def _stamp(rows, pending, waiting=0):
+def _stamp(rows, pending, waiting=0, today=None):
     """A fingerprint of a day's bookings plus everything waiting for approval and the day's waitlist. The Reservations
-    page (the screen at the host stand) asks for it once a minute and reloads, with a chime, only when it changed."""
-    stamps = [B.iso(x["updated"] or x["created"]) or "" for x in list(rows) + list(pending)]
+    page (the screen at the host stand) asks for it once a minute and reloads, with a chime, only when it changed.
+    `newest` = when the latest booking or request was made (a new one chimes even when another left the list in the same
+    minute); `today` = the restaurant's date, so a screen left on overnight moves on to the new day."""
+    both = list(rows) + list(pending)
+    stamps = [B.iso(x["updated"] or x["created"]) or "" for x in both]
+    made = [B.iso(x["created"]) or "" for x in both]
     return {"bookings": len([x for x in rows if x["status"] in B.ACTIVE or x["status"] == "done"]),
-            "pending": len(pending), "rows": len(rows), "last": max(stamps) if stamps else "", "waitlist": int(waiting)}
+            "pending": len(pending), "rows": len(rows), "last": max(stamps) if stamps else "", "waitlist": int(waiting),
+            "newest": max(made) if made else "", "today": B.iso(today) if today else ""}
 
 
 @anvil.server.callable(require_user=True)
@@ -931,7 +1070,8 @@ def get_day_stamp(rid, day=None):
     except ValueError:
         d = B.local_now(r).date()
     from . import Waitlist
-    return _stamp(list(app_tables.reservations.search(restaurant=r, date=d)), _pending(r) + _cancel_requests(r), Waitlist.count(r, d))
+    return _stamp(list(app_tables.reservations.search(restaurant=r, date=d)), _pending(r) + _cancel_requests(r), Waitlist.count(r, d),
+                  B.local_now(r).date())
 
 
 @anvil.server.callable(require_user=True)
@@ -952,14 +1092,15 @@ def get_upcoming(rid, days=30):
 
 @anvil.server.callable(require_user=True)
 def quick_walk_in(rid, party):
-    """One tap at the host stand: a party that just walked in is seated now, at the best free table (or without a
-    table when none fits; the editor can fix that later). Staff can do this."""
+    """One tap at the host stand: a party that just walked in is seated now, at the best free table, or at free tables
+    pushed together (the reply's `plan` says which), or without a table when none fits (the editor can fix that later).
+    It never moves another guest's booking: nobody is there to agree to that in one tap. Staff can do this."""
     r = _rest(rid)
     now = B.local_now(r)
     step = max(5, B.setting(r, "slot_min"))
     party = _int(party, 1, 200, 2)
     data = {"date": now.date().isoformat(), "time": B.hm((now.hour * 60 + now.minute) // step * step), "party": party,
-            "name": "Walk-in", "source": "walk_in", "status": "seated", "tables": "auto", "force": True}
+            "name": "Walk-in", "source": "walk_in", "status": "seated", "tables": "auto", "force": True, "no_moves": True}
     out = _save_reservation(r, data)
     if out.get("ok"):
         res = app_tables.reservations.get_by_id(out["id"])
@@ -1037,14 +1178,16 @@ def _save_reservation(r, data):
     plan = None
     if chosen in (None, "auto", []):
         unit, plan = B.seat_party(ctx, d, t, party, dur, exclude=res)
+        if plan is not None and plan.get("moves") and data.get("no_moves"):
+            plan = None  # the one-tap walk-in: pushing free tables together is fine, moving someone else is not
         if unit is None and plan is None:
             if not force:
                 return {"ok": False, "conflict": True, "error": "No free table fits %d guests at %s, and no free tables can be pushed together." % (party, B.hm(t))}
             ids = []
-        elif unit is None:
-            ids = plan["ids"]
-        else:
+        elif unit is not None:
             ids = unit["ids"]
+        else:
+            ids = plan["ids"] if plan is not None else []
     else:
         valid = {x.get_id() for x in ctx.tables}
         ids = [i for i in chosen if i in valid]
@@ -1070,6 +1213,8 @@ def _save_reservation(r, data):
             return {"ok": False, "error": err}
     if plan is not None and plan["text"] not in fields["staff_note"]:
         fields["staff_note"] = (plan["text"] + " " + fields["staff_note"]).strip()[:1000]
+    old_plan = B.plan_of(res) if res is not None else None
+    same_seat = res is not None and not moved and int(res["party"] or 0) == party and set(res["tables"] or []) == set(ids)
     if res is None:
         if data.get("language") in B.LANGS:  # e.g. booked from the waitlist: the confirmation goes out in the guest's language
             fields["language"] = data["language"]
@@ -1083,13 +1228,17 @@ def _save_reservation(r, data):
                       (" Moved to %s %s." % (d.isoformat(), B.hm(t)) if moved else ""), kind="moved" if moved else None)
     if plan is not None:
         B.save_plan(res, plan)
+    elif old_plan is not None and not same_seat:
+        B.save_plan(res, None)  # staff gave it another time, size or table: the old plan's move must not run on approval
     return {"ok": True, "id": res.get_id(), "warnings": warnings, "plan": plan["text"] if plan else ""}
 
 
 @anvil.server.callable(require_user=True)
 def save_reservation(rid, data):
     r = _rest(rid)
-    out = _save_reservation(r, dict(data or {}))
+    data = dict(data or {})
+    prior = _child(app_tables.reservations, r, data["id"])["status"] if data.get("id") else None
+    out = _save_reservation(r, data)
     if out.get("ok"):
         if data.get("waitlist_id"):  # booked from Reservations -> Waitlist: the entry leaves the list
             from . import Waitlist
@@ -1098,21 +1247,31 @@ def save_reservation(rid, data):
             try:
                 from . import Notify
                 out["emailed"] = Notify.reservation_event(app_tables.reservations.get_by_id(out["id"]),
-                                                          "changed" if data.get("id") else "created")
+                                                          "changed" if data.get("id") else "created", before=prior)
             except Exception as e:
                 print("notify failed:", e)
-        out["day"] = get_day(rid, data.get("date"))
+        # the day the page is showing (a booking for another day must not switch the host stand's screen)
+        out["day"] = get_day(rid, data.get("view_day") or data.get("date"))
+        out["date"] = data.get("date")
     return out
 
 
 @anvil.server.callable(require_user=True)
-def set_status(rid, res_id, status, day=None):
-    """Approve (confirmed), decline, cancel or reopen a reservation."""
+def set_status(rid, res_id, status, day=None, expect=None):
+    """Approve (confirmed), decline, cancel, seat, finish or reopen a reservation. expect = the status the screen showed:
+    when someone else (the guest, another tablet) changed the booking meanwhile nothing is done and the reply says
+    `stale`. day=False leaves the day's data out of the reply (Today loads its own)."""
     r = _rest(rid)
     if status not in B.STATUSES:
         return {"ok": False, "error": "Unknown status."}
     res = _child(app_tables.reservations, r, res_id)
     before = res["status"]
+
+    def reply(**more):
+        return dict({"ok": True, "day": None if day is False else get_day(rid, day or B.iso(res["date"])), "alerts": get_alerts()}, **more)
+
+    if before == status or (expect and before != expect):
+        return reply(stale=before != status, status=before)  # no second history line, no second email
     plan = B.plan_of(res)
     if before == "pending" and status == "confirmed" and plan and plan.get("moves"):
         err = B.apply_moves(B.Ctx(r), plan)  # approving does the move the plan needs
@@ -1131,13 +1290,17 @@ def set_status(rid, res_id, status, day=None):
     res.update(status=status, updated=B.now_utc(), review_reason="" if status != "pending" else res["review_reason"])
     words = {"confirmed": "Approved" if before == "pending" else "Confirmed", "declined": "Declined", "cancelled": "Cancelled",
              "pending": "Marked as pending", "seated": "Seated", "done": "Marked as finished", "no_show": "Marked as a no-show"}
-    B.add_history(res, "staff", "%s by staff." % words[status])
-    try:
-        from . import Notify
-        Notify.reservation_event(res, status, before=before)
-    except Exception as e:
-        print("notify failed:", e)
-    return {"ok": True, "day": get_day(rid, day or B.iso(res["date"])), "alerts": get_alerts()}
+    reopened = status in B.ACTIVE and before not in B.ACTIVE  # restored: a cancellation request it had is settled
+    B.add_history(res, "staff", "%s by staff." % words[status], kind="cancel_kept" if reopened else None)
+    # undoing Finish or No-show (a wrong tap): the guest is at the table, no "your table is confirmed" email
+    quiet = status == "confirmed" and before in ("seated", "done", "no_show")
+    if not quiet:
+        try:
+            from . import Notify
+            Notify.reservation_event(res, status, before=before)
+        except Exception as e:
+            print("notify failed:", e)
+    return reply()
 
 
 @anvil.server.callable(require_user=True)
@@ -1191,8 +1354,9 @@ def get_team(rid):
 
 @anvil.server.callable(require_user=True)
 def invite_member(rid, email, role="staff"):
-    """Give someone access by email. They see the restaurant when they sign in with that address.
-    Owners and managers can invite; staff (waiters, hosts) get the floor only: Today, Reservations, Guests."""
+    """Give someone access by email. They join with the link in the invitation email (#join/..., Accounts.claim_invite);
+    a Google or confirmed account with that address sees the restaurant straight away. Inviting an address that
+    hasn't joined yet sends the invitation again. Owners and managers can invite; staff (waiters, hosts) get the floor only: Today, Reservations, Guests."""
     r = _rest(rid, "manager")
     email = str(email or "").strip().lower()
     if not EMAIL_RE.match(email):
@@ -1201,19 +1365,27 @@ def invite_member(rid, email, role="staff"):
         return {"ok": False, "error": "Pick a role."}
     if r["owner"] and (r["owner"]["email"] or "").lower() == email:
         return {"ok": False, "error": "That's the owner's address."}
+    from . import AdminAccess, common as C
     team = list(app_tables.members.search(restaurant=r))
-    if any((m["email"] or "") == email for m in team):
+    m = next((x for x in team if (x["email"] or "") == email), None)
+    if m is not None and m["user"] is not None:
         return {"ok": False, "error": "%s already has access." % email}
-    if len(team) >= 100:
-        return {"ok": False, "error": "A restaurant can have up to 100 team members."}
-    user = app_tables.users.get(email=email)
-    app_tables.members.add_row(restaurant=r, email=email, user=user, role=role, invited_by=_user(), created=B.now_utc())
+    resent = m is not None  # still waiting for them: the same invitation goes out again (its link stays the same)
+    if m is None:
+        if len(team) >= 100:
+            return {"ok": False, "error": "A restaurant can have up to 100 team members."}
+        user = app_tables.users.get(email=email)
+        if not AdminAccess.verified(user):  # nobody has proven that account's address: they join with the emailed link
+            user = None
+        m = app_tables.members.add_row(restaurant=r, email=email, user=user, role=role, invited_by=_user(), created=B.now_utc())
+    elif m["role"] != role:
+        m["role"] = role
     try:
         from . import Notify
-        Notify.invite(r, email, role, _user())
+        Notify.invite(r, email, role, _user(), C.invite_link(m))
     except Exception as e:
         print("invite email failed:", e)
-    return {"ok": True, "team": _team(r)}
+    return {"ok": True, "team": _team(r), "resent": resent}
 
 
 @anvil.server.callable(require_user=True)

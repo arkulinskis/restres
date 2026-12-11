@@ -161,32 +161,34 @@ def join_waitlist(slug, data):
     if T is None:
         return {"ok": False, "error": "The waitlist isn't open yet. Please call the restaurant."}
     if r["accepting"] is False:
-        return {"ok": False, "error": "Online booking is closed right now. Please call us."}
+        return P.fail("closed")
     if data.get("website"):  # the honeypot
         return {"ok": False, "error": "Something went wrong. Please try again."}
     if C.rate_limited("waitlist", 6, 3600):
-        return {"ok": False, "error": "Too many requests. Please try again later, or call us."}
+        return P.fail("busy")
     try:
         d = B.parse_date(data.get("date"))
     except ValueError:
-        return {"ok": False, "error": "Pick a date."}
+        return P.fail("pick")
     party = P._party(data, r)
     if party is None:
-        return {"ok": False, "error": "Pick the number of guests."}
+        return P.fail("party")
     ctx = B.Ctx(r)
     earliest, last = B.booking_window(ctx)
     if d < earliest.date() or d > last:
-        return {"ok": False, "error": "Pick a day you can book online."}
+        return P.fail("pick")
     if not B.day_hours(ctx, d)[0]:
-        return {"ok": False, "error": "The restaurant is closed on that day."}
-    win = data.get("window") if data.get("window") in WINDOWS else "any"
+        return {"ok": False, "error": "The restaurant is closed on that day.", "code": "closedday"}
+    win = str(data.get("window") or "any")
+    win = win if win in WINDOWS else "any"
     a, b = WINDOWS[win]
     if not [t for t in B.start_times(ctx, d) if a <= t < b]:
-        return {"ok": False, "error": {"lunch": "There's no lunch service that day.",
-                                       "dinner": "There's no dinner service that day."}.get(win, "The restaurant is closed on that day.")}
+        return {"ok": False, "code": {"lunch": "nolunch", "dinner": "nodinner"}.get(win, "closedday"),
+                "error": {"lunch": "There's no lunch service that day.",
+                          "dinner": "There's no dinner service that day."}.get(win, "The restaurant is closed on that day.")}
     guest, err = P._clean_guest(data, r, need_consent=False)
     if err or guest is None:
-        return {"ok": False, "error": err or "Please check your details."}
+        return P.fail(err or "name")
     lang = B.pick_language(r, data.get("language"))
     if not data.get("pp_consent"):  # the same "By booking, you accept..." line as the booking form (GuestNews)
         return {"ok": False, "error": GuestNews.t(lang)["need"]}

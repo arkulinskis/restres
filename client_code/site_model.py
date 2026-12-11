@@ -5,6 +5,7 @@ import copy
 SOCIAL = [("facebook", "Facebook"), ("instagram", "Instagram"), ("tripadvisor", "Tripadvisor"), ("google", "Google reviews"),
           ("tiktok", "TikTok"), ("youtube", "YouTube")]
 LANG_NAMES = {"en": "English", "fr": "Français", "lv": "Latviešu"}
+SHARED = ("name", "address", "phone", "email")  # the restaurant's details that the Settings page edits too
 
 
 class Model:
@@ -17,14 +18,23 @@ class Model:
     def load(self, data):
         self.D = data
         s = data["site"]
+        # F["restaurant"] holds only the details changed on THIS page: name, address, phone and email are shared with
+        # Settings, so the untouched ones are read from the live values (get) and never sent back as an old copy.
         self.F = copy.deepcopy({"path": s["path"], "palette": s["palette"], "accent": s["accent"], "language": s["language"],
-                                "content": s["content"], "restaurant": s["restaurant"]})
-        self.F["restaurant"].pop("slug", None)
+                                "content": s["content"], "restaurant": {}})
         if data.get("draft"):  # typed since the last "Publish changes"
-            self.F.update(copy.deepcopy(dict(data["draft"])))
+            draft = copy.deepcopy(dict(data["draft"]))
+            rest = dict(draft.pop("restaurant", None) or {})
+            self.F.update(draft)
+            live = s["restaurant"]
+            self.F["restaurant"] = {k: v for k, v in rest.items() if k in SHARED and (v or "") != (live.get(k) or "")}
         self.dirty = False
 
     def get(self, path, default=None):
+        if path.startswith("restaurant."):
+            k, rest = path.split(".", 1)[1], self.F.get("restaurant") or {}
+            v = rest[k] if k in rest else self.D["site"]["restaurant"].get(k)
+            return default if v is None else v
         o = self.F
         for k in path.split("."):
             if isinstance(o, list):
@@ -134,8 +144,8 @@ def sections(m):
                     {"type": "show", "key": "events", "label": "public events"}, {"type": "text", "path": "content.events_heading", "label": "Events heading"},
                     {"type": "info", "text": "%s on today · %s coming up%s" % (plural(c["specials"], "special"), plural(c["events"], "public event"),
                                                                             " · photo of the day posted" if c["post"] else ""), "go": "today", "go_label": "Today"}]},
-        {"id": "location", "title": "Location & hours", "toggle": "location", "ok": bool(F["restaurant"].get("address")),
-         "sum": "" if F["restaurant"].get("address") else "Add your address",
+        {"id": "location", "title": "Location & hours", "toggle": "location", "ok": bool(m.get("restaurant.address")),
+         "sum": "" if m.get("restaurant.address") else "Add your address",
          "fields": [{"type": "show", "key": "location", "label": "the location and hours"},
                     {"type": "text", "path": "restaurant.address", "label": "Address", "ph": "12 rue Saint-Paul, Montréal"},
                     {"type": "text", "path": "content.location.heading", "label": "Heading", "ph": "Old Montréal"},
@@ -155,7 +165,7 @@ def sections(m):
         {"id": "highlights", "title": "Highlights", "toggle": "highlights", "ok": bool(con.get("highlights")), "sum": str(len(con.get("highlights") or [])) or "",
          "fields": [{"type": "show", "key": "highlights", "label": "highlights"},
                     {"type": "text", "path": "content.highlights_heading", "label": "Heading", "ph": "Why guests love us"}, {"type": "list", "list": "highlights"}]},
-        {"id": "contact", "title": "Contact & social links", "toggle": "contact", "ok": bool(F["restaurant"].get("phone") or F["restaurant"].get("email")),
+        {"id": "contact", "title": "Contact & social links", "toggle": "contact", "ok": bool(m.get("restaurant.phone") or m.get("restaurant.email")),
          "fields": [{"type": "show", "key": "contact", "label": "contact details"}, {"type": "text", "path": "restaurant.phone", "label": "Phone"},
                     {"type": "text", "path": "restaurant.email", "label": "Email"},
                     {"type": "check", "path": "content.contact.whatsapp", "label": "Guests can message this number on WhatsApp"}]

@@ -18,6 +18,8 @@ class GuestCard(GuestCardTemplate):
     def _show(self, r):
         if not r or not r.get("ok"):
             self.title_label.text = (r or {}).get("error") or "Guest not found"
+            self.tags = []
+            self.save_button.visible = False
             return
         g = r["guest"]
         self.g, self.all_tags, self.can_edit = g, r["tags"], r["can_edit"]

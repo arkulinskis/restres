@@ -45,7 +45,8 @@ class Elements(ElementsTemplate):
 
     # ---------------------------------------------------------------- the code blocks
     def _codes(self):
-        o, slug, name = self.origin, self.slug, self.name
+        o, slug = self.origin, self.slug
+        name = (self.name or "").replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")  # it goes into an HTML attribute
         book, menu = pp.book_url(slug), pp.menu_url(slug)
         c = self.D.get("counts") or {}
         self.booking_panel.items = [
@@ -85,7 +86,7 @@ class Elements(ElementsTemplate):
 
     # ---------------------------------------------------------------- the Reserve button
     def _button_src(self):
-        q = "r=%s" % self.slug
+        q = "r=%s&button=show" % self.slug  # always draw the button, also on a page that has its own booking links
         for k, default in (("style", "ink"), ("shape", "pill"), ("size", "md")):
             if self.opts[k] != default:
                 q += "&%s=%s" % (k, self.opts[k])

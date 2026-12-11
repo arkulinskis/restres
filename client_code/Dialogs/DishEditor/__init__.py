@@ -40,10 +40,15 @@ class DishEditor(DishEditorTemplate):
 
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
-        self._done(anvil.server.call("save_item", self.rid, {
-            "id": (self.dish or {}).get("id"), "section_id": self.section_drop.selected_value, "name": self.name_box.text or "",
-            "price": self.price_box.text or "", "description": self.desc_box.text or "", "tags": self.picked,
-            "available": bool(self.available_box.checked)}))
+        self.save_button.enabled = False  # a second click while this is on its way would add the dish twice
+        try:
+            r = anvil.server.call("save_item", self.rid, {
+                "id": (self.dish or {}).get("id"), "section_id": self.section_drop.selected_value, "name": self.name_box.text or "",
+                "price": self.price_box.text or "", "description": self.desc_box.text or "", "tags": self.picked,
+                "available": bool(self.available_box.checked)})
+        finally:
+            self.save_button.enabled = True
+        self._done(r)
 
     @handle("delete_button", "click")
     def delete_button_click(self, **event_args):

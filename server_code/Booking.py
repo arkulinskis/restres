@@ -142,7 +142,7 @@ RULES = {
     "auto_seats": (None, 0, 2000),        # auto-confirm until this many seats are taken at a time (None: old auto_threshold %)
     "cancel_notice_h": (24, 0, 336),      # guests are asked to cancel at least this many hours ahead (0 = no notice)
     "cancel_review_h": (48, 0, 336),      # a guest's cancellation this close to the visit waits for staff to process it
-    "cancel_review_party": (8, 1, 100),   # cancellations of parties this big always wait for staff
+    "cancel_review_party": (8, 0, 100),   # cancellations of parties this big always wait for staff (0 = off)
 }
 
 
@@ -172,12 +172,18 @@ def local_now(r):
 
 
 def valid_timezone(name):
+    """A real time zone name? An invented one would quietly run the restaurant on UTC (local_now's fallback)."""
+    shaped = bool(re.match(r"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+)*$", name or ""))
     try:
         from zoneinfo import ZoneInfo
-        ZoneInfo(name)
-        return True
+        ZoneInfo("Europe/Riga")
     except Exception:
-        return bool(re.match(r"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+)*$", name or ""))
+        return shaped  # this machine has no zone list at all: the name's shape is all there is to check
+    try:
+        ZoneInfo(name)
+        return shaped
+    except Exception:
+        return False
 
 
 def new_token():
@@ -193,12 +199,23 @@ def slugify(text):
     return s[:40].strip("-") or "restaurant"
 
 
+RESERVED_SLUGS = ("maison-lumiere",)  # the demo restaurant's address (DemoData.SLUG): the landing page links to it
+
+
+def slug_reserved(slug, r=None):
+    """True when this booking address (or website path) is kept for the demo restaurant and r is not the demo."""
+    if slug not in RESERVED_SLUGS:
+        return False
+    owner = r["owner"] if r is not None else None
+    return not (owner is not None and owner["is_demo"])
+
+
 def unique_slug(base, exclude=None):
     base = slugify(base)
     slug, n = base, 2
     while True:
         hit = app_tables.restaurants.get(slug=slug)
-        if hit is None or hit == exclude:
+        if (hit is None or hit == exclude) and not slug_reserved(slug, exclude):
             return slug
         slug = "%s-%d" % (base, n)
         n += 1
@@ -461,10 +478,10 @@ def blocked(ctx, d, t, dur):
     return any(e["blocks"] and int(e["start_min"] or 0) < t + dur and t < int(e["end_min"] or 0) for e in events_on(ctx, d))
 
 
-def _event_units(ctx, ev):
-    removed = set(ev["removed"] or [])
+def _event_units(ctx, ev, standard=None):
+    removed = set(_part(ev, "removed") or [])
     used, units = set(), []
-    for g in ev["groups"] or []:
+    for g in _part(ev, "groups") or []:
         ids = [i for i in (g.get("tables") or []) if i in ctx.by_id and i not in removed and i not in used]
         if len(ids) < 2:
             continue
@@ -473,6 +490,10 @@ def _event_units(ctx, ev):
         units.append({"ids": ids, "join_id": None, "seats": int(g.get("seats") or sum(int(x["seats"] or 0) for x in rows)),
                       "min": max(1, min(int(x["min_party"] or 1) for x in rows)),
                       "label": g.get("label") or " + ".join(x["name"] for x in rows)})
+    for u in standard or []:  # the standard joins of that hour that this set-up leaves alone stay joined
+        if u["join_id"] and not (set(u["ids"]) & (removed | used)):
+            used |= set(u["ids"])
+            units.append(u)
     for tb in ctx.tables:
         if tb.get_id() not in used and tb.get_id() not in removed:
             units.append({"ids": [tb.get_id()], "join_id": None, "seats": int(tb["seats"] or 0),
@@ -485,11 +506,14 @@ def units_at(ctx, d, t):
     """The bookable units at minute t of date d: each active join, then every table not in one.
     A join is active when its hours include the hour of t and its days include d's weekday
     (no days = every day). A table can only be in one active join; the older join wins.
-    During an event with its own room set-up, that set-up's groups and removed tables apply instead."""
+    During an event with its own room set-up, that set-up's groups and removed tables apply instead.
+    A special day's or period's room changes the standard layout only where it says so: the joins of that hour whose
+    tables it neither removes nor puts in a group of its own stay (or one moved table would un-join the whole room)."""
     ev = setup_at(ctx, d, int(t))
-    if ev is not None:
-        return _event_units(ctx, ev)
-    return standard_units(ctx, d.weekday(), min(int(t) // 60, 23))
+    standard = standard_units(ctx, d.weekday(), min(int(t) // 60, 23))
+    if ev is None:
+        return standard
+    return _event_units(ctx, ev, standard if isinstance(ev, dict) else None)
 
 
 def standard_units(ctx, wd, hour):
@@ -523,11 +547,15 @@ def busy_ids(ctx, d, t, dur, exclude=None, also=None):
     """Table ids held by reservations that overlap [t, t+dur) on date d (leaving out `exclude` and the rows in `also`)."""
     out = set()
     skip = [x for x in ([exclude] + list(also or [])) if x is not None]
+    now = local_now(ctx.r)
+    clock = now.hour * 60 + now.minute + 1 if d == now.date() else None
     for x in ctx.reservations(d):
         if any(x == y for y in skip):
             continue
         s = int(x["start_min"] or 0)
         e = s + int(x["duration"] or 0)
+        if clock is not None and x["status"] == "seated":
+            e = max(e, clock)  # still at the table past the booked time (nobody tapped Finish): it isn't free right now
         if s < t + dur and t < e:
             out |= set(x["tables"] or [])
     return out
@@ -604,7 +632,8 @@ def cancel_needs_staff(res):
     """Does a guest's cancellation wait for staff to process it? "big" (a large party, always), "soon" (inside the
     restaurant's cancel_review_h before the visit) or None (cancelled straight away)."""
     r = res["restaurant"]
-    if int(res["party"] or 0) >= rule(r, "cancel_review_party"):
+    big = rule(r, "cancel_review_party")
+    if big and int(res["party"] or 0) >= big:
         return "big"
     h = rule(r, "cancel_review_h")
     if h and res["date"] is not None:
@@ -750,6 +779,13 @@ def seat_party(ctx, d, t, party, dur, exclude=None):
 def apply_moves(ctx, plan, who="staff"):
     """Carry out a plan's moves (the other bookings change table). Returns an error text, or None when done.
     A move whose destination got taken meanwhile looks for another free table for that booking."""
+    for m in (plan or {}).get("moves") or []:  # first: a guest who sat down since the plan was made is never moved
+        try:
+            x = app_tables.reservations.get_by_id(m["res"])
+        except Exception:
+            x = None
+        if x is not None and x["restaurant"] == ctx.r and x["status"] == "seated" and set(x["tables"] or []) == set(m["from"]):
+            return "%s is already seated at %s. Change the bookings by hand." % (x["name"] or "A guest", _names(ctx, m["from"]))
     for m in (plan or {}).get("moves") or []:
         try:
             x = app_tables.reservations.get_by_id(m["res"])
@@ -804,7 +840,7 @@ def start_times(ctx, d):
     out = []
     for o, c in day_hours(ctx, d)[0]:
         t = o
-        while t <= c - last:
+        while t <= c - last and t < c:  # never a table AT closing time (last booking 0), never "24:00"
             if not blocked(ctx, d, t, dur):
                 out.append(t)
             t += step

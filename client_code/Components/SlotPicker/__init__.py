@@ -16,7 +16,8 @@ class SlotPicker(SlotPickerTemplate):
     def __init__(self, **properties):
         self.slug, self.token, self.days, self.today, self.max_party = "", None, [], None, 8
         self.party, self.date, self.time, self.review = 2, None, None, False
-        self.waitlist = False  # the booking form sets it when the restaurant has the waitlist (Waitlist.available)
+        self.kept = None  # the guest's own (date, time, party) on their reservation page: see setup(keep=True)
+        self.has_waitlist = False  # the booking form sets it when the restaurant has the waitlist (Waitlist.available)
         self.special = None  # the special menu at the chosen time (Booking.special_view), or None
         self.special_ok = True  # no special menu, or the guest ticked "I understand"
         self.known_special = None  # the guest's own booking already agreed to this special menu (its id)
@@ -33,15 +34,18 @@ class SlotPicker(SlotPickerTemplate):
         self.days_panel.add_event_handler("x-day", self._day)
         self.alt_panel.add_event_handler("x-chip", self._alt)
 
-    def setup(self, slug, days, today=None, max_party=8, party=2, date=None, time=None, token=None, known_special=None):
+    def setup(self, slug, days, today=None, max_party=8, party=2, date=None, time=None, token=None, known_special=None,
+              keep=False):
         """days = [{date, open, special?}] from the server; token = the guest's own booking (left out of the availability);
-        known_special = the id of the special menu that booking already agreed to."""
+        known_special = the id of the special menu that booking already agreed to; keep = the guest's own date, time and
+        party stay chosen even when that time is no longer offered online (they may only be correcting their phone)."""
         self.slug, self.days, self.today, self.max_party, self.token = slug, days, today, max_party or 8, token
+        self.kept = (date, time, party or 2) if keep and date and time else None
         self.known_special = known_special
         self.open = {d["date"]: d["open"] for d in days}
         self.sp_days = {d["date"] for d in days if d.get("special")}
         self.party, self.time = party or 2, time
-        self.date = date if date in self.open else None
+        self.date = date if (date in self.open or self.kept) else None
         if not self.date:
             first = [d["date"] for d in days if d["open"]]
             self.date = first[0] if first else None
@@ -97,10 +101,14 @@ class SlotPicker(SlotPickerTemplate):
             any_open = any(s["state"] == "open" for s in r["slots"])
             walk = any(s["state"] == "walk_in" for s in r["slots"])
             rev = any(s.get("review") and s["state"] == "open" for s in r["slots"])
-            if not any_open:
+            own = self.kept is not None and self.kept[0] == self.date and self.kept[2] == self.party
+            if not any_open and not own:
                 msg = T("noTimes", n=self.party)
             items: list = []
             slots: list = list(r.get("slots") or [])
+            if own and not any(s["time"] == self.kept[1] and s["state"] == "open" for s in slots):
+                # the guest's own time, though it is no longer offered online: it stays theirs until they pick another
+                items.append({"label": self.kept[1], "value": self.kept[1], "on": self.time == self.kept[1]})
             for s in slots:
                 if s["state"] == "open":
                     items.append({"label": s["time"] + (" •" if s.get("review") else ""), "value": s["time"], "on": self.time == s["time"],
@@ -166,7 +174,7 @@ class SlotPicker(SlotPickerTemplate):
         self.alt_label.text = T("altDays")
         self.alt_panel.items = [{"label": window.PP.fmtShort(a["date"]), "value": a["date"], "group": "alt",
                                  "aria": pp.fmt_date(a["date"])} for a in alts]
-        self.wait_box.visible = bool(self.waitlist) and bool(slots)
+        self.wait_box.visible = bool(self.has_waitlist) and bool(slots)
         self.wait_q.visible = any_open
         self.wait_q.text = T("waitNone")
         self.wait_button.text = T("waitJoin")
@@ -177,17 +185,21 @@ class SlotPicker(SlotPickerTemplate):
         self._draw()
         if not self.date:
             return
+        asked = (self.date, self.party)
         try:
             r: dict = anvil.server.call("get_slots", self.slug, self.date, self.party, self.token)
         except Exception as e:
             r = {"ok": False, "error": str(e)}
+        if (self.date, self.party) != asked:
+            return  # the guest tapped another day or party meanwhile: that newer answer is the one to show
         if not r or r.get("ok") is False:
             self.error = str((r or {}).get("error") or "Could not load times.")
         else:
             self.slots = r
             slots: list = list(r.get("slots") or [])
             still = [s for s in slots if s["time"] == self.time and s["state"] == "open"]
-            self.time = self.time if still else None
+            own = self.kept is not None and self.kept == (self.date, self.time, self.party)
+            self.time = self.time if (still or own) else None
             self.review = bool(still and still[0].get("review"))
         self._draw()
         self.raise_event("change")

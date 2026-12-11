@@ -35,8 +35,12 @@ class PostPhoto(PostPhotoTemplate):
 
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
-        r = anvil.server.call("post_photo", self.rid, {"photo": self.photo["key"] if self.photo else None, "text": self.text_box.text or "",
-                                                       "add_to_gallery": bool(self.gallery_box.checked)})
+        self.save_button.enabled = False  # a double tap would post it twice
+        try:
+            r = anvil.server.call("post_photo", self.rid, {"photo": self.photo["key"] if self.photo else None, "text": self.text_box.text or "",
+                                                           "add_to_gallery": bool(self.gallery_box.checked)})
+        finally:
+            self.save_button.enabled = True
         if r and r.get("ok") is False:
             self.message.visible, self.message.text = True, r.get("error") or "Could not post."
             return

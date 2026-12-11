@@ -28,7 +28,7 @@ class Reminders(RemindersTemplate):
 
     def _load(self):
         try:
-            r = anvil.server.call_s("get_reminders", self.rid, self.day)
+            r: dict = anvil.server.call_s("get_reminders", self.rid, self.day)
         except Exception:
             r = {"ok": False, "error": "The list didn't load. Check the connection and try again."}
         self.loading_label.visible = False

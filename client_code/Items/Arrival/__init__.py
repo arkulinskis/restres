@@ -31,4 +31,5 @@ class Arrival(ArrivalTemplate):
     @handle("act_button", "click")
     def act_button_click(self, **event_args):
         if self._next:
+            self.act_button.enabled = False  # one tap: the list redraws with the next step when the server answered
             self.parent.raise_event("x-status", res=self.item, status=self._next)

@@ -34,7 +34,7 @@ class FillNight(FillNightTemplate):
 
     def _load(self):
         try:
-            k = anvil.server.call_s("get_fill_kit", self.rid, self.date)
+            k: dict = anvil.server.call_s("get_fill_kit", self.rid, self.date)
         except Exception:
             k = {"ok": False, "error": "The share kit didn't load. Check the connection and try again."}
         if not k or not k.get("ok"):

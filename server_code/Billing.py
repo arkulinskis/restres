@@ -110,20 +110,42 @@ def price_text():
 
 # ---------------------------------------------------------------- who has a plan
 def _customers(email):
-    return (api("GET", "customers", {"email": email, "limit": 10}) or {}).get("data") or []
+    """Stripe's customers with this email. Stripe's filter is case-sensitive, so the lower-case spelling is asked too
+    (an old customer saved as Owner@Bistro.lv must not be asked to pay again)."""
+    out, seen = [], set()
+    for e in dict.fromkeys([email or "", (email or "").lower()]):
+        if not e:
+            continue
+        for c in (api("GET", "customers", {"email": e, "limit": 10}) or {}).get("data") or []:
+            if c["id"] not in seen:
+                seen.add(c["id"])
+                out.append(c)
+    return out
 
 
-def subscription(email):
-    """The first live subscription of this email to the plan (or an old plan): {"status", "customer"} or None."""
+def proven(u):
+    """The account's email is really theirs (Google sign-in or a confirmed email). Sign-up doesn't confirm addresses, so
+    without this anyone could sign up with a subscriber's address and get their plan and their Stripe billing page."""
+    from . import AdminAccess
+    return AdminAccess.verified(u)
+
+
+def subscription(u):
+    """The first live subscription of this person to the plan (or an old plan): {"status", "customer"} or None.
+    A proven email is matched by address (old PlanPlate licences keep working). An unproven one only counts for a
+    subscription this very account bought (start_checkout writes the account's id on it: metadata planplate_user)."""
     products = set(OLD_PRODUCTS)
     try:
         products.add(price()["product"])
     except Exception:
         pass
-    for c in _customers(email):
+    trusted, uid = proven(u), u.get_id()
+    for c in _customers(u["email"]):
         subs = (api("GET", "subscriptions", {"customer": c["id"], "status": "all", "limit": 20}) or {}).get("data") or []
         for s in subs:
             if s.get("status") not in LIVE:
+                continue
+            if not trusted and (s.get("metadata") or {}).get("planplate_user") != uid:
                 continue
             for item in ((s.get("items") or {}).get("data") or []):
                 prod = (item.get("price") or {}).get("product")
@@ -147,8 +169,8 @@ def plan(u, fresh=False):
     if not fresh and cache and cache.get("email") == u["email"] and time.time() - cache["at"] < CACHE_S:
         return cache["plan"]
     try:
-        s = subscription(u["email"])
-        out = {"active": True, "why": "subscription", "status": s["status"]} if s else {"active": False, "why": "none"}
+        s = subscription(u)
+        out ={"active": True, "why": "subscription", "status": s["status"]} if s else {"active": False, "why": "none"}
     except Exception as e:
         print("plan check failed:", e)
         return {"active": True, "why": "error"}  # Stripe unreachable: don't lock anyone out
@@ -186,14 +208,18 @@ def start_checkout():
         return C.fail("Sign in first.")
     if not is_on():
         return C.fail("Billing isn't set up yet.")
-    if plan(u, fresh=True)["active"]:
+    p = plan(u, fresh=True)
+    if p["why"] == "error":  # plan() says "active" then, so nobody is locked out; but we can't sell a plan either
+        return C.fail("Stripe can't be reached right now. Try again in a minute.")
+    if p["active"]:
         return C.fail("You already have a plan.")
     origin = anvil.server.get_app_origin()
     data: dict = {"mode": "subscription", "line_items": [{"price": _price_id(), "quantity": 1}],
                   "success_url": origin + "/#dashboard/paid", "cancel_url": origin + "/#dashboard",
-                  "client_reference_id": u.get_id(), "allow_promotion_codes": True}
+                  "client_reference_id": u.get_id(), "allow_promotion_codes": True,
+                  "subscription_data": {"metadata": {"planplate_user": u.get_id()}}}  # see subscription()
     try:
-        found = _customers(u["email"])
+        found = _customers(u["email"]) if proven(u) else []  # an unproven address never touches someone's Stripe customer
         if found:
             data["customer"] = found[0]["id"]
         else:
@@ -214,10 +240,13 @@ def billing_portal():
     if not is_on():
         return C.fail("Billing isn't set up yet.")
     try:
-        found = _customers(u["email"])
-        if not found:
+        # the customer that holds the plan; a proven address may also open an old customer (past invoices)
+        sub = subscription(u)
+        found = _customers(u["email"]) if proven(u) and not sub else []
+        customer = sub["customer"] if sub else (found[0]["id"] if found else None)
+        if not customer:
             return C.fail("There's no subscription under %s yet." % u["email"])
-        s = api("POST", "billing_portal/sessions", {"customer": found[0]["id"], "return_url": anvil.server.get_app_origin() + "/#profile"})
+        s = api("POST", "billing_portal/sessions", {"customer": customer, "return_url": anvil.server.get_app_origin() + "/#profile"})
     except Exception as e:
         return C.fail("Stripe couldn't open your billing page. Try again in a minute. (%s)" % e)
     return C.ok(url=s.get("url"))

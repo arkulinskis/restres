@@ -59,7 +59,11 @@ class SpecialPeriod(SpecialPeriodTemplate):
                 "end": self.end_picker.date.isoformat() if self.end_picker.date else None, "mode": self.mode,
                 "week": {str(d["day"]): [[iv["open"][:5], iv["close"][:5]] for iv in d["ivs"]] for d in days},
                 "menu": self.menu.value()}
-        r = anvil.server.call("save_special_period", self.rid, data, self.D["month"])
+        self.save_button.enabled = self.room_button.enabled = False  # a second click would add the period twice
+        try:
+            r = anvil.server.call("save_special_period", self.rid, data, self.D["month"])
+        finally:
+            self.save_button.enabled = self.room_button.enabled = True
         if r and r.get("ok") is False:
             self.message.visible, self.message.text = True, r.get("error") or "Could not save."
             return

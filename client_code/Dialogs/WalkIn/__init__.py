@@ -13,11 +13,18 @@ class WalkIn(WalkInTemplate):
     def __init__(self, rid, **properties):
         super().__init__(**properties)
         self.rid = rid
+        self._busy = False
         self.sizes_panel.items = [{"label": str(n), "value": n, "aria": state.plural(n, "guest")} for n in range(1, 13)]
         self.sizes_panel.add_event_handler("x-chip", self._pick)
 
     def _pick(self, value, **event_args):
-        r = anvil.server.call("quick_walk_in", self.rid, value)
+        if self._busy:
+            return  # a second tap while the first party is being seated would seat a second one
+        self._busy = True
+        try:
+            r = anvil.server.call("quick_walk_in", self.rid, value)
+        finally:
+            self._busy = False
         if not r or not r.get("ok"):
             self.message.visible = True
             self.message.text = (r or {}).get("error") or "That didn't work. Try “Add a name or a note”."

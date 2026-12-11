@@ -67,7 +67,16 @@ class Shell(ShellTemplate):
         window.document.title = ("(%d) " % n if n else "") + window.document.title.lstrip("(0123456789) ")
 
     def refresh_alerts(self):
-        a = state.call_quiet("get_alerts")
+        try:
+            a = state.call_quiet("get_alerts")
+        except Exception as e:
+            if not router.refused(e):
+                raise
+            # signed out in another tab, or the account was switched off (Admin -> Users): the sign-in page, once,
+            # instead of an error box every minute
+            state.set_me(None)
+            router.show()
+            return
         if a is not None:
             me = state.me()
             if me:

@@ -11,12 +11,13 @@
               <button type="button" data-jump="pp-why" anvil:on-dom:click="self.jump_click">Why PlanPlate</button>
               <button type="button" data-jump="pp-features" anvil:on-dom:click="self.jump_click">Features</button>
               <button type="button" data-jump="pp-guests" anvil:on-dom:click="self.jump_click">For guests</button>
-              <button type="button" data-jump="pp-demo" anvil:on-dom:click="self.jump_click">See a demo</button>
+              <button type="button" anvil:name="demo_jump" data-jump="pp-demo" anvil:on-dom:click="self.jump_click">See a demo</button>
             </nav>
           </div>
           <div class="lp-copy">
             <h1>Reservations, <em>made simple.</em></h1>
             <p>One calm place to run bookings for every restaurant you manage. PlanPlate keeps up with busy evenings, walk-ins and changing hours, so your team can look after the guests in front of them.</p>
+            <p anvil:dom-node="hero_price" hidden></p>
             <button type="button" class="lp-more" data-jump="pp-how" anvil:on-dom:click="self.jump_click">See how it works <i class="ic ic-chevron"></i></button>
           </div>
           <div class="lp-stats"><div><b>30 min</b><span>to set up</span></div><div><b>5 min</b><span>staff training</span></div><div><b>3</b><span>languages</span></div></div>
@@ -54,8 +55,8 @@
           <div class="lp-points">
             <div class="lp-point"><span class="lp-ico"><i class="ic ic-clock"></i></span><div><h3>Ready in about 30 minutes</h3><p>No developer needed. Enter your details and the booking button is ready for your site.</p></div></div>
             <div class="lp-point"><span class="lp-ico"><i class="ic ic-phone"></i></span><div><h3>Run it from your phone</h3><p>Every screen works on a phone or tablet, at the host stand or at home.</p></div></div>
-            <div class="lp-point"><span class="lp-ico"><i class="ic ic-users"></i></span><div><h3>Staff trained in under 10 minutes</h3><p>A handful of buttons covers a full service. Nothing to configure for them.</p></div></div>
-            <div class="lp-point"><span class="lp-ico"><i class="ic ic-link"></i></span><div><h3>Help with the setup</h3><p>We help you put the booking button on your website, free of charge.</p></div></div>
+            <div class="lp-point"><span class="lp-ico"><i class="ic ic-users"></i></span><div><h3>Staff trained in about five minutes</h3><p>A handful of buttons covers a full service. Nothing to configure for them.</p></div></div>
+            <div class="lp-point"><span class="lp-ico"><i class="ic ic-link"></i></span><div><h3>Help with the setup</h3><p>We help you put the booking button on your website, free of charge. <a href="https://prepsto.com/#f/3jhqeaj" target="_blank" rel="noopener" data-prepsto-open>Write to us</a>.</p></div></div>
           </div></div></section>
 
         <section class="lp-sec" id="pp-features"><div class="lp-head">
@@ -82,7 +83,7 @@
           <ul class="lp-ticks">
             <li><i class="ic ic-check"></i><span>Only shows times when you are open and have a table</span></li>
             <li><i class="ic ic-check"></i><span>Confirms on the spot, or tells the guest you will reply shortly</span></li>
-            <li><i class="ic ic-check"></i><span>Sends a private link to change or cancel, and a calendar entry</span></li>
+            <li><i class="ic ic-check"></i><span>Sends a private link to change or cancel, with a button to add the booking to their calendar</span></li>
             <li><i class="ic ic-check"></i><span>Speaks English, French or Latvian</span></li>
           </ul></div>
           <div class="lp-stage"><div class="ui-card lp-mock" aria-hidden="true">
@@ -93,7 +94,7 @@
             <div class="ok"><i class="ic ic-check"></i>Table for 2 on Friday at 19:00 is available</div>
             <span class="ui-btn primary block">Reserve</span></div></div></div></section>
 
-        <section class="lp-sec" id="pp-demo"><div class="lp-demo"><div>
+        <section class="lp-sec" id="pp-demo" anvil:name="demo_sec"><div class="lp-demo"><div>
           <h2>Book a table at <em>Maison Lumière.</em></h2>
           <p class="lp-lede">A made-up bistro run on PlanPlate: try the booking form, read the menu its QR code opens, and visit the website PlanPlate built for it.</p></div>
           <div class="lp-demo-links">

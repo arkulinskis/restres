@@ -70,6 +70,18 @@ class TicketSell(TicketSellTemplate):
 
     @handle("make_button", "click")
     def make_button_click(self, **event_args):
+        # a second tap while the server answers would make the tickets twice for one payment
+        if getattr(self, "_busy", False):
+            return
+        self._busy = True
+        self.make_button.enabled = False
+        try:
+            self._make()
+        finally:
+            self._busy = False
+            self.make_button.enabled = True
+
+    def _make(self):
         self.message.visible = False
         if not self.paid:
             return self._fail("Say how it was paid.")
@@ -129,7 +141,9 @@ class TicketSell(TicketSellTemplate):
         if r.get("state") == "paid":
             return self._show(r["ticket"], r.get("emailed", ""))
         self.pay = {}
-        self._fail("Payment cancelled: nothing was charged.")
+        # still_open: Stripe didn't answer, so its page couldn't be closed and stays payable for up to half an hour
+        self._fail("Nothing was charged, but the payment page couldn't be closed. If the customer still pays on it, the tickets "
+                   "are made and emailed, and you get the invoice." if r.get("still_open") else "Payment cancelled: nothing was charged.")
         self._draw()
 
     @handle("cancel_button", "click")

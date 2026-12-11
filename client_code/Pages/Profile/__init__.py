@@ -71,8 +71,13 @@ class Profile(ProfileTemplate):
             return
         r = state.call("update_profile", name)
         if r:
-            state.set_me(r["me"])
+            me = dict(state.me() or {})  # keep what the reply doesn't carry (the approvals behind the header's bell)
+            me.update(r["me"])
+            state.set_me(me)
             self._show_me()
+            shell = getattr(self, "layout", None)
+            if shell is not None and hasattr(shell, "refresh"):
+                shell.refresh("profile")  # the new name and initials in the header
             state.toast("Saved", "ok")
 
     @handle("reset_button", "click")

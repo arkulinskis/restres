@@ -268,7 +268,7 @@ TEXTS = {'en': {'at': 'at',
         'st_confirmed': 'Jūsu galdiņš ir apstiprināts.',
         'st_declined': 'Diemžēl restorāns nevarēja pieņemt šo pieprasījumu. Lūdzu, piezvaniet vai izvēlieties citu laiku.',
         'st_done': 'Paldies par apmeklējumu.',
-        'st_no_show': 'Mēs jūs negaidījām šajā rezervācijā.',
+        'st_no_show': 'Mēs jūs nesagaidījām šajā rezervācijā.',
         'st_pending': 'Restorāns drīz apstiprinās jūsu pieprasījumu.',
         'st_seated': 'Labu apetīti!',
         'submit': 'Rezervēt',
@@ -324,7 +324,19 @@ def T(key, **values):
     t = TEXTS.get(_cur["lang"], TEXTS["en"]).get(key) or TEXTS["en"].get(key) or key
     for k, v in values.items():
         t = t.replace("{" + k + "}", str(v))
+    if str(values.get("h")) == "1":  # a notice of one hour
+        t = t.replace("1 hours", "1 hour").replace("1 heures", "1 heure").replace("1 stundas", "1 stundu")
     return t
+
+
+def err(reply, fallback="Something went wrong."):
+    """A server reply's error in the guest's language: the server sends a code (Public.ERR) with its English text;
+    codes this page knows are shown translated, anything else as the server wrote it."""
+    reply = reply or {}
+    key = "err_" + str(reply.get("code") or "")
+    if key in TEXTS["en"]:
+        return T(key)
+    return str(reply.get("error") or fallback)
 
 
 # cancellation notice and cancellation requests (Settings -> Cancellations; Public.cancel_reservation)
@@ -346,4 +358,49 @@ _CANCEL = {
            "cxLate": "Tas ir mazāk nekā {h} stundas pirms apmeklējuma, vēlāk, nekā restorāns lūdz.", "cxSent": "Pieprasījums nosūtīts"},
 }
 for _l, _t in _CANCEL.items():
+    TEXTS.setdefault(_l, {}).update(_t)
+
+# what can go wrong (the codes of Public.ERR and Waitlist.join_waitlist), and the calendar entry's two lines
+_ERRORS = {
+    "en": {"err_name": "Please enter your name.", "err_email": "Please enter a valid email address.",
+           "err_phone": "Please enter a phone number we can reach you on.",
+           "err_consent": "Please confirm that you have read how we use your details.",
+           "err_pick": "Pick a date and a time.", "err_party": "Pick the number of guests.",
+           "err_taken": "Sorry, that time was just taken. Please pick another time.",
+           "err_walkin": "We're nearly full at that time, but walk-ins are welcome.",
+           "err_closed": "Online booking is closed right now. Please call us.",
+           "err_busy": "Too many bookings from this device. Please try again later, or call us.",
+           "err_nochange": "This reservation can no longer be changed online. Please call the restaurant.",
+           "err_nocancel": "This reservation can't be cancelled online any more.",
+           "err_notfound": "Reservation not found.", "err_closedday": "The restaurant is closed on that day.",
+           "err_nolunch": "There's no lunch service that day.", "err_nodinner": "There's no dinner service that day.",
+           "icsTitle": "Table at {r}", "icsText": "{n} guests. Change or cancel: {link}"},
+    "fr": {"err_name": "Veuillez indiquer votre nom.", "err_email": "Veuillez saisir une adresse e-mail valide.",
+           "err_phone": "Veuillez indiquer un numéro de téléphone où vous joindre.",
+           "err_consent": "Veuillez confirmer que vous avez lu comment nous utilisons vos données.",
+           "err_pick": "Choisissez une date et une heure.", "err_party": "Choisissez le nombre de personnes.",
+           "err_taken": "Désolé, cette heure vient d'être prise. Merci d'en choisir une autre.",
+           "err_walkin": "Nous sommes presque complets à cette heure, mais vous pouvez venir sans réservation.",
+           "err_closed": "La réservation en ligne est fermée pour le moment. Merci de nous appeler.",
+           "err_busy": "Trop de réservations depuis cet appareil. Réessayez plus tard ou appelez-nous.",
+           "err_nochange": "Cette réservation ne peut plus être modifiée en ligne. Merci d'appeler le restaurant.",
+           "err_nocancel": "Cette réservation ne peut plus être annulée en ligne.",
+           "err_notfound": "Réservation introuvable.", "err_closedday": "Le restaurant est fermé ce jour-là.",
+           "err_nolunch": "Pas de service du midi ce jour-là.", "err_nodinner": "Pas de service du soir ce jour-là.",
+           "icsTitle": "Table chez {r}", "icsText": "{n} personnes. Modifier ou annuler : {link}"},
+    "lv": {"err_name": "Lūdzu, ierakstiet savu vārdu.", "err_email": "Lūdzu, ierakstiet derīgu e-pasta adresi.",
+           "err_phone": "Lūdzu, ierakstiet tālruņa numuru, pa kuru varam jūs sasniegt.",
+           "err_consent": "Lūdzu, apstipriniet, ka izlasījāt, kā izmantojam jūsu datus.",
+           "err_pick": "Izvēlieties datumu un laiku.", "err_party": "Izvēlieties viesu skaitu.",
+           "err_taken": "Diemžēl šis laiks tikko tika aizņemts. Lūdzu, izvēlieties citu laiku.",
+           "err_walkin": "Šajā laikā esam gandrīz pilni, taču esat laipni gaidīti arī bez rezervācijas.",
+           "err_closed": "Tiešsaistes rezervācija pašlaik ir slēgta. Lūdzu, zvaniet mums.",
+           "err_busy": "Pārāk daudz rezervāciju no šīs ierīces. Mēģiniet vēlāk vai zvaniet mums.",
+           "err_nochange": "Šo rezervāciju tiešsaistē vairs nevar mainīt. Lūdzu, zvaniet restorānam.",
+           "err_nocancel": "Šo rezervāciju tiešsaistē vairs nevar atcelt.",
+           "err_notfound": "Rezervācija nav atrasta.", "err_closedday": "Šajā dienā restorāns ir slēgts.",
+           "err_nolunch": "Šajā dienā pusdienu laikā nestrādājam.", "err_nodinner": "Šajā dienā vakarā nestrādājam.",
+           "icsTitle": "Galdiņš: {r}", "icsText": "Viesi: {n}. Mainīt vai atcelt: {link}"},
+}
+for _l, _t in _ERRORS.items():
     TEXTS.setdefault(_l, {}).update(_t)

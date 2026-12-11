@@ -4,7 +4,8 @@ import anvil.server
 from ._anvil_designer import GiftDetailTemplate
 from ... import giftcard, pp, state
 
-KINDS = {"sold": "Sold", "bonus": "Bonus card made", "used": "Used", "void": "Cancelled", "refund": "Refunded"}
+KINDS = {"sold": "Sold", "bonus": "Bonus card made", "used": "Used", "void": "Cancelled", "refund": "Refunded",
+         "restored": "Put back (refund failed)"}
 
 
 class GiftDetail(GiftDetailTemplate):
@@ -59,7 +60,8 @@ class GiftDetail(GiftDetailTemplate):
             self.card = r["card"]
             self.changed = True
             self._draw()
-            self._say("Refunded and cancelled." if refund else "Cancelled.")
+            # warning: the card is cancelled but Stripe didn't confirm the refund, so the owner has to look
+            self._say(r.get("warning") or ("Refunded and cancelled." if refund else "Cancelled."), not r.get("warning"))
         else:
             self._say(r.get("error"), False)
 

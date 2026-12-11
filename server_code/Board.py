@@ -133,10 +133,11 @@ def _today(r):
     iv, src = B.day_hours(ctx, today)
     state, status = _status(iv, t)
     res = sorted(ctx.reservations(today), key=lambda x: int(x["start_min"] or 0))
+    served = res + list(app_tables.reservations.search(restaurant=r, date=today, status="done"))  # the day's count keeps finished tables
     arrivals = []
     for x in res:
         start, end = int(x["start_min"] or 0), int(x["start_min"] or 0) + int(x["duration"] or 0)
-        if end <= t:
+        if end <= t and x["status"] != "seated":  # a seated party that stays on is still here (and can be finished)
             continue
         arrivals.append({"id": x.get_id(), "time": B.hm(start), "name": x["name"] or "", "party": int(x["party"] or 0),
                          "status": x["status"], "seated": x["status"] == "seated", "due": x["status"] == "confirmed" and start <= t,
@@ -162,8 +163,9 @@ def _today(r):
         "ok": True, "nav": _nav(r), "role": role, "can_manage": ROLES[role] >= ROLES["manager"],
         "today": today.isoformat(), "now": B.hm(t), "weekday": B.DAY_NAMES[today.weekday()],
         "status": {"state": state, "text": status, "hours": B.intervals_text(iv), "kind": src["kind"], "label": src["label"]},
-        "stats": {"bookings": len(res), "covers": sum(int(x["party"] or 0) for x in res), "pending": len(_pending(r)) + len(_cancel_requests(r)),
-                  "in_now": sum(int(x["party"] or 0) for x in res if int(x["start_min"]) <= t < int(x["start_min"]) + int(x["duration"] or 0)),
+        "stats": {"bookings": len(served), "covers": sum(int(x["party"] or 0) for x in served), "pending": len(_pending(r)) + len(_cancel_requests(r)),
+                  "in_now": sum(int(x["party"] or 0) for x in res if x["status"] == "seated" or (
+                      x["status"] != "pending" and int(x["start_min"]) <= t < int(x["start_min"]) + int(x["duration"] or 0))),
                   "free_tables": len([x for x in ctx.tables if x.get_id() not in busy]), "tables": len(ctx.tables)},
         "arrivals": arrivals[:8], "more_arrivals": max(0, len(arrivals) - 8), "week": week, "tomorrow": reminders,
         "specials": [special_view(x, today, origin) for x in specials(r) if not (x["end"] is not None and x["end"] < today)],
@@ -218,7 +220,7 @@ FILL = {
 
 
 def _fill_when(d, today, evening, lang):
-    t = FILL[lang]
+    t: dict = FILL[lang]
     if d == today:
         return t["tonight"] if evening else t["today"]
     if d == today + timedelta(days=1):
@@ -268,7 +270,7 @@ def get_fill_kit(rid, day):
     shown = _spread(for_two, 6)
     texts = {}
     for lang in B.languages(r):
-        t = FILL[lang]
+        t: dict = FILL[lang]
         when = _fill_when(d, today, evening, lang)
         link = "%s/#book/%s/%s/%s" % (origin, r["slug"], lang, d.isoformat())
         times = ", ".join(x.replace(":", "h") if lang == "fr" else x for x in shown)
@@ -397,7 +399,7 @@ def delete_post(rid, pid):
     r = _rest(rid)
     p = _child(app_tables.posts, r, pid)
     if ROLES[_role(r, _user())] < ROLES["manager"] and p["by"] != _user():
-        raise anvil.server.PermissionDenied("Only a manager can delete someone else's post.")
+        return {"ok": False, "error": "Only a manager can remove someone else's post."}
     p.delete()
     return dict(_today(r), ok=True)
 
@@ -483,7 +485,7 @@ def _clean_tickets(data):
     on = bool(t.get("on"))
     try:
         price = int(round(float(str(t.get("price") or 0).replace(",", ".")) * 100))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # OverflowError: "inf" or "1e999"
         return None, "Type the ticket price, e.g. 85."
     capacity = _int(t.get("capacity"), 0, 5000, 0)
     if on and price <= 0:
@@ -505,31 +507,24 @@ def save_event_setup(rid, eid, data):
     if data.get("reset"):
         e.update(layout=None, groups=None, removed=None)
         return dict(_events_reply(r), ok=True)
-    ids = {t.get_id() for t in app_tables.dining_tables.search(restaurant=r)}
-    layout = {}
-    for tid, pos in (data.get("layout") or {}).items():
-        if tid in ids:
-            try:
-                layout[tid] = [round(max(0.0, min(100.0, float(pos[0]))), 1), round(max(0.0, min(100.0, float(pos[1]))), 1)]
-            except (TypeError, ValueError, IndexError):
-                continue
-    removed = [i for i in dict.fromkeys(data.get("removed") or []) if i in ids]
-    used, groups = set(removed), []
-    for g in data.get("groups") or []:
-        g = dict(g or {})
-        tids = [i for i in dict.fromkeys(g.get("tables") or []) if i in ids]
-        if len(tids) < 2:
-            continue
-        if used & set(tids):
-            return {"ok": False, "error": "A table can be in only one group, and not in a group if it's taken out."}
-        used |= set(tids)
-        groups.append({"tables": tids, "seats": _int(g.get("seats"), 1, 500, 2), "label": str(g.get("label") or "").strip()[:30]})
-    e.update(layout=layout, groups=groups, removed=removed)
-    return dict(_events_reply(r), ok=True)
+    from . import Special
+    from .Portal import booked_at
+    clean, err = Special.clean_setup(r, data)  # the same cleaning as a special day's room (only moved tables keep a position)
+    if err:
+        return {"ok": False, "error": err}
+    e.update(layout=clean["layout"], groups=clean["groups"], removed=clean["removed"])
+    # bookings already made during the event at a table this room takes out (they keep the table: staff move them)
+    booked = booked_at(r, clean["removed"], e["date"], e["date"], (int(e["start_min"] or 0), int(e["end_min"] or 0)))
+    return dict(_events_reply(r), ok=True, booked=booked)
 
 
 @anvil.server.callable(require_user=True)
 def delete_event(rid, eid):
     r = _rest(rid, "manager")
-    _child(app_tables.events, r, eid).delete()
+    e = _child(app_tables.events, r, eid)
+    from . import Tickets
+    why = Tickets.delete_blocker(e)  # guests who paid on Stripe are refunded first; nobody is left on a payment page
+    if why:
+        return {"ok": False, "error": why}
+    e.delete()
     return dict(_events_reply(r), ok=True)

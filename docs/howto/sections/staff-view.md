@@ -1,4 +1,4 @@
-This part is for waiters and hosts. Your manager adds you by email (see "Give someone access by email"). You then sign in, or create an account, with that email.
+This part is for waiters and hosts. Your manager adds you by email (see "Give someone access by email"). You get an email with a link: open it and sign in, or create an account.
 
 The restaurant appears on your **Restaurants** page with a **Staff** badge. Press **Open** (Today) or **Bookings** (Reservations).
 

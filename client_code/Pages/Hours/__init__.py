@@ -33,6 +33,8 @@ class Hours(HoursTemplate):
         self.rnav.show(D["nav"])
         self.periods_panel.items = [dict(p, _color=self.color(p["id"])) for p in D["periods"]]
         self.periods_empty.visible = not D["periods"]
+        # one regular week only: a second one would compete with the first for every date (dated hours are a special period)
+        self.new_period_button.visible = not D["periods"]
         n = len([s for s in D["specials"] if s["date"] >= D["today"]]) + (D.get("special_periods") or 0)
         self.special_label.text = ("%s planned" % state.plural(n, "special day or period", "special days and periods")) if n else "No special days or periods yet"
         state.set_attr(self.special_link, "href", router.href("special", self.rid))

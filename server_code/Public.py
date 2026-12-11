@@ -40,20 +40,43 @@ def _days(ctx):
     return out
 
 
+# What can go wrong for a guest, by code: the browser shows i18n's "err_<code>" in the guest's language, and this
+# English text when it has no translation (an older page still open).
+ERR = {
+    "name": "Please enter your name.",
+    "email": "Please enter a valid email address.",
+    "phone": "Please enter a phone number we can reach you on.",
+    "consent": "Please confirm that you have read how we use your details.",
+    "pick": "Pick a date and a time.",
+    "party": "Pick the number of guests.",
+    "taken": "Sorry, that time was just taken. Please pick another time.",
+    "walkin": "We're nearly full at that time, but walk-ins are welcome.",
+    "closed": "Online booking is closed right now. Please call us.",
+    "busy": "Too many bookings from this device. Please try again later, or call us.",
+    "nochange": "This reservation can no longer be changed online. Please call the restaurant.",
+    "nocancel": "This reservation can't be cancelled online any more.",
+    "notfound": "Reservation not found.",
+}
+
+
+def fail(code):
+    return {"ok": False, "error": ERR[code], "code": code}
+
+
 def _clean_guest(data, r, need_consent=True):
-    """Validate the guest's details. Returns (fields, error)."""
+    """Validate the guest's details. Returns (fields, error code)."""
     name = str(data.get("name") or "").strip()[:100]
     email = str(data.get("email") or "").strip()[:200]
     phone = str(data.get("phone") or "").strip()[:40]
     notes = str(data.get("notes") or "").strip()[:1000]
     if not name:
-        return None, "Please enter your name."
+        return None, "name"
     if not EMAIL_RE.match(email):
-        return None, "Please enter a valid email address."
+        return None, "email"
     if len(re.sub(r"\D", "", phone)) < 6:
-        return None, "Please enter a phone number we can reach you on."
+        return None, "phone"
     if need_consent and not data.get("consent"):
-        return None, "Please confirm that you have read how we use your details."
+        return None, "consent"
     return {"name": name, "email": email, "phone": phone, "notes": notes}, None
 
 
@@ -91,6 +114,7 @@ def get_booking_form(slug, lang=None):
     from . import Waitlist
     return {"ok": True, "restaurant": B.public_restaurant(r, lang), "days": _days(ctx), "today": B.local_now(r).date().isoformat(),
             "lang": lang, "privacy": {x: B.public_restaurant(r, x)["privacy_text"] for x in B.languages(r)},
+            "notes": {x: B.public_restaurant(r, x)["form_note"] for x in B.languages(r)},
             "pp": GuestNews.texts(), "waitlist": Waitlist.available()}
 
 
@@ -139,16 +163,15 @@ def _alt_days(ctx, d, party, want=3, reach=7):
 
 
 @tables.in_transaction
-def _book(r, d, t, party, guest, consent_text, lang="en", pp=None):
+def _book(r, d, t, party, guest, consent_text, lang="en", pp=None, nonce=None):
     ctx = B.Ctx(r)
     state = _slot_state(ctx, d, t, party)
     if state != "open":
-        return None, ("We're nearly full at that time, but walk-ins are welcome." if state == "walk_in"
-                      else "Sorry, that time was just taken. Please pick another time.")
+        return None, "walkin" if state == "walk_in" else "taken"
     dur = B.setting(r, "duration_min")
     unit, plan = B.seat_party(ctx, d, t, party, dur)
     if unit is None and plan is None:
-        return None, "Sorry, that time was just taken. Please pick another time."
+        return None, "taken"
     status, reason, pct = B.check_rules(ctx, d, t, party, dur, notes=guest["notes"])
     if B.flag(r, "review_no_shows"):  # Settings -> Approvals: "Guests who missed a booking before wait for me"
         from . import Guests
@@ -167,8 +190,23 @@ def _book(r, d, t, party, guest, consent_text, lang="en", pp=None):
     if plan is not None:
         B.save_plan(res, plan)
     B.add_history(res, "guest", "Booked online for %d on %s at %s%s." % (
-        party, d.isoformat(), B.hm(t), "" if status == "confirmed" else " (awaiting approval)"))
+        party, d.isoformat(), B.hm(t), "" if status == "confirmed" else " (awaiting approval)"),
+        **({"nonce": str(nonce)[:40]} if nonce else {}))
     return res, None
+
+
+def _sent_twice(r, guest, d, nonce):
+    """The booking this same form already made (the same form sent twice: a double tap, or a retry on a slow
+    connection). The form sends one random `nonce` per filled-in form; it is kept on the booking's first history line.
+    A guest who really books a second table fills the form in again and gets a new nonce."""
+    nonce = str(nonce or "")[:40]
+    if not nonce:
+        return None
+    for x in app_tables.reservations.search(restaurant=r, date=d, email=guest["email"]):
+        first = (x["history"] or [{}])[0]
+        if isinstance(first, dict) and first.get("nonce") == nonce:
+            return x
+    return None
 
 
 @anvil.server.callable
@@ -178,19 +216,19 @@ def book(slug, data):
     if r is None:
         return {"ok": False, "error": "Restaurant not found."}
     if r["accepting"] is False:
-        return {"ok": False, "error": "Online booking is closed right now. Please call us."}
+        return fail("closed")
     if data.get("website"):  # the hidden honeypot field: only bots fill it in
         return {"ok": False, "error": "Something went wrong. Please try again."}
     try:
         d, t = B.parse_date(data.get("date")), B.parse_hm(data.get("time"))
     except ValueError:
-        return {"ok": False, "error": "Pick a date and a time."}
+        return fail("pick")
     party = _party(data, r)
     if party is None:
-        return {"ok": False, "error": "Pick the number of guests."}
+        return fail("party")
     guest, err = _clean_guest(data, r)
-    if err:
-        return {"ok": False, "error": err}
+    if err or guest is None:
+        return fail(err or "name")
     lang = B.pick_language(r, data.get("language"))
     if not data.get("pp_consent"):  # the guest booked under the "By booking you accept..." line (GuestNews)
         return {"ok": False, "error": GuestNews.t(lang)["need"]}
@@ -200,9 +238,16 @@ def book(slug, data):
         return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
     news = bool(data.get("pp_news"))
     pp = {"pp_consent": True, "pp_consent_text": GuestNews.consent_text(lang, r["name"]), "pp_consent_at": B.now_utc(), "pp_news": news}
-    res, err = _book(r, d, t, party, guest, consent_text, lang, pp)
-    if err:
-        return {"ok": False, "error": err}
+    twin = _sent_twice(r, guest, d, data.get("nonce"))
+    if twin is not None:  # answer with the booking that exists: no second table, no second email
+        return {"ok": True, "token": twin["token"], "status": twin["status"], "reservation": B.reservation_view(twin),
+                "restaurant": B.public_restaurant(r), "special": B.special_view(special) if special is not None else None}
+    from . import common as C
+    if C.rate_limited("book", 10, 3600):  # per browser session, like every other guest write: stops a simple loop
+        return fail("busy")
+    res, err = _book(r, d, t, party, guest, consent_text, lang, pp, data.get("nonce"))
+    if err or res is None:
+        return fail(err or "taken")
     if special is not None:
         B.add_history(res, "guest", "Agreed to the special menu: %s." % (special["title"] or ""))
     try:
@@ -235,7 +280,7 @@ def _can(res):
     r = res["restaurant"]
     start = datetime.combine(res["date"], time()) + timedelta(minutes=int(res["start_min"] or 0))
     now = B.local_now(r)
-    live = res["status"] in B.ACTIVE
+    live = res["status"] in ("pending", "confirmed")  # once seated, the guest is at the table: nothing to change online
     return (live and start - now >= timedelta(minutes=B.setting(r, "lead_min")) and r["accepting"] is not False,
             live and start > now)
 
@@ -288,25 +333,31 @@ def _change(res, d, t, party, guest):
             changes.append(k)
     if same_slot:
         if not changes:
-            return None
+            return None, False
         res.update(**guest)
     else:
         if _slot_state(ctx, d, t, party, exclude=res) != "open":
-            return "Sorry, that time isn't available. Please pick another."
+            return "taken", False
         dur = int(res["duration"] or B.setting(r, "duration_min"))
-        unit = B.find_unit(ctx, d, t, party, dur, exclude=res)
-        if unit is None:
-            return "Sorry, that time isn't available. Please pick another."
+        # the same seating as a new booking (the time list offered it): one table, or tables pushed together
+        unit, plan = B.seat_party(ctx, d, t, party, dur, exclude=res)
+        if unit is None and plan is None:
+            return "taken", False
         status, reason, pct = B.check_rules(ctx, d, t, party, dur, exclude=res, notes=guest["notes"])
-        if res["status"] == "pending":
+        had_plan = B.plan_of(res) is not None
+        if plan is not None:  # pushed-together tables always wait for a manager, as in _book
+            status, reason = "pending", ("No single table fits. " + plan["text"] + " " + reason).strip()
+        elif res["status"] == "pending":
             status = "pending"  # a change never skips an approval that is still waiting
-            reason = reason or res["review_reason"]
-        res.update(date=d, start_min=t, party=party, tables=unit["ids"], status=status,
+            reason = reason or ("" if had_plan else res["review_reason"]) or "Changed by the guest while waiting for approval."
+        res.update(date=d, start_min=t, party=party, tables=unit["ids"] if unit else plan["ids"], status=status,
                    review_reason=reason if status == "pending" else "", capacity_pct=pct, **guest)
+        if plan is not None or had_plan:
+            B.save_plan(res, plan)  # None clears the plan made for the old time: approving must not move anyone for it
         changes.insert(0, "moved to %s %s for %d" % (d.isoformat(), B.hm(t), party))
     res["updated"] = B.now_utc()
     B.add_history(res, "guest", "Changed: " + ", ".join(changes) + ".", kind="moved" if new_time else None)
-    return None
+    return None, True
 
 
 @anvil.server.callable
@@ -314,20 +365,20 @@ def change_reservation(token, data):
     data = dict(data or {})
     res = _by_token(token)
     if res is None:
-        return {"ok": False, "error": "Reservation not found."}
+        return fail("notfound")
     if not _can(res)[0]:
-        return {"ok": False, "error": "This reservation can no longer be changed online. Please call the restaurant."}
+        return fail("nochange")
     r = res["restaurant"]
     try:
         d, t = B.parse_date(data.get("date")), B.parse_hm(data.get("time"))
     except ValueError:
-        return {"ok": False, "error": "Pick a date and a time."}
+        return fail("pick")
     party = _party(data, r)
     if party is None:
-        return {"ok": False, "error": "Pick the number of guests."}
+        return fail("party")
     guest, err = _clean_guest(data, r, need_consent=False)
-    if err:
-        return {"ok": False, "error": err}
+    if err or guest is None:
+        return fail(err or "name")
     sm = B.special_menus(r)
     special = B.special_at(sm, d, t)
     old = B.special_at(sm, res["date"], int(res["start_min"] or 0)) if res["date"] else None
@@ -335,9 +386,11 @@ def change_reservation(token, data):
     if moved and not data.get("special_ok"):
         return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
     before = res["status"]
-    err = _change(res, d, t, party, guest)
+    err, changed = _change(res, d, t, party, guest)
     if err:
-        return {"ok": False, "error": err}
+        return fail(err)
+    if not changed:  # Save with nothing changed (or a second tap): no email, no history line
+        return _guest_reply(res)
     if moved:
         B.add_history(res, "guest", "Agreed to the special menu: %s." % (special["title"] or ""))
     try:
@@ -352,9 +405,9 @@ def change_reservation(token, data):
 def cancel_reservation(token):
     res = _by_token(token)
     if res is None:
-        return {"ok": False, "error": "Reservation not found."}
+        return fail("notfound")
     if not _can(res)[1]:
-        return {"ok": False, "error": "This reservation can't be cancelled online any more."}
+        return fail("nocancel")
     late = B.late_cancel(res)
     why = B.cancel_needs_staff(res)
     if why:  # close to the visit, or a large group: the table stays booked until staff process it

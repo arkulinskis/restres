@@ -14,11 +14,12 @@ HELP = {"move": "Drag tables to where they stand on these dates.",
 class RoomEditor(RoomEditorTemplate):
     """See the help text in form_template.html. start(tables, setup, save, title=, when=, meta=, notes=, usual=):
     tables = Booking.table_view list (the standard positions), setup = {layout, groups, removed} or None (start from the
-    standard layout), save(setup or None) -> the server's reply (falsy on failure)."""
+    standard layout), save(setup or None) -> the server's reply (falsy on failure; its "booked" = bookings already at a
+    table this room takes out, shown as a warning). Pages call flush() before they leave (Back, and their hide event)."""
 
     def __init__(self, **properties):
         self.tables, self.setup, self._save = [], {"layout": {}, "groups": [], "removed": []}, None
-        self.mode, self.picks, self.usual = "move", [], 0
+        self.mode, self.picks, self.usual, self._booked = "move", [], 0, 0
         self.init_components(**properties)
         self.groups_panel.add_event_handler("x-ungroup", self._ungroup)
         self.groups_panel.add_event_handler("x-seats", self._group_seats)
@@ -32,7 +33,7 @@ class RoomEditor(RoomEditorTemplate):
             p = (s.get("layout") or {}).get(t["id"])
             layout[t["id"]] = [p[0], p[1]] if p else [t["x"], t["y"]]
         self.setup: dict = {"layout": layout, "groups": list(s.get("groups") or []), "removed": list(s.get("removed") or [])}
-        self.mode, self.picks = "move", []
+        self.mode, self.picks, self._booked = "move", [], 0
         self.title_label.text, self.when_label.text = title, when
         self.meta_label.text, self.meta_label.visible = meta, bool(meta)
         self.notes_label.text, self.notes_label.visible = "Notes: " + notes if notes else "", bool(notes)
@@ -104,6 +105,15 @@ class RoomEditor(RoomEditorTemplate):
             return
         r = self._save(copy.deepcopy(self.setup) if self.changes() else None)  # no changes = the standard layout
         self.status_label.text = "Saved. The waiters see these changes." if r else "Not saved. Try again."
+        n = (r.get("booked") or 0) if isinstance(r, dict) else 0  # bookings already at a table this room takes out
+        if n:
+            note = "%s on these dates at a table you took out. They keep that table: give them another one on Reservations." % (
+                "1 booking sits" if n == 1 else "%d bookings sit" % n)
+            self.status_label.text = "Saved. " + note
+            if n != self._booked:
+                state.toast(note, "error")
+        if r:
+            self._booked = n
 
     def flush(self):
         """Save now if a change is still waiting (call before leaving the page)."""

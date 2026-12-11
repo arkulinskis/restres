@@ -6,7 +6,7 @@ from ._anvil_designer import ManageTemplate
 from ... import i18n, legal, pp, state
 
 T = i18n.T
-LIVE = ("pending", "confirmed")
+LIVE = ("pending", "confirmed")  # still to come: can be changed, cancelled, put in a calendar
 BADGE = {"pending": "badge-warn", "confirmed": "badge-good", "declined": "badge-bad", "cancelled": "badge", "seated": "badge-brand",
          "done": "badge", "no_show": "badge-bad"}
 
@@ -81,12 +81,13 @@ class Manage(ManageTemplate):
         self.cancel_note.visible = live and bool(note)
         self.cancel_note.text = note
         self.cancel_note.role = ["badge", "badge-warn"] if asked else ["muted", "small"]
-        self.again_link.visible = not live
+        self.again_link.visible = not live and st != "seated"  # at the table right now: no "Book another table"
         self.again_label.text = T("bookAgain")
         state.set_attr(self.again_link, "href", pp.book_url(R.get("slug") or ""))
         self.nochange_label.visible = live and not D.get("can_change") and bool(R.get("phone"))
         self.nochange_label.text = T("noChange")
         ppt = self._pp()
+        self.news_row.visible = bool((D.get("guest") or {}).get("email"))  # a phone booking: nobody to email
         self.news_box.text = ppt.get("manage") or ""
         self.news_box.checked = bool(D.get("news"))
         self.pp_policy_link.text = ppt.get("policy") or ""
@@ -126,7 +127,7 @@ class Manage(ManageTemplate):
         self.mode = "change"
         self.name_box.text = ""
         self.picker.setup(R["slug"], self.D["days"], None, R.get("max_party"), r["party"], r["date"], r["time"], self.token,
-                          known_special=(self.D.get("special") or {}).get("id"))
+                          known_special=(self.D.get("special") or {}).get("id"), keep=True)
         self._draw()
 
     @handle("back_button", "click")
@@ -146,7 +147,11 @@ class Manage(ManageTemplate):
             return
         data = {"date": p.date, "time": p.time, "party": p.party, "name": self.name_box.text or "", "email": self.email_box.text or "",
                 "phone": self.phone_box.text or "", "notes": self.notes_box.text or "", "special_ok": bool(p.special and p.special_ok)}
-        r = anvil.server.call("change_reservation", self.token, data)
+        self.save_button.enabled = False  # one tap, one change (and one email)
+        try:
+            r = anvil.server.call("change_reservation", self.token, data)
+        finally:
+            self.save_button.enabled = True
         if r and r.get("ok"):
             self.D, self.mode = r, "view"
             self.error_label.visible = False
@@ -154,7 +159,7 @@ class Manage(ManageTemplate):
             self._draw()
             window.scrollTo(0, 0)
         else:
-            err = (r or {}).get("error") or "Something went wrong."
+            err = i18n.err(r)
             self.error_label.visible, self.error_label.text = True, T("spNeed") if err == "special_menu" else err
             if err == "special_menu":  # a special menu was added meanwhile: show it with its tick
                 R = self.D["restaurant"]
@@ -177,7 +182,7 @@ class Manage(ManageTemplate):
             state.toast(T("cxSent") if request else T("cancelled"), "ok")
             self._draw()
         else:
-            state.toast((r or {}).get("error") or "Could not cancel.", "error")
+            state.toast(i18n.err(r, "Could not cancel."), "error")
 
     def _pp(self):
         """PlanPlate's own texts (GuestNews.TEXT on the server) in the page's language."""
@@ -202,4 +207,4 @@ class Manage(ManageTemplate):
 
     @handle("ics_button", "click")
     def ics_button_click(self, **event_args):
-        window.PP.ics(self.D["reservation"], self.D["restaurant"], window.location.href)
+        pp.ics(self.D["reservation"], self.D["restaurant"], window.location.href)

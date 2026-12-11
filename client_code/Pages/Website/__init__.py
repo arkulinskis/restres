@@ -23,6 +23,8 @@ class Website(WebsiteTemplate):
         self.timer = None
         self.rnav.add_event_handler("x-published", self._reload)
         self.rnav.add_event_handler("x-discarded", self._reload)
+        self.rnav.add_event_handler("x-flush", self._flush)  # "Publish changes" is about to run: save what's still waiting
+        self.rnav.add_event_handler("x-drop", self._drop)    # "Discard": what's still waiting is thrown away too
         self.began, self.device, self.open = False, "desktop", {"look": True}
         self.sections_panel.add_event_handler("x-redraw", self._redraw_event)
         self.sections_panel.add_event_handler("x-toggle-open", self._open_event)
@@ -84,6 +86,18 @@ class Website(WebsiteTemplate):
             self.m.D["draft"] = dict(self.m.F)
             self.saved_label.text = "Draft saved: Publish changes (top) to update the site"
             self.rnav.set_draft(True)
+
+    def _flush(self, **event_args):
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+            self._save_draft()
+            if (self.saved_label.text or "").startswith("Not saved"):
+                self.rnav.blocked = True  # the publish waits: the last change did not reach the draft
+
+    def _drop(self, **event_args):
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+            self.timer = None
 
     def _reload(self, **event_args):
         self.m.load(anvil.server.call("get_site", self.rid))
@@ -186,6 +200,15 @@ class Website(WebsiteTemplate):
 
     @handle("download_button", "click")
     def download_button_click(self, **event_args):
+        notes = []  # say what the .zip will and won't hold before making it
+        if self.m.dirty or self.timer is not None or self.m.D.get("draft"):
+            notes.append("The download holds your website as it was last published: the changes you made since then are not in it. "
+                         "To include them, press Publish changes (top) first.")
+        if not self.m.D["site"]["published"]:
+            notes.append("Your PlanPlate website is offline. The downloaded copy still opens, takes bookings and shows your gallery, "
+                         "but its hours, specials, events and menu stay as they are today until you press Put online.")
+        if notes and not confirm(" ".join(notes), title="Download this copy?", buttons=[("Not now", False), ("Download anyway", True)]):
+            return
         media = anvil.server.call("download_site", self.rid)
         if media:
             anvil.media.download(media)

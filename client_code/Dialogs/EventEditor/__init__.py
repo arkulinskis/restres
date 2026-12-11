@@ -75,7 +75,7 @@ class EventEditor(EventEditorTemplate):
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
         photo = self.photo_field.photo
-        r = anvil.server.call("save_event", self.rid, {
+        data = {
             "id": self.event["id"] if self.event else None, "title": self.name_box.text or "",
             "date": self.date_picker.date.isoformat() if self.date_picker.date else "", "start": (self.start_box.text or "")[:5],
             "end": (self.end_box.text or "")[:5], "kind": self.kind, "blocks": bool(self.blocks_box.checked), "on_site": bool(self.site_box.checked),
@@ -84,7 +84,12 @@ class EventEditor(EventEditorTemplate):
             "menu": {"on": True, "title": self.menu_title.text or "", "price": self.menu_price.text or "",
                      "description": self.menu_desc.text or ""} if self.menu_box.checked else {},
             "tickets": {"on": bool(self.tix_box.checked), "price": self.tix_price.text or 0, "capacity": self.tix_cap.text or 0,
-                        "max_per_order": self.tix_max.text or 10, "note": self.tix_note.text or ""}})
+                        "max_per_order": self.tix_max.text or 10, "note": self.tix_note.text or ""}}
+        self.save_button.enabled = False  # a second click while this is on its way would plan the event twice
+        try:
+            r = anvil.server.call("save_event", self.rid, data)
+        finally:
+            self.save_button.enabled = True
         if r and r.get("ok") is False:
             self.message.visible, self.message.text = True, r.get("error") or "Could not save."
             return

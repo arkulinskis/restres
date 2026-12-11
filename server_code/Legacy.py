@@ -39,7 +39,7 @@ CORS = {"Access-Control-Allow-Origin": "*"}
 
 
 def by_ref(ref):
-    """A restaurant by old id (UUID), booking-link slug or row id."""
+    """A restaurant by old id (UUID) or booking-link slug."""
     ref = str(ref or "").strip()
     if not ref:
         return None
@@ -239,11 +239,13 @@ def old_hours(ref, lang, **kw):
     today = B.local_now(r).date()
     monday = today - timedelta(days=today.weekday())
     week = []
+    periods = B.hour_periods(ctx)
     for i in range(7):
+        # each weekday's USUAL hours, from the opening-hours period in force on its next date; holidays and other
+        # special days are listed below (two special days a week apart no longer show up as the usual hours)
         d = monday + timedelta(days=7 + i) if (monday + timedelta(days=i)) < today else monday + timedelta(days=i)
-        iv, src = B.day_hours(ctx, d)
-        if src.get("kind") == "special":  # a holiday this week: show the usual hours here, the holiday below
-            iv, src = B.day_hours(ctx, d + timedelta(days=7))
+        p = B.period_for(periods, d)
+        iv = B.clean_intervals((p["week"] or {}).get(str(i), [])) if p else []
         txt = ", ".join("%s-%s" % (a, b) for a, b in B.intervals_text(iv)) or LANG_WORDS["closed"][lang]
         week.append("<li><strong>%s:</strong> %s</li>" % (DAYS[lang][i], html.escape(txt)))
     special = []
@@ -290,4 +292,4 @@ def _serve_file(f):
     name =re.sub(r"[^\w .-]", "", f["file"].name or "menu") or "menu"
     return anvil.server.HttpResponse(200, f["file"], headers=dict(CORS, **{"Content-Type": f["content_type"] or "application/octet-stream",
                                                                          "Content-Disposition": 'inline; filename="%s"' % name,
-                                                                         "Cache-Control": "max-age=300"}))
+                                                                         "Cache-Control": "max-age=300", "X-Content-Type-Options": "nosniff"}))

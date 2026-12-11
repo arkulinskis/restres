@@ -5,6 +5,7 @@
 import re
 
 import anvil.server
+import anvil.tables.query as q
 from anvil.tables import app_tables
 
 from . import Booking as B
@@ -33,7 +34,10 @@ def index(r, today=None):
     """{key: stats} for every guest of restaurant r."""
     today = today or B.local_now(r).date()
     out: dict = {}
-    for x in app_tables.reservations.search(restaurant=r):
+    cols = q.fetch_only("email", "phone", "name", "status", "date", "party")  # not the history: this reads every booking
+    for x in app_tables.reservations.search(cols, restaurant=r):
+        if not x["email"] and not x["phone"] and (x["name"] or "").strip().lower() == "walk-in":
+            continue  # anonymous walk-ins are not one "guest" (they would all become a Regular with hundreds of visits)
         k = _row_key(x)
         if not k:
             continue

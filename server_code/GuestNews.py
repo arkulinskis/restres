@@ -150,6 +150,8 @@ def set_guest_news(token, on, lang=None):
         return {"ok": False, "error": "Reservation not found."}
     lang = lang if lang in TEXT else (res["language"] or "en")
     on = bool(on)
+    if not _key(res["email"]):  # a phone booking without an address: there is nobody to email
+        return {"ok": False, "error": "This reservation has no email address."}
     set_news(res["email"], res["name"], lang, res["restaurant"]["name"], on, t(lang)["manage"])
     res["pp_news"] = on
     B.add_history(res, "guest", "PlanPlate news: %s." % ("yes" if on else "stopped"))
@@ -220,8 +222,13 @@ def admin_news_csv():
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["email", "name", "language", "booked at", "agreed on (UTC)", "what they agreed to", "stop link"])
+
+    def cell(v):  # guests type the name and the email: a cell that starts like a formula must stay text in Excel
+        v = str(v or "")
+        return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
     for c in app_tables.pp_contacts.search(subscribed=True):
-        w.writerow([c["email"], c["name"] or "", c["language"] or "", c["restaurant_name"] or "",
-                    C.iso(c["consent_at"]) or "", c["consent_text"] or "", stop_url(c)])
+        w.writerow([cell(c["email"]), cell(c["name"]), cell(c["language"]), cell(c["restaurant_name"]),
+                    C.iso(c["consent_at"]) or "", cell(c["consent_text"]), stop_url(c)])
     data = ("﻿" + out.getvalue()).encode("utf-8")  # the BOM makes Excel read accents right
     return anvil.BlobMedia("text/csv", data, name="planplate-news-list-%s.csv" % C.now().date().isoformat())

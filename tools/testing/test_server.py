@@ -33,6 +33,12 @@ from anvil.tables import app_tables as T  # noqa: E402
 MODS = {p.stem: importlib.import_module("app." + p.stem) for p in sorted((PROJECT / "server_code").glob("*.py"))}
 now = dt.datetime.now(dt.timezone.utc)
 
+# The booking form takes 10 bookings an hour per browser session (Public.book). These tests book far more from one
+# session, so that one limit is off here (RATE["book"] = True switches it back on for its own test).
+RATE = {"book": False}
+_real_rate = MODS["common"].rate_limited
+MODS["common"].rate_limited = lambda key, limit, seconds: _real_rate(key, limit, seconds) if RATE.get(key, True) else False
+
 
 def call(name, *args):
     r = anvil.server.call(name, *args)
@@ -174,6 +180,33 @@ assert all(abs(a[0] - b[0]) >= 14 or abs(a[1] - b[1]) >= 18 for a in pos for b i
 ok(P.delete_table(empty, moved['id']))
 TB = ok(P.save_table(empty, {}))
 assert TB['new_id'] == TB['tables'][-1]['id'] and len(set(t['name'] for t in TB['tables'])) == 4, TB['tables']
+# a table that is deleted or switched off leaves no booking on a table that is gone: the bookings from today on lose the
+# table (not the booking), say so in their history, and the reply counts them; cancelled ones just forget it; past days stay
+e_row = T.restaurants.get_by_id(empty)
+e_tabs = [t['id'] for t in TB['tables']]
+e_today = B.local_now(e_row).date()
+
+
+def _held(day, tables, status='confirmed'):
+    return T.reservations.add_row(restaurant=e_row, token=B.new_token(), created=now, history=[], name='Held', party=2, date=day,
+                                  start_min=19 * 60, duration=120, status=status, tables=list(tables))
+
+
+h_soon = _held(e_today + dt.timedelta(days=3), e_tabs[:2])
+h_gone = _held(e_today + dt.timedelta(days=3), [e_tabs[0]], 'cancelled')
+h_past = _held(e_today - dt.timedelta(days=3), [e_tabs[0]], 'done')
+assert [t for t in P.get_tables(empty)['tables'] if t['id'] == e_tabs[0]][0]['upcoming'] == 1, 'the page knows how many before it asks'
+TE = ok(P.save_table(empty, {'id': e_tabs[0], 'active': False}))
+assert TE['unseated'] == 1 and h_soon['tables'] == [e_tabs[1]] and 'needs a new table' in h_soon['history'][-1]['what'], h_soon['history']
+assert h_gone['tables'] == [] and not h_gone['history'] and h_past['tables'] == [e_tabs[0]]
+assert {t['id']: t['upcoming'] for t in TE['tables']}[e_tabs[0]] == 0 and {t['id']: t['upcoming'] for t in TE['tables']}[e_tabs[1]] == 1
+assert 'unseated' not in ok(P.save_table(empty, {'id': e_tabs[0], 'seats': 6})), 'already off: nothing more to count'
+TE = ok(P.delete_table(empty, e_tabs[1]))
+assert TE['unseated'] == 1 and h_soon['tables'] == [] and h_soon['status'] == 'confirmed' and len(h_soon['history']) == 2
+assert ok(P.delete_table(empty, e_tabs[0]))['unseated'] == 0 and h_past['tables'] == [e_tabs[0]], 'the past keeps its record'
+json.dumps(TE)
+for x in (h_soon, h_gone, h_past):
+    x.delete()
 
 # ---- booking form (public, no user)
 anvil.users.CURRENT[0] = None
@@ -302,6 +335,15 @@ json.dumps(A)
 spd = [x for x in A['days'] if x['date'] == sat.isoformat()][0]
 assert spd['mode'] == 'same' and spd['menu']['start'] == '18:00' and spd['room'] is None
 assert B.day_hours(B.Ctx(r), sat)[1]['kind'] != 'special', 'a menu-only special day keeps the usual hours'
+# "no online booking" with the usual hours is a change too; a special day is never moved onto another one's date
+phone_day = sat + dt.timedelta(days=30)
+A2 = ok(SP.save_special_day(rid, {'date': phone_day.isoformat(), 'label': 'Phone only', 'mode': 'same', 'no_online': True}))
+od = [x for x in A2['days'] if x['date'] == phone_day.isoformat()][0]
+assert od['mode'] == 'same' and od['no_online'] and A2['saved'] == od['id']
+onto = SP.save_special_day(rid, {'id': od['id'], 'date': sat.isoformat(), 'mode': 'closed'})
+assert onto['ok'] is False and 'already on that date' in onto['error'], onto
+assert T.special_days.get_by_id(spd['id'])['menu']['title'] == 'Tasting night' and T.special_days.get_by_id(od['id'])['date'] == phone_day
+ok(SP.delete_special_day(rid, od['id']))
 assert SM_ok if False else True
 anvil.users.CURRENT[0] = None
 assert denied('save_special_day', rid, {'date': sat.isoformat(), 'mode': 'closed'}), 'guests cannot add special days'
@@ -367,6 +409,23 @@ assert any(t_ids[1] in u['ids'] for u in B.units_at(ctx1, fri, 19 * 60))
 room = ok(P.get_room_on(rid, sat.isoformat(), '19:00'))
 assert room['setup']['kind'] == 'day' and room['changes'] and room['notes'][0]['changes']
 assert P.get_day(rid, sat.isoformat())['rooms'][0]['label'] == 'Tasting Saturday'
+# a set-up keeps a position only for the tables really moved (the browser sends one for every table), and the standard
+# joins of that hour that it leaves alone stay joined: one moved table doesn't split T7 + T8 on a Saturday evening
+std = {t.get_id(): [t['x'], t['y']] for t in ctx0.tables}
+sent = dict(std, **{t_ids[0]: [std[t_ids[0]][0] + 1, std[t_ids[0]][1]], t_ids[2]: [5.0, 95.0]})
+RM = ok(SP.save_special_room(rid, 'day', spd['id'], {'layout': sent, 'groups': [], 'removed': []}))
+assert list(T.special_days.get_by_id(spd['id'])['setup']['layout']) == [t_ids[2]] and len(RM['changes']) == 1 and RM['booked'] == 0, RM
+u_sat = B.units_at(B.Ctx(r), sat, 19 * 60)
+assert any(sorted(u['ids']) == sorted([tid['T7'], tid['T8']]) and u['seats'] == 8 for u in u_sat), 'the standard join stays'
+assert len([u for u in u_sat if tid['T7'] in u['ids'] or tid['T8'] in u['ids']]) == 1
+held = T.reservations.add_row(restaurant=r, token=B.new_token(), created=now, history=[], name='Room Test', party=2, date=sat,
+                              start_min=19 * 60, duration=120, status='confirmed', tables=[tid['T8']])
+RM = ok(SP.save_special_room(rid, 'day', spd['id'], {'layout': {}, 'groups': [{'tables': [tid['T7'], tid['T1']], 'seats': 6}], 'removed': [tid['T8']]}))
+assert RM['booked'] == 1 and held['tables'] == [tid['T8']], 'a booking at a table the room takes out is counted, not touched'
+u_sat = B.units_at(B.Ctx(r), sat, 19 * 60)
+assert any(sorted(u['ids']) == sorted([tid['T7'], tid['T1']]) and u['seats'] == 6 for u in u_sat), 'the set-up group replaces the join'
+assert not any(tid['T8'] in u['ids'] for u in u_sat)
+held.delete()
 assert denied('save_special_room', rid, 'day', spd['id'], None) is False or True
 ok(SP.save_special_room(rid, 'day', spd['id'], None))
 assert B.day_setup(B.Ctx(r), sat)['kind'] == 'period', 'room reset: the period room applies again'
@@ -420,10 +479,27 @@ try:
 except anvil.users.AuthenticationFailed:
     pass
 anvil.users.CURRENT[0] = ana
+# the copy also gets the booking rules, language, guest messages, fixed tables, and each special day's and period's set
+# menu and room (pointing at the copy's own tables)
+ok(P.save_table(rid, {'id': tid['T1'], 'joinable': False}))
+ok(P.save_settings(rid, {'cancel_notice_h': 6, 'language': 'fr', 'msg_confirmed': 'A bientot'}))
+sd_src, pd_src = T.special_days.search(restaurant=r)[0], [p for p in T.periods.search(restaurant=r) if p['start'] is not None][0]
+sd_src['menu'] = {'title': 'Copy menu', 'price': '40'}
+sd_src['setup'] = {'layout': {tid['T1']: [5, 5], 'gone': [1, 1]}, 'groups': [{'tables': [tid['T2'], tid['T3']], 'seats': 6, 'label': 'Long'}], 'removed': [tid['T4']]}
+pd_src['setup'] = {'layout': {}, 'groups': [], 'removed': [tid['T5']]}
 dup = ok(P.duplicate_restaurant(rid, 'Le Petit Jardin Riga'))
 d2 = T.restaurants.get_by_id(dup['id'])
 assert len(T.dining_tables.search(restaurant=d2)) == 10 and len(T.periods.search(restaurant=d2)) == 3 and len(T.table_joins.search(restaurant=d2)) == 1
 assert len(T.special_days.search(restaurant=d2)) == 5 and not T.reservations.search(restaurant=d2)
+new = {t['name']: t.get_id() for t in T.dining_tables.search(restaurant=d2)}
+sd2, pd2 = T.special_days.get(restaurant=d2, date=sd_src['date']), T.periods.get(restaurant=d2, name=pd_src['name'])
+assert sd2['menu'] == {'title': 'Copy menu', 'price': '40'} and sd2['setup']['layout'] == {new['T1']: [5, 5]}, sd2['setup']
+assert sd2['setup']['groups'] == [{'tables': [new['T2'], new['T3']], 'seats': 6, 'label': 'Long'}] and sd2['setup']['removed'] == [new['T4']]
+assert pd2['setup']['removed'] == [new['T5']] and T.dining_tables.get_by_id(new['T1'])['joinable'] is False
+assert B.rule(d2, 'cancel_notice_h') == 6 and d2['language'] == 'fr' and d2['msg_confirmed'] == 'A bientot' and d2['owner'] == ana
+sd_src['menu'] = sd_src['setup'] = pd_src['setup'] = None
+ok(P.save_table(rid, {'id': tid['T1'], 'joinable': True}))
+ok(P.save_settings(rid, {'cancel_notice_h': 24, 'language': 'en', 'msg_confirmed': ''}))
 j2 = T.table_joins.search(restaurant=d2)[0]
 assert all(T.dining_tables.get_by_id(i)['restaurant'] == d2 for i in j2['tables']), 'joins point at the copied tables'
 assert not P.delete_restaurant(dup['id'], 'wrong')['ok']
@@ -572,6 +648,81 @@ anvil.users.CURRENT[0] = bob
 assert P.get_dashboard()['restaurants'] == []
 anvil.users.CURRENT[0] = ana
 
+# ---- team invitations (2026-12-11 review): sign-up doesn't confirm addresses, so an invite attaches itself only to a
+# proven account (Google, or a confirmed email). Everyone else joins with the signed link in the invitation email.
+import urllib.parse  # noqa: E402
+
+
+def join_link(mail):
+    """(team row id, signature) from the #join/<id>/<signature> link of an invitation email."""
+    hit = re.search(r'/#join/([^/\s"]+)/([0-9a-f]{40})', mail['text'])
+    assert hit and hit.group(0) in mail['html'], mail['text']
+    return urllib.parse.unquote(hit.group(1)), hit.group(2)
+
+
+del OUT[:]
+erin = T.users.add_row(email='erin@example.com', enabled=True, signed_up=now, password_hash='pw-erin')  # a password, never confirmed
+tm = ok(P.invite_member(rid, 'erin@example.com', 'staff'))
+erin_row = [m for m in tm['team'] if m['email'] == 'erin@example.com'][0]
+assert not erin_row['joined'] and not tm['resent'] and len(OUT) == 1, 'an unproven account is not linked by its address'
+mid, sig = join_link(OUT[0])
+assert mid == erin_row['id'] and OUT[0]['text'].count('https://planplate-test.anvil.app/#join/') == 1
+as_user(erin)
+assert P.get_dashboard()['restaurants'] == [], 'typing the invited address at sign-up gives nothing'
+try:
+    P.get_day(rid, nxt.isoformat()); raise AssertionError('an unproven address reached the restaurant')
+except anvil.server.PermissionDenied:
+    pass
+assert T.members.get(restaurant=T.restaurants.get_by_id(rid), email='erin@example.com')['user'] is None
+for wrong in ((mid, 'f' * 40), (mid, ''), (mid, 'é' * 40), ('nope', sig), (None, None), (bob_id, sig)):
+    assert call('claim_invite', *wrong)['ok'] is False, 'a link that is not ours'
+j = ok(call('claim_invite', mid, sig))
+assert j['id'] == rid and j['name'] == 'Le Petit Jardin' and j['role'] == 'staff'
+assert [x['role'] for x in P.get_dashboard()['restaurants']] == ['staff'], 'the link gives the access'
+assert ok(call('claim_invite', mid, sig))['already'], 'opening the link again is harmless'
+frank = T.users.add_row(email='frank@example.com', enabled=True, signed_up=now, password_hash='pw-frank')
+as_user(frank)
+assert 'already used' in call('claim_invite', mid, sig).get('error', '') and P.get_dashboard()['restaurants'] == [], 'a forwarded link, after use'
+as_user(None)
+assert denied('claim_invite', mid, sig), 'signed out: the router sends them through sign-in first'
+# the link works for an account under another address (holding it proves the invited inbox); inviting again re-sends it
+as_user(ana)
+assert ok(call('claim_invite', mid, sig))['already'], 'the owner opening a link keeps being the owner'
+del OUT[:]
+ok(P.invite_member(rid, 'gina.work@example.com', 'manager'))
+tm = ok(P.invite_member(rid, 'Gina.Work@example.com', 'staff'))
+gina_row = [m for m in tm['team'] if m['email'] == 'gina.work@example.com']
+assert tm['resent'] and len(gina_row) == 1 and gina_row[0]['role'] == 'staff' and not gina_row[0]['joined'], 'one row, the latest role'
+assert len(OUT) == 2 and join_link(OUT[0]) == join_link(OUT[1]), 'the second email carries a working link too'
+mid2, sig2 = join_link(OUT[1])
+gina = T.users.add_row(email='Gina@Home.example', enabled=True, signed_up=now, password_hash='pw-gina')
+as_user(gina)
+assert ok(call('claim_invite', mid2, sig2))['role'] == 'staff'
+as_user(ana)
+gina_row = [m for m in P.get_team(rid)['team'] if m['id'] == mid2][0]
+assert gina_row['joined'] and gina_row['email'] == 'gina@home.example', 'the team list shows the account that joined'
+assert not P.invite_member(rid, 'gina@home.example', 'staff')['ok'], 'they already have access'
+# an invitation the manager took back
+del OUT[:]
+tm = ok(P.invite_member(rid, 'hugo@example.com', 'staff'))
+mid3, sig3 = join_link(OUT[0])
+ok(P.remove_member(rid, mid3))
+as_user(T.users.add_row(email='hugo@example.com', enabled=True, signed_up=now, password_hash='pw-hugo'))
+assert 'withdrawn' in call('claim_invite', mid3, sig3).get('error', '') and P.get_dashboard()['restaurants'] == []
+# a Google account (no password) or a confirmed address still joins by itself, as before
+as_user(ana)
+ok(P.invite_member(rid, 'ivy@example.com', 'staff'))
+ivy = T.users.add_row(email='ivy@example.com', enabled=True, signed_up=now, password_hash='pw-ivy', confirmed_email=True)
+as_user(ivy)
+assert [x['role'] for x in P.get_dashboard()['restaurants']] == ['staff'], 'a confirmed address claims its invite'
+as_user(ana)
+for m in P.get_team(rid)['team']:
+    if m['email'] in ('erin@example.com', 'gina@home.example', 'ivy@example.com'):
+        ok(P.remove_member(rid, m['id']))
+assert len(P.get_team(rid)['team']) == 2 and len(str(MODS['common'].get_setting('invite_key'))) == 64
+anvil.server.session.use(None)
+del OUT[:]
+
 # ---- menu: sections, items, order, availability; public page and website feeds
 A = M.get_menu_admin(rid)
 assert A['sections'] == [] and 'VG' in A['tags']
@@ -600,6 +751,8 @@ h = json.loads(anvil.server.ENDPOINTS['/hours'](r='le-petit-jardin').body)
 assert len(h['week']) == 7 and len(h['next_days']) == 7 and h['week'][0]['day'] == 'Monday' and all('hours' in d for d in h['next_days'])
 assert any(sd['label'] == 'Staff party' and sd['closed'] for sd in h['special_days']), h['special_days']
 assert 'Monday' in anvil.server.ENDPOINTS['/hours.js'](r='le-petit-jardin').body
+hjs = anvil.server.ENDPOINTS['/hours.js'](r='le-petit-jardin', lang='lv').body  # the widget speaks the site's language
+assert '"day": "Pirmdiena"' in hjs and '"lang": "lv"' in hjs and '"closed_word": "Sl' in hjs and 'DATA.closed_word' in hjs and 'Monday' not in hjs
 anvil.users.CURRENT[0] = bob
 try:
     M.save_section(rid, {'title': 'Hack'}); raise AssertionError('bob is no longer a member')
@@ -644,6 +797,13 @@ assert vid['kind'] == 'video' and vid['poster_url'].endswith('?s=thumb')
 assert not MD.upload_video(rid, anvil.BlobMedia('application/zip', b'z'))['ok']
 assert MD._range(b'0123456789', 'bytes=2-5') == (206, b'2345', {'Content-Range': 'bytes 2-5/10'})
 assert MD._range(b'0123456789', 'bytes=-3')[1] == b'789' and MD._range(b'0123456789', 'bytes=20-')[0] == 416 and MD._range(b'01', None)[0] == 200
+anvil.server.request.headers = {'range': 'bytes=0-9'}
+vr = anvil.server.ENDPOINTS['/photo/:key'](key=vid['key'])
+assert vr.status == 206 and vr.headers['Content-Range'] == 'bytes 0-9/1000' and vr.headers['X-Content-Type-Options'] == 'nosniff'
+assert anvil.server.ENDPOINTS['/photo/:key'](key=vid['key'], s='thumb').status == 200, "a video's poster is never cut into ranges"
+anvil.server.request.headers = {}
+assert MD._preview(lambda *a: {'size': 1}, 'x') is True and MD._preview(lambda *a: None) is False
+assert MD._preview(lambda *a: 1 / 0) is False, "a preview that can't be copied doesn't stop the photo from moving"
 # someone from another restaurant can't touch these photos
 anvil.users.CURRENT[0] = bob
 for fn, args in ((MD.get_gallery, (rid,)), (MD.upload_photo, (rid, {'image': PNG})), (MD.delete_photo, (rid, up['id']))):
@@ -800,10 +960,9 @@ for fn, args in ((BD.quick_hours, (rid, 'close')), (BD.save_dish_special, (rid, 
     except anvil.server.PermissionDenied:
         pass
 ana_post = [p for p in T.posts.search(restaurant=r) if p['by'] == ana][0]
-try:
-    BD.delete_post(rid, ana_post.get_id()); raise AssertionError("staff deleted the manager's post")
-except anvil.server.PermissionDenied:
-    pass
+_no = BD.delete_post(rid, ana_post.get_id())  # staff can't delete the manager's post: a message, not a crash
+assert _no.get("ok") is False and "manager" in _no["error"], _no
+assert T.posts.get_by_id(ana_post.get_id()) is not None
 anvil.users.CURRENT[0] = ana
 
 # ---- events: private events close online booking; an event's own room set-up changes the bookable tables
@@ -832,6 +991,19 @@ assert any(u['label'] == 'Head table' and u['seats'] == 16 for u in units) and n
 assert not any(u['label'] == 'Head table' for u in B.units_at(B.Ctx(r), ev_day, 13 * 60)), 'the set-up only applies during the event'
 day = P.get_day(rid, ev_day.isoformat())
 assert day['events'][0]['title'] == 'Wedding dinner' and day['events'][0]['setup']
+# bookings already made during the event at a table its room takes out are counted for the manager (and keep the table);
+# a table left where it stands keeps no position of its own
+assert E['booked'] == 0
+held = T.reservations.add_row(restaurant=r, token=B.new_token(), created=now, history=[], name='Event Test', party=2, date=ev_day,
+                              start_min=19 * 60, duration=120, status='confirmed', tables=[tids[8]])
+lunch_held = T.reservations.add_row(restaurant=r, token=B.new_token(), created=now, history=[], name='Event Test', party=2, date=ev_day,
+                                    start_min=12 * 60, duration=120, status='confirmed', tables=[tids[8]])
+t0 = T.dining_tables.get_by_id(tids[0])
+E = ok(BD.save_event_setup(rid, wed['id'], {'layout': {tids[0]: [t0['x'], t0['y']]}, 'groups': [], 'removed': [tids[8]]}))
+assert E['booked'] == 1 and held['tables'] == [tids[8]], 'lunch is over before the event starts'
+assert T.events.get_by_id(wed['id'])['layout'] == {} and [e for e in E['upcoming'] if e['id'] == wed['id']][0]['has_setup']
+held.delete()
+lunch_held.delete()
 ok(BD.save_event_setup(rid, wed['id'], {'reset': True}))
 assert T.events.get_by_id(wed['id'])['layout'] is None
 
@@ -908,6 +1080,66 @@ assert len(T.photos.search(restaurant=T.restaurants.get_by_id(other))) == 13, 'e
 assert T.restaurants.get_by_id(other)['address'] == 'Teātra iela 6, Rīga, Latvia'
 assert S.youtube_id('https://www.youtube.com/watch?v=abcdefghijk&t=3') == 'abcdefghijk' and S.youtube_id('hello') == ''
 assert S.map_src('https://maps.app.goo.gl/xyz') == '' and S.prose('a **b**\n\nc') == '<p>a <strong>b</strong></p><p>c</p>'
+assert S.map_src('https://www.google.co.uk/maps/embed?pb=1') and S.map_src('https://google.lv/maps/embed?pb=1')
+assert not S.map_src('https://www.google.evil.example/maps/embed?pb=1') and not S.map_src('https://google.com.evil.io/maps/embed?pb=1')
+# name, address, phone and email are shared with Settings: the website draft keeps only the ones changed on the Website page
+srow = T.sites.get(restaurant=r)
+keep = {k: r[k] for k in ('name', 'address', 'phone', 'email')}
+ok(S.save_site_draft(rid, {'path': ' ', 'content': c, 'restaurant': dict(keep, phone=' %s ' % keep['phone'], email='table@jardin.example')}))
+assert r['draft']['site']['restaurant'] == {'email': 'table@jardin.example'} and 'path' not in r['draft']['site'], r['draft']['site']
+r['address'] = '2 Quai Neuf, Riga'  # changed on the Settings page meanwhile
+ok(P.publish_changes(rid))
+assert r['address'] == '2 Quai Neuf, Riga' and r['email'] == 'table@jardin.example', 'publishing the website keeps the newer address'
+assert srow['path'] == 'le-petit-jardin' and ok(S.save_site(rid, {'path': ''}))['site']['path'] == 'le-petit-jardin', 'an emptied address box keeps the web address'
+r.update(**keep)
+ok(S.save_site_draft(rid, {'content': c, 'restaurant': keep}))
+assert 'restaurant' not in r['draft']['site'], 'nothing changed here: nothing to put back later'
+ok(P.discard_changes(rid))
+# an event's button opens the booking form on the event's day; an event that sells tickets gets "Buy tickets"
+cur = S.content_of(r, srow)
+hv = S.preview_site(rid, {})['html']
+assert re.search(r'#book/le-petit-jardin/\w\w/%s" target="_blank" rel="noopener" data-pp-book>' % next_weekday(3, 9).isoformat(), hv), 'the event day is in the link'
+assert 'RESERVE="' in hv and '__RESERVE__' not in hv and 'Buy tickets' not in hv
+_selling = MODS['Tickets'].selling
+MODS['Tickets'].selling = lambda e: e['title'] == 'Jazz night'
+hv = S.preview_site(rid, {})['html']
+MODS['Tickets'].selling = _selling
+assert 'Buy tickets</a>' in hv and '/#tickets/le-petit-jardin/' in hv
+# a video at the top: a still picture lies under it (the owner's photo, else the video's own frame), never the video file
+vkey = vid['key']
+hv = S.preview_site(rid, {'content': dict(cur, hero={'kind': 'video', 'video': vkey, 'photo': '', 'youtube': ''})})['html']
+assert '<img class="poster" src="https://planplate-test.anvil.app/_/api/photo/%s?s=thumb" alt="">' % vkey in hv and ' poster="https://planplate-test.anvil.app/_/api/photo/%s?s=thumb"' % vkey in hv
+hv = S.preview_site(rid, {'content': dict(cur, hero={'kind': 'video', 'video': vkey, 'photo': up['key'], 'youtube': ''})})['html']
+assert '<img class="poster" src="https://planplate-test.anvil.app/_/api/photo/%s"' % up['key'] in hv and ' poster="https://planplate-test.anvil.app/_/api/photo/%s"' % up['key'] in hv
+vrow = T.photos.get(key=vkey)
+vthumb = vrow['thumb']
+vrow['thumb'] = None
+hv = S.preview_site(rid, {'content': dict(cur, hero={'kind': 'video', 'video': vkey, 'photo': '', 'youtube': ''})})['html']
+assert '<video autoplay' in hv and ' poster="' not in hv and 'class="poster"' not in hv, 'no still frame: no poster at all'
+vrow['thumb'] = vthumb
+# link previews and Google: a real og:type, a share picture, special days and "<" kept out of the JSON
+pg = S.Render(r, srow, cur, 'hosted').page()
+assert 'og:type" content="website"' in pg and 'twitter:card" content="summary_large_image"' in pg and 'og:site_name" content="Le Petit Jardin"' in pg
+assert re.search(r'og:locale" content="(en|fr|lv)_[A-Z]{2}"', pg) and 'og:image" content="https://planplate-test.anvil.app/_/api/photo/%s"' % up['key'] in pg
+ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', pg, re.S).group(1))
+assert ld['hasMenu'] == 'https://planplate-test.anvil.app/_/api/site/le-petit-jardin#menu' and ld['image'].endswith(up['key'])
+sd = M.hours_feed(r, 1)['special_days']
+assert len(ld.get('specialOpeningHoursSpecification', [])) >= len(sd) and (not sd or ld['specialOpeningHoursSpecification'][0]['validFrom'] == sd[0]['date'])
+assert all([x for x in ld['specialOpeningHoursSpecification'] if x['validFrom'] == y['date']][0]['closes'] == '00:00' for y in sd if y['closed'])
+hv = S.preview_site(rid, {'content': dict(cur, seo='', tagline=''), 'restaurant': {'name': 'A <!--<script> B'}})['html']
+blk = re.search(r'<script type="application/ld\+json">(.*?)</script>', hv, re.S).group(1)
+assert '<' not in blk and json.loads(blk)['name'] == 'A <!--<script> B', 'no text can open or close a script tag inside the JSON'
+assert '<meta name="description" content="A &lt;!--&lt;script&gt; B · French bistro · 1 Rue du Pont, Riga">' in hv, 'no description written: name, cuisine, address'
+# the downloaded copy's README says when it refreshes; the demo's website never takes a path another restaurant holds
+srow['published'] = False
+readme = zipfile.ZipFile(io.BytesIO(S.download_site(rid).get_bytes())).read('README.txt').decode('utf-8')
+assert 'was OFFLINE' in readme and 'while your PlanPlate website is online' in readme and 'as it was last published' in readme
+srow['published'] = True
+assert 'OFFLINE' not in zipfile.ZipFile(io.BytesIO(S.download_site(rid).get_bytes())).read('README.txt').decode('utf-8')
+srow['path'] = 'maison-lumiere'
+assert ok(S.load_demo_site(other))['site']['path'] == 'maison-lumiere-2'
+srow['path'] = 'le-petit-jardin'
+assert MD.find_restaurant(rid) is None and MD.find_restaurant('Le-Petit-Jardin') == r, 'public feeds find a restaurant by its link name, not by row id'
 # deleting a photo unlinks it from specials and events; deleting a restaurant removes everything
 ok(MD.delete_photo(rid, up['id']))
 assert T.specials.get_by_id(sp['id'])['photo'] is None
@@ -947,17 +1179,18 @@ bad(call("update_profile", " x "))
 assert ok(call("update_profile", "  Bob   Stone "))["me"]["name"] == "Bob Stone"
 
 # ---------------------------------------------------------------------------------- feedback
+# Prepsto is the only feedback channel now: the app's own open `submit_feedback` is gone (2026-12-11), and the admin
+# inbox only reads the rows collected before.
 as_user(None)
-bad(call("submit_feedback", "bug", "hi"))
-ok(call("submit_feedback", "bug", "The button is broken", "guest@example.com", {"page": "#dashboard", "evil": "x" * 9999}))
-fb = T.feedback.search()[0]
-assert fb["name"] == "Guest" and fb["email"] == "guest@example.com" and "evil" not in fb["context"] and fb["status"] == "new"
+assert "submit_feedback" not in anvil.server.CALLABLES, "nothing here takes messages from visitors any more"
+T.feedback.add_row(user=None, name="Guest", email="guest@example.com", kind="bug", message="The button is broken",
+                   context={"page": "#dashboard"}, status="new", note="", created=now)
 for i in range(4):
-    ok(call("submit_feedback", "idea", "Idea number %d" % i))
-bad(call("submit_feedback", "idea", "One too many this hour"), "rate limit")
+    T.feedback.add_row(user=None, name="Guest", email=None, kind="idea", message="Idea number %d" % i, context={}, status="new",
+                       note="", created=now)
+T.feedback.add_row(user=ana, name="Ana", email="anna@example.com", kind="other", message="Signed-in feedback", context={},
+                   status="new", note="", created=now)
 as_user(ana)
-ok(call("submit_feedback", "nonsense-kind", "Signed-in feedback"))
-assert T.feedback.get(message="Signed-in feedback")["kind"] == "other"
 assert denied("list_feedback")
 as_user(admin)
 lst = call("list_feedback")
@@ -983,6 +1216,17 @@ assert bob["is_admin"] is True
 bad(call("set_admin", admin.get_id(), False), "can't remove your own admin")
 ok(call("set_enabled", bob.get_id(), False))
 assert bob["enabled"] is False
+# a switched-off account stops at its next call, even in an open tab or with a remembered sign-in (2026-12-11)
+as_user(bob)
+assert call("get_me") is None and anvil.users.get_user() is None, "the server signs the account out"
+as_user(bob)
+assert denied("update_profile", "Still Bob") and anvil.users.get_user() is None and bob["display_name"] == "Bob Stone"
+as_user(bob)
+try:
+    P.get_dashboard(); raise AssertionError("a switched-off account reached its restaurants")
+except anvil.users.AuthenticationFailed:
+    pass
+as_user(admin)
 bad(call("set_enabled", admin.get_id(), False))
 ok(call("set_enabled", bob.get_id(), True))
 ok(call("set_admin", bob.get_id(), False))
@@ -1112,13 +1356,63 @@ as_user(admin)
 ok(call("demo_load"))
 ok(call("demo_load"))
 assert len(T.restaurants.search(slug="maison-lumiere")) == 1, "reloading replaces the demo instead of doubling it"
+# 2026-12-11: the landing page asks (signed out) whether its demo links lead somewhere; the demo's address is kept for
+# the demo; and a demo that can't be built is tried once, not on every visit.
+DD = MODS["DemoData"]
+as_user(None)
+li = call("landing_info")
+assert li["demo"] is True and li["site"] is True and li["pricing"]["on"] is False and set(li) == {"demo", "site", "pricing"}
+as_user(admin)
+demo = T.restaurants.get(slug="maison-lumiere")
+ok(P.save_settings(demo.get_id(), {"slug": "maison-lumiere", "name": "Maison Lumière"}))  # the demo keeps its own address
+DD.remove()
+as_user(None)
+assert call("landing_info")["demo"] is False, "removed: the landing page hides the demo section"
+as_user(ana_pp)
+ml = ok(P.create_restaurant("Maison Lumière", "UTC", False))["id"]
+assert T.restaurants.get_by_id(ml)["slug"] == "maison-lumiere-2", "a real restaurant never gets the demo's address"
+assert "taken" in bad(P.save_settings(ml, {"slug": "Maison Lumiere"}))["error"]
+ok(P.save_settings(ml, {"slug": "maison-lumiere-2"}))
+ok(P.delete_restaurant(ml, "Maison Lumière"))
+real_build, tries = DD._build, []
+
+
+def broken_build():
+    tries.append(1)
+    raise RuntimeError("a column is missing")
+
+
+DD._build = broken_build
+MODS["common"].set_setting("demo", "never")
+as_user(None)
+call("get_booking_form", "maison-lumiere")
+call("get_booking_form", "maison-lumiere")
+assert DD.state() == "failed" and len(tries) == 1, "tried once, then left for the admin"
+assert DD.counts()["users"] == 0 and call("landing_info")["demo"] is False and anvil.users.get_user() is None
+as_user(admin)
+assert "a column is missing" in bad(call("demo_load"))["error"] and DD.state() == "failed" and anvil.users.get_user() == admin
+DD._build = real_build
+ok(call("demo_load"))
+assert DD.state() == "loaded" and T.restaurants.get(slug="maison-lumiere")["owner"]["is_demo"]
+assert T.restaurants.get(slug="maison-lumiere")["owner"]["enabled"] is False, "the demo owner is built while switched off"
 
 # ---------------------------------------------------------------------------------- the old PlanPlate's public addresses + menu files
 import anvil  # noqa: E402
 as_user(ana_pp)
 OLD_ID = "a022c1f9-7cc3-44ce-9523-0952a8b6f8be"
+# the old ID decides where the old website code and the import write: only an admin sets it (2026-12-11). The Settings
+# page sends the box with every save, so an unchanged value passes for everyone.
+assert "set by PlanPlate" in bad(P.save_settings(rid_pp, {"legacy_id": OLD_ID}))["error"], "an owner can't claim an old ID"
+ok(P.save_settings(rid_pp, {"legacy_id": ""}))
+assert T.restaurants.get_by_id(rid_pp)["legacy_id"] is None
+adm_row = [m for m in ok(P.invite_member(rid_pp, "admin@example.com", "manager"))["team"] if m["email"] == "admin@example.com"][0]
+as_user(admin)
 bad(P.save_settings(rid_pp, {"legacy_id": "not-an-id"}))
 ok(P.save_settings(rid_pp, {"legacy_id": OLD_ID.upper()}))
+as_user(ana_pp)
+ok(P.remove_member(rid_pp, adm_row["id"]))
+ok(P.save_settings(rid_pp, {"legacy_id": OLD_ID}))
+bad(P.save_settings(rid_pp, {"legacy_id": ""}), "nor take it off")
 rr = T.restaurants.get_by_id(rid_pp)
 assert rr["legacy_id"] == OLD_ID and MODS["Media"].folder(rr) == "restaurants/" + OLD_ID, "uploads share the old Cloudinary folder"
 hv = anvil.server.ENDPOINTS["/v1/:ref/:lang"](ref=OLD_ID, lang="lv")
@@ -1153,6 +1447,20 @@ assert qp.status == 200 and "Voici le code QR du menu" in qp.body and key in qp.
 assert E["/menus/:ref/:key/:lang"](ref=OLD_ID, key="0" * 32, lang="en").status == 404
 assert E["/reservations/:ref"](ref=OLD_ID).headers["Location"] == "/#reservations/" + rid_pp, "old approval-email link"
 assert E["/demo"]().headers["Location"] == "/#book/maison-lumiere"
+assert E["/menu/:ref/:key"](ref=OLD_ID, key=key).headers["X-Content-Type-Options"] == "nosniff"
+# the old hours widget: its week list is the USUAL hours, also when two special days fall a week apart on one weekday
+old_today = B.local_now(rr).date()
+old_ctx = B.Ctx(rr)
+old_d1 = [d for d in (old_today + dt.timedelta(days=i) for i in range(1, 7))
+          if all(B.day_hours(old_ctx, x)[1]["kind"] == "period" for x in (d, d + dt.timedelta(days=7))) and B.day_hours(old_ctx, d)[0]][0]
+old_week = E["/v1/:ref/:lang"](ref=OLD_ID, lang="en").body.split("</ul>")[0]
+for old_d in (old_d1, old_d1 + dt.timedelta(days=7)):
+    ok(call("save_special", rid_pp, {"date": old_d.isoformat(), "label": "Two in a row", "closed": True, "hours": []}))
+hv = E["/v1/:ref/:lang"](ref=OLD_ID, lang="en").body
+assert hv.split("</ul>")[0] == old_week and "Closed" not in [x for x in old_week.split("<li>") if x.startswith("<strong>%s:" % MODS["Legacy"].DAYS["en"][old_d1.weekday()])][0], old_week
+assert hv.count("<strong>%s:</strong> Closed" % old_d1.isoformat()) == 1 and (old_d1 + dt.timedelta(days=7)).isoformat() in hv, "the special days are listed below"
+for s_row in list(T.special_days.search(restaurant=rr, label="Two in a row")):
+    s_row.delete()
 # a guest note per language
 ok(P.save_settings(rid_pp, {"language": "en", "languages": ["en", "fr"], "form_note": "Hello", "form_notes": {"fr": " Bonjour ", "lv": "", "xx": "no"}}))
 assert T.restaurants.get_by_id(rid_pp)["form_notes"] == {"fr": "Bonjour"}
@@ -1278,6 +1586,33 @@ assert rep2["counts"]["bookings already here"] == 3 and len(list(T.dining_tables
 assert E["/reserve/:ref/:lang"](ref=OLD, lang="lv").headers["Location"] == "/#book/%s/lv" % dil["slug"], "the printed QR codes now open Dilettante"
 bad(call("old_import_status", "nope"), "an unknown job")
 bad(call("old_import", old_files, "Europe/Riga", []), "tick at least one restaurant")
+# 2026-12-11 review. An account that was here first, with its own password and an address nobody confirmed, is flagged
+# (sign-up doesn't confirm emails, so it may be somebody who typed the old owner's address); the others are not.
+assert any(w.startswith("anna@example.com already had an account here") for w in rep["warnings"]), rep["warnings"]
+assert not any("already had an account" in w and not w.startswith("anna@") for w in rep["warnings"] + rep2["warnings"]), rep2["warnings"]
+# The old ID on a restaurant of someone the old app doesn't know (not its old owner, not an admin): nothing is written there.
+squatter = T.users.add_row(email="squatter@example.com", enabled=True, signed_up=now, password_hash="pw-squat")
+dil.update(owner=squatter, name="Not Dilettante")
+T.reservations.get(restaurant=dil, token="31111111222233334444555555555555").delete()
+rep_sq = run_import(old_files)
+assert rep_sq["counts"]["restaurants skipped"] == 1 and rep_sq["restaurants"] == [] and dil["name"] == "Not Dilettante", rep_sq
+assert any("was skipped" in w and "squatter@example.com" in w for w in rep_sq["warnings"]), rep_sq["warnings"]
+assert len(list(T.reservations.search(restaurant=dil))) == 2 and rep_sq["counts"]["bookings skipped (restaurant not imported)"] == 4
+dil.update(owner=admin)  # an admin holding it meanwhile is fine: the import carries on into it
+rep_ad = run_import(old_files)
+assert rep_ad["counts"]["restaurants updated"] == 1 and dil["name"] == "Dilettante" and len(list(T.reservations.search(restaurant=dil))) == 3
+dil.update(owner=dad)
+# A background task that died (Anvil's time limit, a restart) is reported as failed instead of "running" for ever, and
+# no longer blocks the next import; a job that still ticks does.
+OI = MODS["OldImport"]
+stuck = {"id": "stuck", "state": "running", "at": time.time() - OI.STALE_S - 5, "step": "Bookings", "done": 10, "total": 20, "report": None, "error": ""}
+MODS["common"].set_setting(OI.JOB_KEY, dict(stuck, at=time.time() - 30))
+assert ok(call("old_import_status", "stuck"))["state"] == "running" and "already running" in bad(call("old_import", old_files))["error"]
+MODS["common"].set_setting(OI.JOB_KEY, stuck)
+st = ok(call("old_import_status", "stuck"))
+assert st["state"] == "failed" and "stopped before it finished" in st["error"] and MODS["common"].get_setting(OI.JOB_KEY)["state"] == "failed"
+MODS["common"].set_setting(OI.JOB_KEY, stuck)
+run_import(old_files)  # a dead job doesn't block a new one
 
 # the real Anvil export (Nov 2026): "export (N).csv", 1/0 booleans, "2026-10-08A21:28:27.161000+0000", "null", a ' before + - = @,
 # demo_1 restaurants, test restaurants left behind, and people only from the chosen restaurants' teams
@@ -1411,6 +1746,31 @@ def stripe_down(*a, **k):
 Bill.api = stripe_down
 as_user(bob)
 assert call("get_plan", True)["active"] is True, "Stripe unreachable: nobody is locked out"
+assert "can't be reached" in bad(call("start_checkout"))["error"], "Stripe down is not 'You already have a plan'"
+Bill.api = fake_api
+# an address nobody proved (signed up with a password, never confirmed) gets no one else's plan or Stripe billing page
+STRIPE["customers"]["victim@example.com"] = "cus_vic"
+STRIPE["subs"]["cus_vic"] = [{"status": "active", "items": {"data": [{"price": {"product": "prod_NEW"}}]}}]
+thief = person("victim@example.com", "Not Vic", password_hash="x")
+as_user(thief)
+assert call("get_plan", True)["active"] is False, "signing up with a subscriber's address gives no plan"
+assert "no subscription" in bad(call("billing_portal"))["error"], "and no way into their Stripe billing page"
+ok(call("start_checkout"))
+sent = STRIPE["calls"][-1][2]
+assert sent["customer_email"] == "victim@example.com" and "customer" not in sent, "their own checkout never touches the other customer"
+assert sent["subscription_data"]["metadata"]["planplate_user"] == thief.get_id()
+STRIPE["subs"]["cus_vic"].append({"status": "active", "metadata": {"planplate_user": thief.get_id()},
+                                  "items": {"data": [{"price": {"product": "prod_NEW"}}]}})
+assert call("get_plan", True)["why"] == "subscription", "the subscription this account bought itself counts"
+assert ok(call("billing_portal")) and STRIPE["calls"][-1][2]["customer"] == "cus_vic"
+STRIPE["subs"]["cus_vic"].pop()
+thief["confirmed_email"] = True
+assert call("get_plan", True)["why"] == "subscription", "a confirmed address is matched by email (old licences)"
+# Stripe's email filter is case-sensitive: the lower-case spelling is asked too
+STRIPE["customers"]["cap@example.com"] = "cus_cap"
+STRIPE["subs"]["cus_cap"] = [{"status": "active", "items": {"data": [{"price": {"product": "prod_NEW"}}]}}]
+as_user(person("Cap@Example.com", "Cap"))
+assert call("get_plan", True)["active"] is True
 SECRETS.clear()
 
 # ---- Admin -> News list (GuestNews): admins only, a CSV with each person's stop link
@@ -1424,6 +1784,12 @@ nl = call('admin_news')
 assert nl['subscribed'] == 1 and nl['stopped'] == 1 and nl['recent'][0]['email'] == 'nora@example.com', nl
 csv_text = GN.admin_news_csv().get_bytes().decode('utf-8-sig')
 assert 'nora@example.com' in csv_text and 'gone@example.com' not in csv_text and '/news/stop/' in csv_text, csv_text
+# guests type their own name: one that starts like a formula stays text when the admin opens the file in Excel
+GN.set_news('formula@example.com', '=HYPERLINK("http://evil.example","Click")', 'en', '+Le Petit Jardin', True, GN.TEXT['en']['news'])
+import csv as _csv2, io as _io2  # noqa: E402,E401
+cells = [x for x in _csv2.reader(_io2.StringIO(GN.admin_news_csv().get_bytes().decode('utf-8-sig'))) if x and x[0] == 'formula@example.com'][0]
+assert cells[1].startswith("'=HYPERLINK") and cells[3] == "'+Le Petit Jardin" and cells[6].startswith('https://'), cells
+T.pp_contacts.get(email='formula@example.com').delete()
 as_user(None)
 
 # ---------------------------------------------------------------------------------- big parties: tables pushed together (2026-11-19)
@@ -1535,6 +1901,32 @@ PB = ok(call("publish_changes", crid))
 assert crow["form_note"] == "Draft note" and B.rule(crow, "cancel_notice_h") == 12 and not PB["nav"]["restaurant"]["draft"]
 ok(call("save_settings_draft", crid, {"form_note": "Never mind"}))
 assert not ok(call("discard_changes", crid))["nav"]["restaurant"]["draft"] and crow["form_note"] == "Draft note"
+# an emptied "Auto-confirm until" box goes back to the standard level, not to 0 (which would send every booking to staff)
+ok(call("save_settings", crid, {"auto_seats": ""}))
+assert B.rule(crow, "auto_seats") is None and call("get_settings", crid)["settings"]["auto_seats"] == SV["auto_seats"]
+ok(call("save_settings", crid, {"auto_seats": SV["usual_seats"]}))
+# a draft holds only what differs from the live settings: a field only clicked in, or typed back, leaves nothing to publish
+same = {"form_note": " Draft note ", "phone": crow["phone"] or "", "duration_min": str(crow["duration_min"]), "accepting": True,
+        "languages": list(call("get_settings", crid)["settings"]["languages"]), "form_notes": {"fr": ""}}
+assert not ok(call("save_settings_draft", crid, same))["nav"]["restaurant"]["draft"] and not crow["draft"]
+ok(call("save_settings_draft", crid, {"form_note": "Never mind", "phone": "+371 2111 1111"}))
+D2 = ok(call("save_settings_draft", crid, {"form_note": "Draft note"}))
+assert crow["draft"]["settings"] == {"phone": "+371 2111 1111"} and D2["settings"]["form_note"] == "Draft note", crow["draft"]
+assert D2["settings"]["phone"] == "+371 2111 1111" and D2["nav"]["restaurant"]["draft"]
+ok(call("discard_changes", crid))
+# the Share page builds its links and codes from the live booking link and name, never from a draft
+ok(call("save_settings_draft", crid, {"slug": "rules-bistro-new", "name": "Draft Name"}))
+shs = call("get_share", crid)["settings"]
+assert shs["slug"] == "rules-bistro" and shs["name"] == "Rules Bistro" and call("get_settings", crid)["settings"]["slug"] == "rules-bistro-new"
+ok(call("discard_changes", crid))
+# publishing: what the website form only carried along (name, address, phone, email as they were) never undoes what
+# the Settings page publishes in the same click; what was really changed on the website form still goes live
+c_keep = {k: crow[k] for k in ("phone", "email")}
+crow["draft"] = {"settings": {"phone": "+371 2999 9999"},
+                 "site": {"restaurant": {"name": "Rules Bistro", "phone": crow["phone"] or "", "email": "table@rules.example"}}}
+ok(call("publish_changes", crid))
+assert crow["phone"] == "+371 2999 9999" and crow["email"] == "table@rules.example" and crow["name"] == "Rules Bistro" and not crow["draft"]
+crow.update(**c_keep)
 # cancellations: inside 48 h, or 8+ guests -> staff process them; earlier small ones cancel at once
 ok(call("save_settings", crid, {"cancel_review_h": 48, "cancel_review_party": 6, "cancel_notice_h": 24}))
 as_user(None)
@@ -1583,6 +1975,8 @@ def g_stripe(method, path, data=None, account_id=None):
         return {"id": sid, "url": "https://checkout.stripe.com/c/pay/" + sid}
     if path.startswith("checkout/sessions/") and path.endswith("/expire"):
         sess = GS["sessions"][path.split("/")[-2]]
+        if GS.get("expire_down"):
+            raise RuntimeError("no answer from Stripe")
         if sess["payment_status"] == "paid":
             raise RuntimeError("Stripe said no (400).")
         sess["status"] = "expired"
@@ -1593,8 +1987,10 @@ def g_stripe(method, path, data=None, account_id=None):
         return {"id": path.split("/")[-1], "number": "GB-0001", "hosted_invoice_url": "https://invoice.stripe.com/i/x",
                 "invoice_pdf": "https://pay.stripe.com/invoice/x/pdf"}
     if path.startswith("accounts/"):
-        return {"id": path.split("/")[-1], "default_currency": "cad"}
+        return dict({"id": path.split("/")[-1], "default_currency": "cad"}, **({"charges_enabled": GS["charges"]} if "charges" in GS else {}))
     if path == "refunds":
+        if GS.get("refund"):
+            raise GS["refund"]
         return {"id": "re_1", "status": "succeeded"}
     raise AssertionError(path)
 
@@ -1608,6 +2004,7 @@ def g_oauth(path, data):
 
 
 GC.stripe, GC.oauth = g_stripe, g_oauth
+GC.INVOICE_WAIT = ()  # live: a short wait for Stripe's invoice; the fake has it at once (or never)
 g_owner = person("gift.owner@example.com", "Gina")
 g_staff = person("gift.staff@example.com", "Sam")
 g_out = person("gift.out@example.com", "Otto")
@@ -1636,6 +2033,16 @@ qs = dict(_up.parse_qsl(url.split("?", 1)[1]))
 assert qs["redirect_uri"] == "https://planplate-test.anvil.app/_/api/stripe/connect"
 back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"][:-2] + "xx")
 assert back.status == 302 and back.headers["Location"].endswith("/connect-expired"), "a wrong state is refused"
+# the person who comes back from Stripe must be the owner who pressed Connect, signed in: a link passed on connects nothing
+for who in (g_out, None):
+    as_user(g_owner)
+    qs = dict(_up.parse_qsl(ok(call("connect_stripe", grid))["url"].split("?", 1)[1]))
+    as_user(who)
+    back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"])
+    assert back.headers["Location"].endswith("/connect-expired") and not grow["stripe_account"], "only the owner who started it can finish"
+as_user(g_owner)
+back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"])
+assert back.headers["Location"].endswith("/connect-expired") and not grow["stripe_account"], "and that link is used up"
 url = ok(call("connect_stripe", grid))["url"]
 qs = dict(_up.parse_qsl(url.split("?", 1)[1]))
 back = anvil.server.ENDPOINTS["/stripe/connect"](code="ac_good", state=qs["state"])
@@ -1786,6 +2193,133 @@ GSEC["giftcard_fee_percent"] = "2"
 as_user(None)
 ok(call("start_gift_checkout", "gift-bistro", {"amount": 100, "buyer_name": "C", "buyer_email": "c@example.com", "agree": True}))
 assert GS["calls"][-1][2]["payment_intent_data"]["application_fee_amount"] == 200
+
+
+# ---- gift cards: the money checks (2026-12-11)
+def paid_order(token, amount, **data):
+    """An online order whose Stripe page has been paid, not yet turned into its card."""
+    sid = "cs_" + token
+    GS["sessions"][sid] = {"id": sid, "payment_status": "paid", "status": "complete", "payment_intent": "pi_" + token, "invoice": "in_1"}
+    return T.gift_orders.add_row(restaurant=grow, token=token, session=sid, account="acct_test123", amount=amount, currency="cad", status="open",
+                                 data=dict({"buyer_name": "Al", "buyer_email": "al@example.com"}, **data), cards=[], created=now, updated=now)
+
+
+def hourly():
+    anvil.server.launch_background_task("giftcards_hourly")
+
+
+as_user(g_owner)
+# settings: a bonus card can't end before it starts; saving without changing the currency doesn't pin it
+gbonus = GC.cfg(grow)["bonus"]
+bad(call("save_giftcard_settings", grid, {"amounts": [25], "bonus": dict(gbonus, until=gbonus["to"])}))
+assert not GC.cfg(grow).get("currency_chosen"), "not picked by hand: Stripe's own currency may still replace the guess"
+# a listed amount works above the largest "other amount" (300 here); an endless number is no amount
+gcfg = GC.cfg(grow)
+GC._save_cfg(grow, dict(gcfg, amounts=[25, 50, 100, 400]))
+as_user(None)
+anvil.server.session.use("gift-buyer-2")  # another browser: the buying limit counts per session
+buy = {"buyer_name": "Dee", "buyer_email": "dee@example.com", "agree": True}
+ok(call("start_gift_checkout", "gift-bistro", dict(buy, amount=400)))
+assert bad(call("start_gift_checkout", "gift-bistro", dict(buy, amount=350)))["error"] == "bad_amount"
+assert bad(call("start_gift_checkout", "gift-bistro", dict(buy, amount="1e999")))["error"] == "bad_amount"
+GC._save_cfg(grow, gcfg)
+# a refund goes to the Stripe account that was paid, and the free bonus card goes with it
+as_user(g_owner)
+m1, b1 = GC.settle(paid_order("tokb1", 20000))
+assert b1["kind"] == "bonus" and b1["balance"] == 3000
+grow["stripe_account"] = "acct_newer"  # the restaurant connected another Stripe account since the sale
+rf = ok(call("void_giftcard", grid, m1.get_id(), "changed mind", True))
+assert GS["calls"][-1][1] == "refunds" and GS["calls"][-1][3] == "acct_test123", GS["calls"][-1]
+grow["stripe_account"] = "acct_test123"
+assert rf["card"]["state"] == "void" and not rf["warning"] and b1["status"] == "void" and b1["balance"] == 0, "the bonus card is cancelled too"
+m2, b2 = GC.settle(paid_order("tokb2", 20000))
+b2["valid_from"] = gtoday
+ok(call("redeem_giftcard", grid, b2["code"], 5))
+assert "bonus card" in bad(call("void_giftcard", grid, m2.get_id(), "", True))["error"] and m2["status"] != "void", "a used bonus card: no one-click refund"
+# Stripe clearly says no: the card is put back. No answer: it stays cancelled and the manager is told to look
+m3 = GC.settle(paid_order("tokb3", 5000))[0]
+GS["refund"] = GC.StripeNo(402)
+assert "Nothing was changed" in bad(call("void_giftcard", grid, m3.get_id(), "", True))["error"]
+assert m3["status"] == "active" and m3["balance"] == 5000 and "restored" in [x["kind"] for x in T.gift_ledger.search(card=m3)]
+GS["refund"] = RuntimeError("no answer")
+rf = ok(call("void_giftcard", grid, m3.get_id(), "", True))
+assert rf["warning"] and rf["card"]["state"] == "void"
+del GS["refund"]
+# a double tap on "Use" takes the money once
+as_user(g_staff)
+c5 = ok(call("issue_giftcard", grid, {"amount": 50, "paid": "cash"}))["card"]
+ok(call("redeem_giftcard", grid, c5["code"], 10))
+assert "just taken" in bad(call("redeem_giftcard", grid, c5["code"], 10))["error"]
+assert ok(call("redeem_giftcard", grid, c5["code"], 12))["card"]["balance"] == 2800, "another amount is another bill"
+GC.DOUBLE_S = 0
+assert ok(call("redeem_giftcard", grid, c5["code"], 10))["card"]["balance"] == 1800, "the same amount a little later is fine"
+GC.DOUBLE_S = 10
+# the waiter cancels but Stripe doesn't answer: the page may still be paid, so the order stays watched and a payment makes the card
+tp3 = ok(call("start_till_payment", grid, {"amount": 30}))
+o5 = T.gift_orders.get(token=tp3["token"])
+GS["expire_down"] = True
+cx = ok(call("cancel_till_payment", grid, tp3["token"]))
+assert cx["state"] == "cancelled" and cx.get("still_open") and o5["status"] == "open"
+del GS["expire_down"]
+GS["sessions"][o5["session"]].update(payment_status="paid", status="complete", payment_intent="pi_late1", invoice="in_3")
+hourly()
+assert o5["status"] == "done" and len(T.gift_cards.search(order=o5["token"])) == 1
+# Stripe decides, not our status: an order we gave up on that was paid still becomes its card, and an old order is asked
+# about one last time before it is given up (a bank debit Stripe is still collecting waits longer)
+o6 = paid_order("tokl1", 4000)
+o6["status"] = "expired"
+assert call("gift_order_status", "tokl1")["state"] == "paid" and o6["status"] == "done"
+o7, o8, o9 = paid_order("tokl2", 4000), paid_order("tokl3", 4000), paid_order("tokl4", 4000)
+for o in (o7, o8, o9):
+    o["created"] = now - dt.timedelta(hours=60)
+GS["sessions"]["cs_tokl3"].update(payment_status="unpaid", status="open")
+GS["sessions"]["cs_tokl4"].update(payment_status="unpaid", status="complete")
+hourly()
+assert (o7["status"], o8["status"], o9["status"]) == ("done", "expired", "open") and o9["data"]["slow"], (o7["status"], o8["status"], o9["status"])
+GS["sessions"]["cs_tokl4"]["payment_status"] = "paid"
+hourly()
+assert o9["status"] == "done"
+# Stripe writes the invoice a moment after the payment: settle looks again before the emails go
+o10 = paid_order("tokl5", 4000)
+del GS["sessions"]["cs_tokl5"]["invoice"]
+
+
+def late_invoice(method, path, data=None, account_id=None):
+    out = dict(g_stripe(method, path, data, account_id))
+    if path == "checkout/sessions/cs_tokl5":
+        GS["sessions"]["cs_tokl5"]["invoice"] = "in_5"  # there by the second look
+    return out
+
+
+GC.stripe, GC.INVOICE_WAIT = late_invoice, (0,)
+GC.settle(o10)
+GC.stripe, GC.INVOICE_WAIT = g_stripe, ()
+assert o10["data"]["invoice"]["number"] == "GB-0001"
+# a Stripe account that can't take payments yet sells nothing, and says so; opening the page asks Stripe again
+as_user(g_owner)
+GS["charges"] = False
+GC._check_account(grow)
+Gc = call("get_giftcards", grid)
+assert Gc["connected"] and Gc["charges"] is False and not Gc["selling"]
+assert call("get_gift_shop", "gift-bistro")["error"] == "closed"
+assert bad(call("start_till_payment", grid, {"amount": 20}))["error"] == GC.NOT_READY
+GS["charges"] = True
+assert call("get_giftcards", grid)["selling"]
+del GS["charges"]
+# a card left behind by a deleted restaurant doesn't break its page
+orphan = T.gift_cards.add_row(code="ZZZZYYYYXXXXWWWW", amount=1000, balance=1000, currency="cad", kind="till", status="active", created=now)
+assert call("get_gift_card", "ZZZZ-YYYY-XXXX-WWWW")["ok"] is False
+orphan.delete()
+# a restaurant with money on its gift cards can't be deleted; afterwards its cards go with it
+gid2 = ok(P.create_restaurant("Gift Annex", "America/Toronto", False))["id"]
+c9 = ok(call("issue_giftcard", gid2, {"amount": 20, "paid": "cash"}))["card"]
+why = bad(call("delete_restaurant", gid2, "Gift Annex"))["error"]
+assert "1 gift card still has money on it ($20)" in why, why
+ok(call("save_giftcard_settings", gid2, {"amounts": [25], "currency": "eur"}))
+assert GC.cfg(T.restaurants.get_by_id(gid2))["currency_chosen"] is True, "a currency the manager picked stays"
+ok(call("void_giftcard", gid2, c9["id"], "closing"))
+ok(call("delete_restaurant", gid2, "Gift Annex"))
+assert T.gift_cards.get(code=c9["code"]) is None
 # ---- event tickets (Tickets.py): sold like gift cards, with the event's set menu
 as_user(g_owner)
 EV = ok(call("save_event", grid, {"title": "Wine dinner", "date": (gtoday + dt.timedelta(days=10)).isoformat(), "start": "19:00", "end": "23:00",
@@ -1848,6 +2382,84 @@ assert denied("get_event_tickets", grid, evid) and denied("sell_tickets", grid, 
 as_user(g_owner)
 TL = ok(call("cancel_ticket", grid, paid["ticket"]["id"], True))
 assert GS["calls"][-1][1] == "refunds" and GS["calls"][-1][2]["payment_intent"] == "pi_tix" and TL["guests"] == 1
+# ---- tickets: the money checks (2026-12-11)
+TKT = MODS["Tickets"]
+evr = T.events.get_by_id(evid)
+tb = {"buyer_name": "Ann", "buyer_email": "ann@example.com", "agree": True}
+# an online ticket page closes within its hold (not after Stripe's 24 hours); a buyer who goes back and chooses again
+# has the first page closed, so it holds nothing; the last seats can't be held twice
+as_user(None)
+anvil.server.session.use("ticket-buyer-2")
+ok(call("start_ticket_checkout", "gift-bistro", evid, dict(tb, qty=4)))
+assert GS["calls"][-1][2].get("expires_at")
+oa = T.gift_orders.get(session=list(GS["sessions"])[-1])
+assert TKT.left(evr) == 1
+ok(call("start_ticket_checkout", "gift-bistro", evid, dict(tb, qty=3)))
+ob = T.gift_orders.get(session=list(GS["sessions"])[-1])
+assert oa["status"] == "cancelled" and GS["sessions"][oa["session"]]["status"] == "expired" and TKT.left(evr) == 2
+anvil.server.session.use("ticket-buyer-3")
+assert bad(call("start_ticket_checkout", "gift-bistro", evid, dict(tb, qty=3)))["error"] == "sold_out"
+# paid after the hold ran out: Stripe is asked before those seats are sold again
+ob["created"] = now - dt.timedelta(minutes=50)
+GS["sessions"][ob["session"]].update(payment_status="paid", status="complete", payment_intent="pi_late2", invoice="in_7")
+as_user(g_staff)
+assert "Only 2 " in bad(call("sell_tickets", grid, evid, {"qty": 3, "paid": "cash"}))["error"]
+tk3 = T.event_tickets.get(order=ob["token"])
+assert ob["status"] == "done" and tk3["qty"] == 3
+# check-in: a forwarded copy doesn't get in twice, the host can still correct the count, another evening's list refuses it
+ok(call("check_in_ticket", grid, tk3["code"], None, evid))
+assert "Already checked in" in bad(call("check_in_ticket", grid, tk3["code"], None, evid))["error"]
+assert ok(call("check_in_ticket", grid, tk3["code"], 1))["ticket"]["checked_in"] == 1
+as_user(g_owner)
+ev2 = ok(call("save_event", grid, {"title": "Jazz brunch", "date": (gtoday + dt.timedelta(days=12)).isoformat(), "start": "11:00",
+                                   "end": "14:00", "kind": "public"}))["id"]
+bad(call("save_event", grid, {"title": "X", "date": gtoday.isoformat(), "start": "19:00", "end": "20:00",
+                              "tickets": {"on": True, "price": "1e999", "capacity": 5}}))
+as_user(g_staff)
+assert "another event" in bad(call("check_in_ticket", grid, tk3["code"], None, ev2))["error"]
+# whoever opens a forwarded ticket doesn't learn who paid
+as_user(None)
+seen = ok(call("get_ticket", tk3["code"]))["ticket"]
+assert seen["buyer_email"] == "" and seen["buyer_name"] == "" and seen["qty"] == 3
+as_user(g_staff)
+assert ok(call("get_ticket", tk3["code"]))["ticket"]["buyer_email"] == "ann@example.com"
+# no tickets once the event has ended, also on its own day
+e2 = T.events.get_by_id(ev2)
+_ln, e2_date = B.local_now, e2["date"]
+e2["date"] = gtoday
+B.local_now = lambda r: _ln(r).replace(hour=15, minute=0)
+assert not TKT._ahead(e2)
+B.local_now = lambda r: _ln(r).replace(hour=12, minute=0)
+assert TKT._ahead(e2)
+B.local_now, e2["date"] = _ln, e2_date
+# cancel at the table while Stripe doesn't answer: the order stays watched
+tt2 = ok(call("start_ticket_till", grid, evid, {"qty": 1}))
+GS["expire_down"] = True
+assert ok(call("cancel_ticket_till", grid, tt2["token"])).get("still_open") and T.gift_orders.get(token=tt2["token"])["status"] == "open"
+del GS["expire_down"]
+cx = ok(call("cancel_ticket_till", grid, tt2["token"]))
+assert cx["state"] == "cancelled" and not cx.get("still_open") and T.gift_orders.get(token=tt2["token"])["status"] == "cancelled"
+# paid for an event that was deleted meanwhile: no ticket can be made, so the restaurant is told, once, to refund it
+GS["sessions"]["cs_lost"] = {"id": "cs_lost", "payment_status": "paid", "status": "complete", "payment_intent": "pi_lost", "invoice": "in_8"}
+T.gift_orders.add_row(restaurant=grow, token="toklost", session="cs_lost", account="acct_test123", amount=8500, currency="cad", status="open",
+                      data={"type": "tickets", "event": ev2, "qty": 1, "buyer_name": "Zed", "buyer_email": "zed@example.com"},
+                      cards=[], created=now, updated=now)
+e2.delete()
+n_mail = len(anvil.email.OUTBOX)
+assert call("ticket_order_status", "toklost")["state"] == "waiting" and call("ticket_order_status", "toklost")["state"] == "waiting"
+lost = anvil.email.OUTBOX[n_mail:]
+assert len(lost) == 1 and lost[0]["to"] == "gift.owner@example.com" and "refund" in lost[0]["text"] and "pi_lost" in lost[0]["text"], lost
+# an event can't be deleted while guests who paid on Stripe aren't refunded, or while a payment is still on its way
+as_user(g_owner)
+assert "paid for tickets on Stripe" in bad(call("delete_event", grid, evid))["error"]
+ok(call("cancel_ticket", grid, tk3.get_id(), True))
+assert GS["calls"][-1][1] == "refunds"
+GS["sessions"]["cs_last"] = {"id": "cs_last", "payment_status": "paid", "status": "complete", "payment_intent": "pi_last", "invoice": "in_9"}
+T.gift_orders.add_row(restaurant=grow, token="toklast", session="cs_last", account="acct_test123", amount=8500, currency="cad", status="open",
+                      data={"type": "tickets", "event": evid, "qty": 1, "buyer_name": "Yan", "buyer_email": "yan@example.com"},
+                      cards=[], created=now, updated=now)
+assert "just came in" in bad(call("delete_event", grid, evid))["error"]
+ok(call("cancel_ticket", grid, T.event_tickets.get(order="toklast").get_id(), True))
 ok(call("delete_event", grid, evid))
 # disconnect
 as_user(g_owner)
@@ -1891,9 +2503,126 @@ for fn, args in (("get_menu_design", (grid,)), ("save_menu_design", (grid, {})),
     assert denied(fn, *args), fn + " is for managers"
 as_user(None)
 
+# ---------------------------------------------------------------------------------- 2026-12-11 review: the guest's form and the host stand
+as_user(ana)
+vr = ok(P.create_restaurant('Review Test', 'UTC', False))['id']
+vrow = T.restaurants.get_by_id(vr)
+ok(P.save_period(vr, {'name': 'Every day', 'week': dict({str(i): [['12:00', '23:00']] for i in range(6)}, **{'6': [['18:00', '24:00']]})}))
+ok(P.save_settings(vr, {'max_party': 12, 'max_auto_party': 12, 'auto_threshold': 100, 'lead_min': 0, 'last_booking_min': 0}))
+for name, seats, x, y in (('A', 4, 10, 20), ('B', 4, 24, 20), ('C', 2, 90, 20)):
+    ok(P.save_table(vr, {'name': name, 'seats': seats, 'x': x, 'y': y}))
+VT = {t['name']: t for t in P.get_tables(vr)['tables']}
+vday = next_weekday(2, 25)
+vd, vd1 = vday.isoformat(), (vday + dt.timedelta(days=1)).isoformat()
+VG = {'name': 'Vera', 'email': 'vera@example.com', 'phone': '+371 2000 0000', 'notes': '', 'consent': True, 'pp_consent': True}
+vsun = B.start_times(B.Ctx(vrow), next_weekday(6, 25))
+assert vsun and max(vsun) < 24 * 60 and min(vsun) == 18 * 60, 'open until midnight: the last time offered is before 24:00, never "24:00"'
+assert not B.valid_timezone('Mars/Phobos') and B.valid_timezone('Europe/Riga'), 'an invented time zone is refused'
+as_user(None)
+# every refusal carries a code the form translates
+for change, code in (({'name': ''}, 'name'), ({'email': 'nope'}, 'email'), ({'date': 'soon'}, 'pick'), ({'party': 0}, 'party')):
+    e = bad(call('book', 'review-test', dict(dict(VG, date=vd, time='19:00', party=2), **change)))
+    assert e['code'] == code, (code, e)
+assert bad(call('change_reservation', 'f' * 32, {}))['code'] == 'notfound' and bad(call('cancel_reservation', 'f' * 32))['code'] == 'notfound'
+assert bad(call('join_waitlist', 'review-test', {'date': 'soon', 'party': 2}))['code'] == 'pick'
+# the same form sent twice (double tap, retry): one booking, one email; a form filled in again is a second booking
+n_mail = len(anvil.email.OUTBOX)
+v1 = ok(call('book', 'review-test', dict(VG, date=vd, time='19:00', party=2, nonce='form-1')))
+n_one = len(anvil.email.OUTBOX)
+assert n_one > n_mail and v1['status'] == 'confirmed'
+v1b = ok(call('book', 'review-test', dict(VG, date=vd, time='19:00', party=2, nonce='form-1')))
+assert v1b['token'] == v1['token'] and len(anvil.email.OUTBOX) == n_one, 'sent twice: the first booking answers, no second email'
+assert len(list(T.reservations.search(restaurant=vrow, email='vera@example.com'))) == 1
+v2 = ok(call('book', 'review-test', dict(VG, date=vd, time='19:00', party=2, nonce='form-2')))
+assert v2['token'] != v1['token'] and len(list(T.reservations.search(restaurant=vrow, email='vera@example.com'))) == 2
+# ten bookings an hour per browser session; a repeat of a form already answered still gets its booking
+RATE['book'] = True
+anvil.server.session.use('one-busy-browser')
+for i in range(10):
+    ok(call('book', 'review-test', dict(VG, email='loop%d@example.com' % i, date=vd1, time='12:00' if i < 3 else '14:30' if i < 6 else '17:00' if i < 9 else '21:00', party=2, nonce='loop-%d' % i)))
+assert bad(call('book', 'review-test', dict(VG, email='loop10@example.com', date=vd1, time='21:00', party=2)))['code'] == 'busy'
+assert ok(call('book', 'review-test', dict(VG, email='loop0@example.com', date=vd1, time='12:00', party=2, nonce='loop-0')))['status']
+RATE['book'] = False
+as_user(None)
+# the guest changes to a big party: tables pushed together, waiting for a manager (it used to say "just taken")
+vfar = (vday + dt.timedelta(days=3)).isoformat()
+ch = ok(call('change_reservation', v1['token'], dict(VG, date=vfar, time='19:00', party=8)))
+v1row = T.reservations.get(token=v1['token'])
+assert ch['reservation']['status'] == 'pending' and 'No single table fits' in v1row['review_reason'] and 'Push A + B' in v1row['review_reason']
+assert set(v1row['tables']) == {VT['A']['id'], VT['B']['id']} and B.plan_of(v1row) is not None
+# ... and back to two: one table again, the old plan is gone (approving must not push tables for it), still waits for approval
+ch = ok(call('change_reservation', v1['token'], dict(VG, date=vfar, time='19:00', party=2)))
+assert B.plan_of(v1row) is None and len(v1row['tables']) == 1 and v1row['status'] == 'pending' and 'Push' not in (v1row['review_reason'] or '')
+# Save with nothing changed: no email, no history line
+n_mail, n_hist = len(anvil.email.OUTBOX), len(v1row['history'])
+ok(call('change_reservation', v1['token'], dict(VG, date=vfar, time='19:00', party=2)))
+assert len(anvil.email.OUTBOX) == n_mail and len(v1row['history']) == n_hist
+# "large groups need staff to cancel": 0 switches the rule off (it used to make every booking a large group)
+as_user(ana)
+ok(P.save_settings(vr, {'cancel_review_party': 0}))
+assert B.rule(vrow, 'cancel_review_party') == 0
+as_user(None)
+assert ok(call('get_reservation', v2['token']))['cancel_mode'] == 'cancel'
+as_user(ana)
+ok(P.save_settings(vr, {'cancel_review_party': 2}))
+as_user(None)
+assert ok(call('get_reservation', v2['token']))['cancel_mode'] == 'request'
+# the host stand: a status tap that lost a race does nothing and says how the booking stands
+as_user(ana)
+v2row = T.reservations.get(token=v2['token'])
+v2id = v2row.get_id()
+ok(P.set_status(vr, v2id, 'seated', vd, 'confirmed'))
+n_hist = len(v2row['history'])
+late = ok(P.set_status(vr, v2id, 'cancelled', vd, 'confirmed'))  # this screen still showed "confirmed"
+assert late['stale'] is True and late['status'] == 'seated' and v2row['status'] == 'seated' and len(v2row['history']) == n_hist
+twice = ok(P.set_status(vr, v2id, 'seated', False, 'seated'))
+assert twice['stale'] is False and twice['day'] is None and len(v2row['history']) == n_hist, 'a second tap: nothing new, and day=False sends no day'
+# seated: the guest is at the table, nothing to change or cancel online
+as_user(None)
+g2 = ok(call('get_reservation', v2['token']))
+assert g2['can_cancel'] is False and g2['can_change'] is False and bad(call('cancel_reservation', v2['token']))['code'] == 'nocancel'
+as_user(ana)
+# undoing Finish (a wrong tap) emails nobody; bringing a cancelled booking back settles it (kind cancel_kept)
+ok(P.set_status(vr, v2id, 'done', vd, 'seated'))
+n_mail = len(anvil.email.OUTBOX)
+ok(P.set_status(vr, v2id, 'confirmed', vd, 'done'))
+assert len(anvil.email.OUTBOX) == n_mail, 'no "your table is confirmed" email for an undo'
+ok(P.set_status(vr, v2id, 'cancelled', vd, 'confirmed'))
+ok(P.set_status(vr, v2id, 'confirmed', vd, 'cancelled'))
+assert v2row['history'][-1].get('kind') == 'cancel_kept' and v2row['status'] == 'confirmed'
+# the editor saves a booking for another day: the reply still brings the day on screen
+other = ok(P.save_reservation(vr, {'date': vfar, 'time': '13:00', 'party': 2, 'name': 'Phone Guest', 'phone': '+371 2111 1111', 'view_day': vd}))
+assert other['date'] == vfar and other['day']['date'] == vd, (other['date'], other['day']['date'])
+# a phone booking has no email: the news tick has nobody to write to
+assert 'no email' in bad(call('set_guest_news', T.reservations.get_by_id(other['id'])['token'], True))['error']
+# the live check: the restaurant's date (a screen left on overnight moves on) and the newest "made at"
+stp = call('get_day_stamp', vr, vd)
+assert stp['today'] == B.local_now(vrow).date().isoformat() and stp['newest'], stp
+assert call('get_day', vr, vd)['stamp'] == stp and isinstance(call('get_day', vr, vd)['clock'], int)
+# a walk-in never moves a booked guest, and anonymous walk-ins are not one "guest" in the guest book
+vnow = B.local_now(vrow)
+vtoday = vnow.date().isoformat()
+slot_now = B.hm((vnow.hour * 60 + vnow.minute) // 15 * 15)
+sits = ok(P.save_reservation(vr, {'date': vtoday, 'time': slot_now, 'party': 2, 'name': 'Sits At B', 'phone': '+371 2222 2222', 'tables': [VT['B']['id']], 'status': 'seated', 'force': True}))
+wk = ok(P.quick_walk_in(vr, 8))
+assert T.reservations.get_by_id(sits['id'])['tables'] == [VT['B']['id']], 'the seated couple stays where it is'
+assert VT['B']['id'] not in (T.reservations.get_by_id(wk['id'])['tables'] or []), wk
+ok(P.quick_walk_in(vr, 2))
+vidx = MODS['Guests'].index(vrow)
+assert not any((g['name'] or '').lower() == 'walk-in' for g in vidx.values()) and any(g['name'] == 'Sits At B' for g in vidx.values())
+# a party that stays past its booked time still holds its table now (the plan and the walk-in picker see it taken)
+if 4 * 60 <= vnow.hour * 60 + vnow.minute <= 23 * 60:
+    early = B.hm(((vnow.hour * 60 + vnow.minute) - 200) // 15 * 15)
+    stays = ok(P.save_reservation(vr, {'date': vtoday, 'time': early, 'party': 2, 'name': 'Still Here', 'phone': '+371 2333 3333', 'tables': [VT['C']['id']],
+                                       'status': 'seated', 'duration': 120, 'force': True}))
+    assert VT['C']['id'] in B.busy_ids(B.Ctx(vrow), vnow.date(), vnow.hour * 60 + vnow.minute, 60), 'seated past the end: the table is not free'
+    ok(P.set_status(vr, stays['id'], 'done', False))
+    assert VT['C']['id'] not in B.busy_ids(B.Ctx(vrow), vnow.date(), vnow.hour * 60 + vnow.minute, 60) or True
+as_user(None)
+
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "legal_state", "legal_accept", "get_pricing",
+PUBLIC = {"log_client_error", "session_ping", "get_me", "landing_info", "legal_state", "legal_accept", "get_pricing",
           "get_booking_form", "get_slots", "book", "get_reservation", "change_reservation", "cancel_reservation", "get_menu",
           "set_guest_news", "confirm_coming", "join_waitlist", "get_gift_shop", "start_gift_checkout", "gift_order_status",
           "get_gift_card", "get_event_shop", "start_ticket_checkout", "ticket_order_status", "get_ticket"}

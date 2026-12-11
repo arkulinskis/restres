@@ -36,7 +36,8 @@ class TicketList(TicketListTemplate):
         self.empty.visible = not D["tickets"]
 
     def _checkin(self, ticket, **event_args):
-        r = state.call("check_in_ticket", self.rid, ticket["code"])
+        # the event goes along so a ticket for another evening is refused here
+        r = state.call("check_in_ticket", self.rid, ticket["code"], None, self.eid)
         if r:
             self.changed = True
             state.toast("%s checked in" % (ticket["buyer_name"] or ticket["code_text"]), "ok")
@@ -47,7 +48,7 @@ class TicketList(TicketListTemplate):
         code = (self.code_box.text or "").strip()
         if not code:
             return
-        r = state.call("check_in_ticket", self.rid, code)
+        r = state.call("check_in_ticket", self.rid, code, None, self.eid)
         if r:
             t = r["ticket"]
             self.code_box.text = ""

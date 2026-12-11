@@ -595,6 +595,16 @@ def media_storage():
             "cloudinary": bool(cloudinary()), "can_undo": len(common.get_setting(BACKUP) or {})}
 
 
+def _preview(send, *args):
+    """Copy a photo's small preview into the bucket. True when it got there; a failure only means "no preview"
+    (the photo itself still moves), as when the preview is missing."""
+    try:
+        return send(*args) is not None
+    except Exception as e:
+        print("media_move: preview not copied:", e)
+        return False
+
+
 def _move_one(row, cf):
     """Copy one photo/video (Cloudinary or stored in PlanPlate) into the bucket, then point the row there."""
     r, video = row["restaurant"], row["kind"] == "video"
@@ -603,12 +613,12 @@ def _move_one(row, cf):
     if row["provider"] == "cloudinary":
         u = urls(row)  # the same sizes the website shows today (1600px, square 480 preview, video poster)
         info = _cf_copy(cf, obj, u["url"], limit)
-        thumb = bool(u["thumb_url"]) and _cf_copy(cf, obj + "-thumb", u["thumb_url"], MAX_THUMB * 4) is not None
+        thumb = bool(u["thumb_url"]) and _preview(_cf_copy, cf, obj + "-thumb", u["thumb_url"], MAX_THUMB * 4)
     else:
         if row["media"] is None:
             raise ValueError("no file stored")
         info = _cf_put(cf, obj, row["media"], "video" if video else "image", limit)
-        thumb = row["thumb"] is not None and _cf_put(cf, obj + "-thumb", row["thumb"], "image", MAX_THUMB * 4) is not None
+        thumb = row["thumb"] is not None and _preview(_cf_put, cf, obj + "-thumb", row["thumb"], "image", MAX_THUMB * 4)
     t = str((info or {}).get("type") or "")
     fmt = (VIDEO_TYPES if video else IMAGE_TYPES).get(t)
     if not fmt:
@@ -690,12 +700,13 @@ def photo_file(key, s=None, **kw):
     row = app_tables.photos.get(key=str(key or "")) if re.match(r"^[0-9a-f]{24,32}$", str(key or "")) else None
     if row is None or row["provider"] != "planplate":
         return anvil.server.HttpResponse(404, "Not found", headers={"Content-Type": "text/plain"})
-    media = row["thumb"] if (s == "thumb" and row["thumb"] is not None) else row["media"]
+    whole = not (s == "thumb" and row["thumb"] is not None)  # the file itself, not its small preview
+    media = row["media"] if whole else row["thumb"]
     if media is None:
         return anvil.server.HttpResponse(404, "Not found", headers={"Content-Type": "text/plain"})
     headers = {"Content-Type": media.content_type, "Cache-Control": "public, max-age=31536000, immutable",
-               "Access-Control-Allow-Origin": "*", "Accept-Ranges": "bytes"}
-    if row["kind"] == "video" and media is row["media"]:
+               "Access-Control-Allow-Origin": "*", "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff"}
+    if row["kind"] == "video" and whole:  # (not "media is row['media']": every read of a row's file gives a new object)
         req = getattr(anvil.server, "request", None)
         rng = (getattr(req, "headers", None) or {}).get("range") if req is not None else None
         if rng:
@@ -706,18 +717,14 @@ def photo_file(key, s=None, **kw):
 
 
 def find_restaurant(ref):
-    """A restaurant by booking-link slug (what websites use) or by row id."""
+    """A restaurant by booking-link slug (what websites use) or by its old PlanPlate id. Not by row id: row ids
+    count up, so the public feeds would let anyone walk through every restaurant (nothing ever linked by row id)."""
     ref = str(ref or "").strip()
     if not ref:
         return None
     r = app_tables.restaurants.get(slug=ref.lower())
     if r is None and re.match(r"^[0-9a-fA-F-]{32,36}$", ref):
         r = app_tables.restaurants.get(legacy_id=ref.lower())
-    if r is None and ref.startswith("["):
-        try:
-            r = app_tables.restaurants.get_by_id(ref)
-        except Exception:
-            r = None
     return r
 
 

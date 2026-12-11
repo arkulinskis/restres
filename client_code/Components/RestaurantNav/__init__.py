@@ -15,6 +15,7 @@ class RestaurantNav(RestaurantNavTemplate):
 
     def __init__(self, **properties):
         self._nav: dict = {"restaurant": {}}
+        self.blocked = False
         self.init_components(**properties)
 
     def show(self, nav):
@@ -51,7 +52,8 @@ class RestaurantNav(RestaurantNavTemplate):
         window_title = dict((p, label) for p, label, icon, need in pp.TABS).get(self.tab, "")
         window_title = window_title or ("Special days & periods" if self.tab == "special" else "")
         from anvil.js import window
-        window.document.title = "%s · %s · PlanPlate" % (window_title, r["name"])
+        waiting = ((state.me() or {}).get("alerts") or {}).get("pending") or 0  # the bell's count stays in the tab title
+        window.document.title = "%s%s · %s · PlanPlate" % ("(%d) " % waiting if waiting else "", window_title, r["name"])
 
     def set_draft(self, on):
         """Show or hide "Publish changes" (a page saved a draft: Settings, Website)."""
@@ -59,6 +61,12 @@ class RestaurantNav(RestaurantNavTemplate):
 
     @handle("publish_button", "click")
     def publish_button_click(self, **event_args):
+        # the page under the menu saves by itself a moment after each change: it saves now what is still waiting
+        # (x-flush), so the last thing typed is published too. A page whose change was refused sets blocked.
+        self.blocked = False
+        self.raise_event("x-flush")
+        if self.blocked:
+            return state.toast("Not published: your last change isn't saved. See the message on this page.", "error")
         r = state.call("publish_changes", self._nav["restaurant"]["id"])
         if r:
             self.set_draft(False)
@@ -70,6 +78,7 @@ class RestaurantNav(RestaurantNavTemplate):
         if not confirm("Everything you changed since the last publish goes back to what guests see now.",
                        title="Discard your changes?", buttons=[("Keep them", False), ("Discard", True)]):
             return
+        self.raise_event("x-drop")  # a change still waiting to save by itself is dropped too (or it would come back as a new draft)
         r = state.call("discard_changes", self._nav["restaurant"]["id"])
         if r:
             self.set_draft(False)

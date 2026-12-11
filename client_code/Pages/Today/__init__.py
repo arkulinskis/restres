@@ -21,9 +21,12 @@ class Today(TodayTemplate):
 
     def _arrival_status(self, res, status, **event_args):
         """One tap in Who's coming: Seat a guest who arrived, or Finish a table that left."""
-        r = state.call("set_status", self.rid, res["id"], status)
+        r = state.call("set_status", self.rid, res["id"], status, False, res.get("status"))  # False: Today loads its own data
         if r:
-            state.toast("Seated" if status == "seated" else "Finished", "ok")
+            if r.get("stale"):
+                state.toast("This booking was changed meanwhile: it is now %s." % pp.STATUS.get(r.get("status"), r.get("status") or "updated").lower())
+            else:
+                state.toast("Seated" if status == "seated" else "Finished", "ok")
             self.D = anvil.server.call("get_today", self.rid)
             self._draw()
             shell = getattr(self, "layout", None)

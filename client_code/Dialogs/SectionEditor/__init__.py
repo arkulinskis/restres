@@ -20,8 +20,12 @@ class SectionEditor(SectionEditorTemplate):
 
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
-        r = anvil.server.call("save_section", self.rid, {"id": self.section["id"] if self.section else None,
-                                                          "title": self.title_box.text or "", "description": self.desc_box.text or ""})
+        self.save_button.enabled = False  # a second click while this is on its way would add the section twice
+        try:
+            r = anvil.server.call("save_section", self.rid, {"id": self.section["id"] if self.section else None,
+                                                              "title": self.title_box.text or "", "description": self.desc_box.text or ""})
+        finally:
+            self.save_button.enabled = True
         if r and r.get("ok") is False:
             self.message.visible, self.message.text = True, r.get("error") or "Could not save."
             return

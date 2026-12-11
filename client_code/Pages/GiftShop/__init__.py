@@ -52,10 +52,15 @@ class GiftShop(GiftShopTemplate):
         self.langs_panel.visible = len(langs) > 1 and not self.token
         self.langs_panel.items = [{"label": l.upper(), "value": l, "on": l == i18n.lang(), "title": i18n.NAMES.get(l, l),
                                    "aria": i18n.NAMES.get(l, l)} for l in langs]
-        step = "done" if self.done.get("state") == "paid" else "wait" if self.token else "buy" if self.D.get("ok") else "problem"
+        # lost: a "done" link whose order the server doesn't know (mistyped or cut short), so waiting would never end
+        lost = self.done.get("state") == "unknown"
+        step = "done" if self.done.get("state") == "paid" else "problem" if lost else "wait" if self.token else \
+            "buy" if self.D.get("ok") else "problem"
         self.problem_card.visible, self.buy_card.visible = step == "problem", step == "buy"
         self.wait_card.visible, self.done_card.visible = step == "wait", step == "done"
-        if step == "problem":
+        if step == "problem" and lost:
+            self.problem_title.text, self.problem_text.text = T("gc_not_found"), T("gc_not_found_t")
+        elif step == "problem":
             missing = self.D.get("error") == "not_found"
             self.problem_title.text = T("gc_missing") if missing else T("gc_closed")
             self.problem_text.text = "" if missing else T("gc_closed_t")

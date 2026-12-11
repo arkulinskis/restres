@@ -118,7 +118,9 @@ class Events(EventsTemplate):
         res = state.call_quiet("save_event_setup", self.rid, self.sel, setup if setup is not None else {"reset": True})
         if res and res.get("ok") is not False:
             self.D = res
-            return True
+            return res  # the room editor reads "booked" from it
+        if res:
+            state.toast(res.get("error") or "Not saved.", "error")
         return False
 
     @handle("back_button", "click")
@@ -126,3 +128,8 @@ class Events(EventsTemplate):
         self.room.flush()
         self.sel = None
         self._refresh()
+
+    @handle("", "hide")
+    def form_hide(self, **event_args):
+        if self.sel is not None:  # leaving by a tab or the browser's Back within a second of the last change: save it
+            self.room.flush()

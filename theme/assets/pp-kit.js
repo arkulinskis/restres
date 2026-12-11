@@ -360,6 +360,8 @@
       i.type = 'file'; i.accept = accept || 'image/*'; i.multiple = !!multiple;
       i.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
       i.onchange = function () { var f = Array.prototype.slice.call(i.files || []); i.remove(); resolve(f); };
+      // closing the file window without choosing: answer "no files", or the caller waits for ever ("Choose files…" stays up)
+      i.addEventListener('cancel', function () { i.remove(); resolve([]); });
       document.body.appendChild(i);
       i.click();
     });
@@ -573,14 +575,16 @@
 (function () {
   var PP = window.PP;
   // An .ics calendar file for the reservation (floating local time, like the booking itself).
-  PP.ics = function (res, restaurant, link) {
-    function stamp(date, min) { return date.replace(/-/g, '') + 'T' + PP.hm(min).replace(':', '') + '00'; }
+  // texts = {title, text} in the guest's language (pp.ics); a booking that runs past midnight ends on the next day.
+  PP.ics = function (res, restaurant, link, texts) {
+    texts = texts || {};
+    function stamp(date, min) { return PP.addDays(date, Math.floor(min / 1440)).replace(/-/g, '') + 'T' + PP.hm(min % 1440).replace(':', '') + '00'; }
     function clean(s) { return String(s || '').replace(/[\\;,]/g, function (c) { return '\\' + c; }).replace(/\n/g, '\\n'); }
     var now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PlanPlate//Reservations//EN', 'BEGIN:VEVENT', 'UID:' + res.token + '@planplate', 'DTSTAMP:' + now,
       'DTSTART:' + stamp(res.date, res.start_min), 'DTEND:' + stamp(res.date, res.start_min + res.duration),
-      'SUMMARY:' + clean('Table at ' + restaurant.name), 'LOCATION:' + clean(restaurant.address),
-      'DESCRIPTION:' + clean(res.party + ' guests. Change or cancel: ' + link), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      'SUMMARY:' + clean(texts.title || ('Table at ' + restaurant.name)), 'LOCATION:' + clean(restaurant.address),
+      'DESCRIPTION:' + clean(texts.text || (res.party + ' guests. Change or cancel: ' + link)), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
     a.download = 'reservation.ics';

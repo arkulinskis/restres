@@ -169,6 +169,8 @@ def guest_email(res, event):
     notice = ""
     if key in ("confirmed", "pending", "changed") and B.rule(r, "cancel_notice_h"):  # Settings -> Cancellations
         notice = t["notice"].format(h=B.rule(r, "cancel_notice_h"))
+        if B.rule(r, "cancel_notice_h") == 1:  # a notice of one hour
+            notice = notice.replace("1 hours", "1 hour").replace("1 heures", "1 heure").replace("1 stundas", "1 stundu")
         paras.append(_esc(notice))
     facts = [(t["date"], fmt_date(d, lang)), (t["time"], B.hm(start)), (t["guests"], str(int(res["party"] or 0)))]
     link = origin() + "/#r/" + res["token"]
@@ -277,12 +279,17 @@ def cancel_alert(res):
     return to, subject, text, html
 
 
-def invite(r, email, role, inviter):
+def invite(r, email, role, inviter, link=None):
+    """The team invitation. `link` is the personal address that gives the access (common.invite_link): opening it
+    and signing in (or creating an account) is what proves this inbox belongs to the person who joins."""
     who = (inviter["display_name"] or inviter["email"]) if inviter else "A colleague"
     role_text = "a manager" if role == "manager" else "a member of staff"
     subject = "%s gave you access to %s on PlanPlate" % (who, r["name"])
+    link = link or (origin() + "/")
     paras = ["%s added you to <strong>%s</strong> as %s." % (_esc(who), _esc(r["name"]), role_text),
-             "Sign in, or create an account, with this email address (%s) and the restaurant appears in your list." % _esc(email)]
-    html = _page("You're invited", paras, None, ("Open PlanPlate", origin() + "/"))
-    text = "%s added you to %s as %s.\n\nSign in or create an account with %s at %s/" % (who, r["name"], role_text, email, origin())
+             "Open the link below, then sign in or create an account: the restaurant appears in your list. "
+             "The link is yours alone, so please don't forward this email."]
+    html = _page("You're invited", paras, None, ("Join %s" % r["name"], link))
+    text = ("%s added you to %s as %s.\n\nOpen this link, then sign in or create an account:\n%s\n\n"
+            "The link is yours alone, so please don't forward this email." % (who, r["name"], role_text, link))
     _send(email, subject, text, html)

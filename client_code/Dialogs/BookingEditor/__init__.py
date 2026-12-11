@@ -2,6 +2,7 @@ import datetime
 
 from anvil import *
 import anvil.server
+from anvil.js import window
 
 from ._anvil_designer import BookingEditorTemplate
 from ... import pp, state
@@ -86,7 +87,8 @@ class BookingEditor(BookingEditorTemplate):
         self.restore_button.visible = old and st in ("cancelled", "declined", "no_show", "done")
         hist: list = list(r.get("history") or [])
         self.hist_box.visible = bool(hist)
-        self.hist_label.text = "\n".join("%s  %s" % (state.short_date(h["at"]) + " " + h["at"][11:16], h["what"]) for h in reversed(hist))
+        # the stamps are UTC: shown in this device's time, not as "00:40 the next day" for a 19:40 cancellation
+        self.hist_label.text = "\n".join("%s  %s" % (window.PP.fmtStamp(h["at"]), h["what"]) for h in reversed(hist))
         self.consent_label.visible = bool(r.get("consent"))
         self.consent_label.text = "The guest agreed to the privacy notice on %s." % state.short_date(r.get("consent_at") or "")
         self._say(None)
@@ -190,20 +192,22 @@ class BookingEditor(BookingEditorTemplate):
         payload = dict(v, id=None if self.is_new else self.res["id"], force=force, tables=tables,
                        notify=bool(self.notify_box.checked) and bool(email), name=self.name_box.text or "",
                        phone=self.phone_box.text or "", email=email, source=self.source_drop.selected_value,
-                       notes=self.notes_box.text or "", staff_note=self.staff_box.text or "")
+                       notes=self.notes_box.text or "", staff_note=self.staff_box.text or "",
+                       view_day=self.D["date"])  # the reply brings back the day on screen, not the booking's day
         if self.is_new and self.res.get("status") == "seated":
             payload["status"] = "seated"
         if self.is_new and self.res.get("waitlist_id"):  # booked from Reservations -> Waitlist: the entry leaves the list
             payload["waitlist_id"] = self.res["waitlist_id"]
             payload["language"] = self.res.get("language") or "en"  # the confirmation email in the guest's language
-        self.save_button.enabled = False
+        self.save_button.enabled = self.force_button.enabled = False  # one tap, one booking
         try:
             r = anvil.server.call("save_reservation", self.rid, payload)
         finally:
-            self.save_button.enabled = True
+            self.save_button.enabled = self.force_button.enabled = True
         if r and r.get("ok"):
             emailed = "guest" in (r.get("emailed") or [])
-            state.toast(("Booking added" if self.is_new else "Saved") + (" · guest emailed" if emailed else ""), "ok")
+            other = (" for " + pp.fmt_date(v["date"], "short")) if v.get("date") and v["date"] != self.D["date"] else ""
+            state.toast(("Booking added" if self.is_new else "Saved") + other + (" · guest emailed" if emailed else ""), "ok")
             self.raise_event("x-close-alert", value=r["day"])
         else:
             self._say((r or {}).get("error") or "Could not save.", conflict=bool((r or {}).get("conflict")))

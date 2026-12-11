@@ -40,7 +40,7 @@ class Book(BookTemplate):
         pp.html_class("pp-embedded", self.embedded)
         self._a11y()
         self.window_panel.add_event_handler("x-chip", self._window)
-        self.picker.waitlist = bool(self.D.get("waitlist"))
+        self.picker.has_waitlist = bool(self.D.get("waitlist"))
         if self.D.get("ok") and self.R.get("accepting"):
             self.picker.setup(self.slug, self.D["days"], self.D.get("today"), self.R.get("max_party"), date=self.start_date)
         self._draw()
@@ -195,6 +195,9 @@ class Book(BookTemplate):
         i18n.set_lang(value)
         if self.D.get("privacy") and self.D["privacy"].get(value):
             self.R["privacy_text"] = self.D["privacy"][value]
+        notes: dict = self.D.get("notes") or {}
+        if value in notes:  # the restaurant's note for guests, in that language (Settings -> Booking form)
+            self.R["form_note"] = notes[value]
         if self.D.get("ok") and self.R.get("accepting"):
             self.picker.redraw()
         self._draw()
@@ -273,7 +276,8 @@ class Book(BookTemplate):
             return
         data = {"date": p.date, "time": p.time, "party": p.party, "name": name, "email": email, "phone": phone,
                 "notes": self.notes_box.text or "", "consent": True, "pp_consent": True, "pp_news": bool(self.pp_news_box.checked),
-                "website": self.website_box.text or "", "language": i18n.lang(), "special_ok": bool(p.special and p.special_ok)}
+                "website": self.website_box.text or "", "language": i18n.lang(), "special_ok": bool(p.special and p.special_ok),
+                "nonce": self._nonce()}
         self.submit_button.enabled = False
         try:
             r = anvil.server.call("book", self.slug, data)
@@ -281,12 +285,14 @@ class Book(BookTemplate):
             self.submit_button.enabled = True
         if r and r.get("ok"):
             self.result, self.step = r, "done"
+            self._form_id = None  # booked: the next booking from this page is a new form
             self.error_label.visible = False
             self._draw()
             window.scrollTo(0, 0)
             getattr(anvil.js.get_dom_node(self.done_title), "focus")()  # screen readers start at "Your table is booked"
             return
-        err = (r or {}).get("error") or "Something went wrong."
+        code = str((r or {}).get("code") or "")
+        err = i18n.err(r)
         if err == "special_menu":  # the restaurant added a special menu meanwhile: show it and ask for the tick
             self.step = "pick"
             self.picker.setup(self.slug, self.D["days"], self.D.get("today"), self.R.get("max_party"), p.party, p.date, p.time)
@@ -294,11 +300,17 @@ class Book(BookTemplate):
             self.pick_error.visible, self.pick_error.text = True, T("spNeed")
             return
         self.error_label.visible, self.error_label.text = True, err
-        if "taken" in err or "available" in err:
+        if code in ("taken", "walkin"):
             self.step = "pick"
             self.picker.setup(self.slug, self.D["days"], self.D.get("today"), self.R.get("max_party"), p.party, p.date)
             self._draw()
             self.pick_error.visible, self.pick_error.text = True, err  # the details card is hidden now: say it here
+
+    def _nonce(self):
+        """One random id per filled-in form: sent twice (a double tap, a retry), the server answers with the first booking."""
+        if not getattr(self, "_form_id", None):
+            self._form_id = "%x%x" % (int(window.Math.random() * 1e15), int(window.Date.now()))
+        return self._form_id
 
     def _join_waitlist(self, name, email, phone):
         p = self.picker
@@ -317,7 +329,7 @@ class Book(BookTemplate):
             window.scrollTo(0, 0)
             getattr(anvil.js.get_dom_node(self.done_title), "focus")()
             return
-        self.error_label.visible, self.error_label.text = True, (r or {}).get("error") or "Something went wrong."
+        self.error_label.visible, self.error_label.text = True, i18n.err(r)
 
     @handle("copy_button", "click")
     def copy_button_click(self, **event_args):
@@ -325,4 +337,4 @@ class Book(BookTemplate):
 
     @handle("ics_button", "click")
     def ics_button_click(self, **event_args):
-        window.PP.ics(self.result["reservation"], self.R, pp.manage_url(self.result["token"]))
+        pp.ics(self.result["reservation"], self.R, pp.manage_url(self.result["token"]))

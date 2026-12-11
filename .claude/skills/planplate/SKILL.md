@@ -380,3 +380,31 @@ in 10 formats (A4, A5, Letter, DL, table card, A4 landscape, Instagram post, sto
   backgrounds (`menu_backgrounds`, served same-origin at `/_/api/menubg/<key>` so the canvas can export them).
   "Put it on the guest menu" saves the file through `Legacy.add_menu_file`.
 - Keep the preview and the export the same drawing: change layout only inside pp-menucard.js.
+
+## Review round (2026-12-11): what changed and the rules that came out of it
+Six blocks were reviewed and fixed; tests for each are in `tools/testing/test_server.py` (search "2026-12-11").
+- **Guest form (Public.py)**: every refusal is `Public.fail(code)` = `{ok: False, error, code}`; the form translates the
+  code with `i18n.err(reply)` (texts `err_<code>` in en/fr/lv). New refusals need a code + three texts. The form sends a
+  `nonce` per filled-in form: the same form sent twice answers with the first booking (`_sent_twice`). `book` is limited
+  to 10 an hour per browser session (the tests switch it off with `RATE["book"]`). A guest change uses the same
+  seating as a new booking (`B.seat_party`, pushed-together tables wait for a manager) and clears a stale plan. A seated
+  booking can't be changed or cancelled online. `cancel_review_party` 0 = off. No "24:00" start time.
+- **Host stand (Portal.py)**: `set_status(rid, id, status, day, expect)`: `expect` = the status the screen showed; when
+  it changed meanwhile the reply is `stale` and nothing happens. `day=False` = no day data. Undoing Finish/No-show emails
+  nobody. `quick_walk_in` never moves another booking (`no_moves`). `save_reservation` takes `view_day` (the day on
+  screen). `get_day` gives `clock`; the stamp gives `today` and `newest` (the screen moves on after midnight). A seated
+  party holds its table until now (`busy_ids`). Bookings whose table was deleted show under "No table" (pp-timeline.js).
+- **Set-up**: Publish first saves what was typed last (`x-flush` from RestaurantNav; pages handle `x-flush`/`x-drop`).
+  Settings and website drafts keep ONLY the keys that differ from live. Deleting or switching off a table strips it
+  from upcoming bookings (`Portal._unseat`, history line, count in the reply). `legacy_id` is admin-only.
+- **Money**: billing matches by email only for verified accounts (else the checkout's `planplate_user` metadata).
+  Ticket holds last 30 minutes and are counted in one transaction. A refund cancels the bonus card too. Deleting an
+  event or restaurant is refused while money is in play (`delete_blocker`). `/stripe/connect` checks the signed-in user
+  (`cross_site_session=True`): test one real Connect after any change there.
+- **Accounts**: invites carry a signed link `#join/<member id>/<sig>` (`common.invite_sig`, `Accounts.claim_invite`,
+  Pages/Join); the email match only claims an invite for verified accounts. A switched-off account is signed out at its
+  next call (`common.signed_in`). `router.show` sends a refused page to the dashboard with a toast.
+- **CSS rules learnt** (app.css, block "2026-12-11"): the local App Server wraps components in `<anvil-dropzone>`, hosted
+  Anvil does not, so never write `parent > .anvil-role-x` alone; a Label ignores its parent's `text-align` (add the box
+  to the centred-label rule); an inline `<svg class="ic">` needs the `svg.ic` reset; a phone override must come AFTER
+  the desktop rule it overrides.

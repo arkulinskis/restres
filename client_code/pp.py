@@ -223,6 +223,13 @@ def upload(rid, accept="image/*", multiple=False, meta=None, progress=None):
     return out
 
 
+def ics(res, restaurant, link):
+    """Download the calendar file for a booking (PP.ics in pp-kit.js), its two lines in the guest's language."""
+    from . import i18n
+    window.PP.ics(res, restaurant, link, {"title": i18n.T("icsTitle", r=restaurant.get("name") or ""),
+                                          "text": i18n.T("icsText", n=res.get("party"), link=link)})
+
+
 def _plain(js_obj):
     """A JS object coming back from pp-kit.js -> a Python dict (through JSON)."""
     return json.loads(window.JSON.stringify(js_obj)) if js_obj else None

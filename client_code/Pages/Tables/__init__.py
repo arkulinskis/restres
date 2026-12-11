@@ -13,6 +13,12 @@ def _dur(m):
     return ("%d h %02d min" % (h, r) if r else "%d hours" % h) if h > 1 or (h == 1 and r) else ("1 hour" if h == 1 else "%d minutes" % r)
 
 
+def _needs_table(n):
+    """What happens to the bookings from today on at a table that is deleted or switched off (Portal._unseat)."""
+    return "%s from today on %s another table: find %s under “No table” on Reservations." % (
+        state.plural(n, "booking"), "needs" if n == 1 else "need", "it" if n == 1 else "them")
+
+
 class Tables(TablesTemplate):
     """#tables/<rid>: the drag-and-drop floor plan. Pick a weekday and an hour to see the layout then; click a table to
     edit it (seats, shape, area, joinable or fixed); "Try a big party" shows what PlanPlate would do for a party on a
@@ -31,6 +37,7 @@ class Tables(TablesTemplate):
         self.mode, self.sel, self.picks = "arrange", None, []
         self.j_hours, self.j_days = [], []
         self.trial = None  # the last "Try a big party" answer: its tables light up on the plan
+        self._adding = False
         self.bp_date.date = datetime.date.today()
         self.view, self.room = "std", None  # "date": the room on room_date at room_time (get_room_on reply)
         self.room_date.date = datetime.date.fromisoformat(self.D.get("today") or datetime.date.today().isoformat())
@@ -141,8 +148,9 @@ class Tables(TablesTemplate):
             if t["active"] and t["id"] not in removed:
                 p = layout.get(t["id"])
                 tables.append(dict(t, x=p[0], y=p[1]) if p else t)
-        self.floor.draw({"tables": tables, "draggable": False, "selected": [],
-                         "groups": [{"tables": g["tables"], "tag": "Together · %d" % g["seats"]} for g in s.get("groups") or []],
+        groups = [{"tables": g["tables"], "tag": "Together · %d" % g["seats"]} for g in s.get("groups") or []]
+        groups += [{"tables": j["tables"], "tag": "Joined · %d" % j["seats"]} for j in R.get("joins") or []]  # the standard joins then
+        self.floor.draw({"tables": tables, "draggable": False, "selected": [], "groups": groups,
                          "suggest": [], "busy": R.get("busy") or []})
         self.summary_part.visible = self.table_part.visible = self.join_part.visible = False
         self.date_part.visible = True
@@ -229,13 +237,20 @@ class Tables(TablesTemplate):
         t = self._table(id)
         if t:
             t["x"], t["y"] = x, y
-        anvil.server.call_s("save_positions", self.rid, [{"id": id, "x": x, "y": y}])
+        if not state.call_quiet("save_positions", self.rid, [{"id": id, "x": x, "y": y}]):
+            state.toast("The table's new place isn't saved: you seem to be offline. Move it again when you're back online.", "error")
         self._draw()
 
     # ---------------------------------------------------------------- tables
     @handle("add_button", "click")
     def add_button_click(self, **event_args):
-        res = state.call("save_table", self.rid, {"name": "", "seats": 4})
+        if self._adding:  # a second click while the first table is still being added
+            return
+        self._adding = True
+        try:
+            res = state.call("save_table", self.rid, {"name": "", "seats": 4})
+        finally:
+            self._adding = False
         if self._apply(res, "Table added"):
             self.sel = res.get("new_id") or self.D["tables"][-1]["id"]
             self._draw()
@@ -263,8 +278,17 @@ class Tables(TablesTemplate):
             return
         res = state.call_quiet("save_table", self.rid, data)
         if res and res.get("ok") is not False:
-            self._apply(res)
+            boxes = (("name", self.t_name), ("seats", self.t_seats), ("min_party", self.t_min), ("area", self.t_area))
+            typed = {k: box.text for k, box in boxes}
+            same_table = self.sel == data["id"]
+            self._apply(res)  # redraws the form from the saved table
+            if same_table and self.sel == data["id"]:
+                for k, box in boxes:  # what was typed in another field while this save was on its way stays (it saves next)
+                    if typed[k] != data[k]:
+                        box.text = typed[k]
             self.t_saved.text = "Saved"
+            if res.get("unseated"):
+                state.toast("%s is switched off. %s" % (t["name"], _needs_table(res["unseated"])), "error")
         else:
             state.toast((res or {}).get("error") or "Not saved. Check the seats and the smallest party.", "error")
             self._draw()
@@ -292,10 +316,20 @@ class Tables(TablesTemplate):
     @handle("delete_table_button", "click")
     def delete_table_button_click(self, **event_args):
         t = self._table(self.sel)
-        if t and confirm("It is removed from the floor plan and from any joins. Existing bookings keep their record.",
-                         title="Delete %s?" % t["name"], buttons=[("Keep it", False), ("Delete table", True)]):
+        if t is None:
+            return
+        n = t.get("upcoming") or 0
+        text = "It is removed from the floor plan and from any joins. "
+        if n:
+            text += "The bookings stay, but: " + _needs_table(n)
+        else:
+            text += "No booking from today on sits at it. Past bookings keep their record."
+        if confirm(text, title="Delete %s?" % t["name"], buttons=[("Keep it", False), ("Delete table", True)]):
             self.sel = None
-            self._apply(state.call("delete_table", self.rid, t["id"]), "Table deleted")
+            res = state.call("delete_table", self.rid, t["id"])
+            lost = (res or {}).get("unseated") or 0
+            if self._apply(res, None if lost else "Table deleted") and lost:
+                state.toast("Table deleted. " + _needs_table(lost), "error")
 
     def _split(self, all_day):
         joins, of = self._active_joins()

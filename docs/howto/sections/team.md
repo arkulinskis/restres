@@ -7,7 +7,7 @@ Owners and managers can give someone access with just their email address.
 
 ![Inviting a waiter in Settings, Team](shot:team-invite)
 
-PlanPlate emails them an invitation. When they sign in, or create an account, **with that same email**, the restaurant appears in their list. Until then they show as invited.
+PlanPlate emails them an invitation with a personal link. They open the link and sign in, or create an account, and the restaurant appears in their list. Until then they show as invited. To send the email once more, invite the same address again.
 
 ### Change or remove access
 

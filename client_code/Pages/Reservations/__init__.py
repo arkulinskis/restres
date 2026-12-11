@@ -175,17 +175,18 @@ class Reservations(ReservationsTemplate):
         self._draw()
 
     # ---------------------------------------------------------------- bookings
-    def _dialog(self, form, **kw):
+    def _dialog(self, form, dismissible=True, **kw):
         """alert() that the live check knows about, so the page isn't redrawn under an open dialog."""
         self._dialogs += 1
         try:
-            return alert(form, buttons=[], large=True, dismissible=True, **kw)
+            return alert(form, buttons=[], large=True, dismissible=dismissible, **kw)
         finally:
             self._dialogs -= 1
 
     def _editor(self, res=None, preset=None):
         from ...Dialogs.BookingEditor import BookingEditor
-        out = self._dialog(BookingEditor(self.rid, self.D, res=res, preset=preset), role="app-dialog")
+        # a tap beside the editor must not throw away a half-typed phone booking: it closes with its own buttons only
+        out = self._dialog(BookingEditor(self.rid, self.D, res=res, preset=preset), dismissible=False, role="app-dialog")
         if out:
             self._show(out)
 
@@ -198,13 +199,15 @@ class Reservations(ReservationsTemplate):
         from ...Dialogs.WalkIn import WalkIn
         out = self._dialog(WalkIn(self.rid), role="app-dialog")
         if out == "details":
-            now = self.D.get("now_min")
+            now = self.D.get("clock", self.D.get("now_min"))  # the restaurant's time now, whichever day is on screen
             step = self.D["settings"]["slot_min"]
             t = pp.hm((now // step) * step) if now is not None else "19:00"
             self._editor(preset={"date": self.D["today"], "time": t, "source": "walk_in", "status": "seated", "name": "Walk-in"})
         elif out:
             tables = " + ".join(out.get("tables") or [])
-            state.toast("Walk-in for %d seated %s" % (out["party"], "at " + tables if tables else "(no free table: open the booking to pick one)"), "ok")
+            state.toast("Walk-in for %d seated %s%s" % (
+                out["party"], "at " + tables if tables else "(no free table: open the booking to pick one)",
+                ". " + out["plan"] if out.get("plan") else ""), "ok")
             router.replace("reservations", self.rid, out["day"]["date"])
             self._show(out["day"])
 
@@ -332,20 +335,28 @@ class Reservations(ReservationsTemplate):
         except Exception:  # offline, or the server is restarting: the next tick tries again
             return
         old = self.D.get("stamp") or {}
+        # the screen was showing today and midnight has passed: move on to the new day (a tablet left on overnight)
+        rolled = self.D["date"] == self.D["today"] and bool(stamp.get("today")) and stamp["today"] != self.D["today"]
         if stamp == old and self._ticks % 5:
             return  # every fifth minute it redraws anyway, so "now" on the timeline keeps moving
         try:
-            day = anvil.server.call_s("get_day", self.rid, self.D["date"])
+            day = anvil.server.call_s("get_day", self.rid, None if rolled else self.D["date"])
         except Exception:
             return
         if self._dialogs > 0 or window.PP.dialogOpen():
             return
+        if rolled:
+            router.replace("reservations", self.rid, day["date"])
+            self._show(day)
+            return
         requests = int(stamp.get("pending") or 0) - int(old.get("pending") or 0)
         bookings = int(stamp.get("rows") or 0) - int(old.get("rows") or 0)
         waits = int(stamp.get("waitlist") or 0) - int(old.get("waitlist") or 0)
+        # one approved and one new in the same minute leaves the counts as they were: the newest "made at" still moves
+        fresh = bool(stamp.get("newest")) and bool(old.get("newest")) and stamp["newest"] > old["newest"]
         self._show(day)
-        if requests > 0 or bookings > 0 or waits > 0:
-            msg = "New request waiting for approval" if requests > 0 else ("New booking" if bookings > 0 else "Someone joined the waitlist")
+        if requests > 0 or bookings > 0 or waits > 0 or fresh:
+            msg = "New request waiting for approval" if requests > 0 else ("New booking" if (bookings > 0 or fresh) else "Someone joined the waitlist")
             self.live_status.text = msg
             state.toast(msg)
             if self.chime:
@@ -362,9 +373,12 @@ def change_status(rid, res, status, day):
         label = {"declined": "Decline", "cancelled": "Cancel booking", "no_show": "No-show"}[status]
         if not confirm(text, title=title, buttons=[("Keep it", False), (label, True)]):
             return None
-    r = state.call("set_status", rid, res["id"], status, day)
+    r = state.call("set_status", rid, res["id"], status, day, res.get("status"))
     if not r:
         return None
+    if r.get("stale"):  # the guest or another screen changed it first: nothing was done, show how it stands now
+        state.toast("This booking was changed meanwhile: it is now %s." % pp.STATUS.get(r.get("status"), r.get("status") or "updated").lower())
+        return r["day"]
     words = {"confirmed": "Approved" if res["status"] == "pending" else "Confirmed", "declined": "Declined", "cancelled": "Cancelled",
              "seated": "Seated", "done": "Finished", "no_show": "Marked as a no-show"}
     state.toast(words.get(status, "Updated"), "ok")

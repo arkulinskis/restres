@@ -98,7 +98,13 @@ def admin_email_from(address=None):
 @anvil.server.callable(require_user=True)
 def demo_load():
     C.require_admin()
-    DemoData.load()
+    try:
+        DemoData.load()
+    except Exception as e:  # say why on the Admin page, and leave no half-built demo behind
+        print("demo_load failed:", repr(e))
+        DemoData.remove(remember=False)
+        C.set_setting("demo", "failed")
+        return C.fail("The demo could not be built (%s: %s). Nothing of it was kept." % (type(e).__name__, e))
     return C.ok(demo={"state": DemoData.state(), "counts": DemoData.counts()})
 
 

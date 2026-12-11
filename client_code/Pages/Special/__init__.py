@@ -192,7 +192,7 @@ class Special(SpecialTemplate):
             x = self._find(kind, row_id)
             if x is not None:
                 x["room"], x["changes"] = setup, res.get("changes") or []
-            return True
+            return res  # the room editor reads "booked" from it
         if res:
             state.toast(res.get("error") or "Not saved.", "error")
         return False
@@ -202,3 +202,8 @@ class Special(SpecialTemplate):
         self.room.flush()
         self.sel = None
         self._apply(anvil.server.call("get_special", self.rid, self.D["month"]))
+
+    @handle("", "hide")
+    def form_hide(self, **event_args):
+        if self.sel is not None:  # leaving by a tab or the browser's Back within a second of the last change: save it
+            self.room.flush()

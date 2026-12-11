@@ -47,7 +47,11 @@ class PeriodEditor(PeriodEditorTemplate):
         data = {"id": self.period["id"] if self.period else None, "name": self.name_box.text or "",
                 "start": self.start_picker.date.isoformat() if self.start_picker.date else None,
                 "end": self.end_picker.date.isoformat() if self.end_picker.date else None, "week": week}
-        r = anvil.server.call("save_period", self.rid, data, self.D["month"])
+        self.save_button.enabled = False  # a second click would add the hours twice
+        try:
+            r = anvil.server.call("save_period", self.rid, data, self.D["month"])
+        finally:
+            self.save_button.enabled = True
         if r and r.get("ok") is False:
             self.message.visible, self.message.text = True, r.get("error") or "Could not save."
             return

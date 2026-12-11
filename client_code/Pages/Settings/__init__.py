@@ -54,7 +54,11 @@ class Settings(SettingsTemplate):
         self.dom_nodes["tz"].addEventListener("change", lambda e: self._changed())
         self.rnav.add_event_handler("x-published", self._reload)
         self.rnav.add_event_handler("x-discarded", self._reload)
+        self.rnav.add_event_handler("x-flush", self._flush)  # "Publish changes" is about to run: save what's still waiting
+        self.rnav.add_event_handler("x-drop", self._drop)    # "Discard": what's still waiting is thrown away too
         self._fill()
+        self._base = self._values()  # what the page showed when it was read: only what differs from it is sent
+        self._msg = (self.save_msg.text, self.save_msg.role)
 
     def _box(self, key):
         return getattr(self, key + "_box") if key not in ("notify_email",) else self.notify_box
@@ -67,6 +71,7 @@ class Settings(SettingsTemplate):
             box.text = s.get(k) or ""
         self.slug_box.text = s["slug"]
         self.legacy_box.text = s.get("legacy_id") or ""
+        self.old_sec.visible = self.old_link.visible = state.is_admin()  # only PlanPlate's admins set the old ID (the server refuses others)
         self.slug_hint.text = pp.book_url(s["slug"])
         self.dom_nodes["tz"].innerHTML = pp.tz_field_html("timezone", s["timezone"], "st_timezone")
         self.accepting_box.checked = s["accepting"]
@@ -105,8 +110,23 @@ class Settings(SettingsTemplate):
     def _changed(self, **event_args):
         if self.timer is not None:
             window.clearTimeout(self.timer)
+        if self.save_msg.text != "Saving…":
+            self._msg = (self.save_msg.text, self.save_msg.role)
         self.save_msg.text = "Saving…"
         self.timer = window.setTimeout(self._save, WAIT_MS)
+
+    def _flush(self, **event_args):
+        """Save now whatever changed (RestaurantNav raises x-flush before it publishes). A change the server refuses
+        holds the publish back (rnav.blocked), so "Published" is never said about a page with an error on it."""
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+        if self._save() is False:
+            self.rnav.blocked = True
+
+    def _drop(self, **event_args):
+        if self.timer is not None:
+            window.clearTimeout(self.timer)
+            self.timer = None
 
     def _values(self):
         v = {k: self._box(k).text or "" for k in TEXT}
@@ -123,30 +143,45 @@ class Settings(SettingsTemplate):
         return v
 
     def _save(self):
+        """Send what changed on the page since it was read or last saved (never the whole page: a tab left open would
+        put its old values back over newer ones). False when it could not be saved."""
         self.timer = None
-        r = state.call_quiet("save_settings_draft", self.rid, self._values())
+        now = self._values()
+        changed = {k: v for k, v in now.items() if v != self._base.get(k)}
+        if not changed:  # a field was only clicked in and left
+            if self.save_msg.text == "Saving…":
+                self.save_msg.text, self.save_msg.role = self._msg
+            return True
+        r = state.call_quiet("save_settings_draft", self.rid, changed)
         if not r:
             self.save_msg.text, self.save_msg.role = "Not saved: you seem to be offline. Change something again to retry.", "msg-error"
-        elif r.get("ok") is False:
+            return False
+        if r.get("ok") is False:
             self.save_msg.text, self.save_msg.role = "Not saved: %s" % (r.get("error") or "check this page."), "msg-error"
+            return False
+        self._base = now
+        self.D["settings"] = r["settings"]
+        self.save_msg.role = None
+        if r.get("live"):
+            self.save_msg.text = "Saved. Guests see it now."
         else:
-            self.D["settings"] = r["settings"]
-            self.save_msg.role = None
-            if r.get("live"):
-                self.save_msg.text = "Saved. Guests see it now."
-            else:
-                self.save_msg.text = "Saved as a draft. Press Publish changes at the top when you're ready."
-                self.rnav.set_draft(True)
+            draft = bool(((r.get("nav") or {}).get("restaurant") or {}).get("draft"))
+            self.save_msg.text = ("Saved as a draft. Press Publish changes at the top when you're ready." if draft
+                                  else "Saved. It is back to what guests see now: nothing to publish.")
+            self.rnav.set_draft(draft)
+        return True
 
     def _reload(self, **event_args):
         self.D = anvil.server.call("get_settings", self.rid)
         self._fill()
+        self._base = self._values()
         self.save_msg.role = None
         self.save_msg.text = "Changes save by themselves. Guests see them after you press Publish changes at the top."
 
     # ---------------------------------------------------------------- team
     def _team(self, r, msg):
         if r:
+            self._flush()  # _fill redraws every field from the last save: save what was typed since, or it would be lost
             self.D["team"] = r["team"]
             self._fill()
             state.toast(msg, "ok")

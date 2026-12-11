@@ -15,7 +15,7 @@ import anvil.server
 from anvil.tables import app_tables
 
 from . import Booking as B
-from .Portal import _child, _int, _nav, _rest, setup_view
+from .Portal import _child, _int, _nav, _rest, booked_at, setup_view
 
 
 # ---------------------------------------------------------------- shared cleaning (also used by Board for events)
@@ -41,16 +41,21 @@ def clean_menu(data):
 
 
 def clean_setup(r, data):
-    """(setup dict, error): table positions, tables pushed together, tables taken out. Only this restaurant's tables."""
+    """(setup dict, error): table positions, tables pushed together, tables taken out. Only this restaurant's tables.
+    Only the tables really moved keep a position (the browser sends one for every table): the others follow the standard
+    floor plan, so moving a table there later doesn't turn up as a change for the waiters on every special day."""
     data = dict(data or {})
-    ids = {t.get_id() for t in app_tables.dining_tables.search(restaurant=r)}
+    ids = {t.get_id(): t for t in app_tables.dining_tables.search(restaurant=r)}
     layout = {}
     for tid, pos in (data.get("layout") or {}).items():
         if tid in ids:
             try:
-                layout[tid] = [round(max(0.0, min(100.0, float(pos[0]))), 1), round(max(0.0, min(100.0, float(pos[1]))), 1)]
+                x, y = round(max(0.0, min(100.0, float(pos[0]))), 1), round(max(0.0, min(100.0, float(pos[1]))), 1)
             except (TypeError, ValueError, IndexError):
                 continue
+            t = ids[tid]  # "moved" as Booking.room_changes counts it: more than 2 away from its standard place
+            if abs(x - float(t["x"] if t["x"] is not None else 10)) > 2 or abs(y - float(t["y"] if t["y"] is not None else 10)) > 2:
+                layout[tid] = [x, y]
     removed = [i for i in dict.fromkeys(data.get("removed") or []) if i in ids]
     used, groups = set(removed), []
     for g in data.get("groups") or []:
@@ -209,16 +214,16 @@ def save_special_day(rid, data, month=None):
     menu, err = clean_menu(data.get("menu"))
     if err:
         return {"ok": False, "error": err}
-    if not closed and hours is None and menu is None and not data.get("id") and not data.get("room"):
-        return {"ok": False, "error": "Change something for this day: its hours, a set menu, or the room."}
-    fields = {"label": str(data.get("label") or "").strip()[:60], "closed": closed, "hours": hours,
+    if not closed and hours is None and menu is None and not data.get("id") and not data.get("room") and not data.get("no_online"):
+        return {"ok": False, "error": "Change something for this day: its hours, a set menu, the room, or no online booking."}
+    fields: dict = {"label": str(data.get("label") or "").strip()[:60], "closed": closed, "hours": hours,
               "no_online": bool(data.get("no_online")) and not closed}
     rows = []
     if data.get("id") and to == d:
         row = _child(app_tables.special_days, r, data["id"])
         clash = app_tables.special_days.get(restaurant=r, date=d)
-        if clash is not None and clash != row:
-            clash.delete()
+        if clash is not None and clash != row:  # never deleted quietly: it may carry its own hours, menu and room
+            return {"ok": False, "error": "Another special day is already on that date. Edit or remove it first."}
         row.update(date=d, **fields)
         rows.append(row)
     else:
@@ -308,5 +313,8 @@ def save_special_room(rid, kind, row_id, setup, month=None):
     if not _set(row, setup=clean):
         return {"ok": False, "error": SCHEMA}
     ctx = B.Ctx(r)
-    return {"ok": True, "changes": B.room_changes(ctx, clean), "seats": sum(
+    # bookings already made for those dates at a table this room takes out (they keep the table: staff move them)
+    first, last = (row["date"], row["date"]) if kind == "day" else (row["start"], row["end"])
+    booked = booked_at(r, (clean or {}).get("removed"), first, last)
+    return {"ok": True, "changes": B.room_changes(ctx, clean), "booked": booked, "seats": sum(
         (g["seats"] for g in (clean or {}).get("groups") or []), 0)}

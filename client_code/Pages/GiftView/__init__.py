@@ -40,6 +40,18 @@ class GiftView(GiftViewTemplate):
         window.document.title = "%s · %s" % (T("gc_kind"), R["name"])
 
     def _use(self, amount):
+        # one at a time: a second tap while the server answers would take the money twice
+        if getattr(self, "_busy", False):
+            return
+        self._busy = True
+        self.use_button.enabled = self.all_button.enabled = False
+        try:
+            self._take(amount)
+        finally:
+            self._busy = False
+            self.use_button.enabled = self.all_button.enabled = True
+
+    def _take(self, amount):
         r = anvil.server.call("redeem_giftcard", self.D["rid"], self.code, amount)
         self.use_msg.visible = True
         if r.get("ok"):
