@@ -1836,7 +1836,7 @@ metadata:
 name: PlanPlate
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=18737ef100"></script>
+    <script src="_/theme/legal-kit.js?v=545ae3c9cc"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f6f3ee">
     <meta name="apple-mobile-web-app-capable" content="yes">
