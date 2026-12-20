@@ -46,8 +46,6 @@
           </div>
         </section>
 
-        <section class="lp-sec ytf" id="watch"><div class="ytf-in"><div class="ytf-copy"><h2>See PlanPlate <em>in a minute.</em></h2><p class="lp-lede">A one-minute tour of what PlanPlate does, and a step-by-step how-to for when you start using it.</p><a class="ytf-link" href="https://www.youtube.com/watch?v=4KcdhVtqgNQ" target="_blank" rel="noopener">Watch on YouTube &#8599;</a><br><a class="ytf-link" href="https://www.youtube.com/watch?v=TPWUEVKvBaE" target="_blank" rel="noopener">Watch the how-to on YouTube &#8599;</a></div><div><p class="ytf-cap">Quick tour (1:11)</p><div class="ytf-frame" anvil:name="film"><button type="button" class="ytf-cover" anvil:on-dom:click="self.film_click" aria-label="Play the PlanPlate video (1:11)"><img src="_/theme/yt-cover.jpg" alt="" loading="lazy" decoding="async" width="960" height="540"><span class="ytf-play" aria-hidden="true"><svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.3.3 34 .3 34 .3s-21.3 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6c5.2 1.4 26.5 1.4 26.5 1.4s21.3 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#FF0033"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></span><span class="ytf-len">1:11</span></button></div><p class="ytf-cap ytf-cap-2">Step-by-step how-to (4:52)</p><div class="ytf-frame"><button type="button" class="ytf-cover" anvil:on-dom:click="self.film_howto_click" aria-label="Play the PlanPlate how-to video (4:52)"><img src="_/theme/yt-cover-howto.jpg" alt="" loading="lazy" decoding="async" width="960" height="540"><span class="ytf-play" aria-hidden="true"><svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.3.3 34 .3 34 .3s-21.3 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6c5.2 1.4 26.5 1.4 26.5 1.4s21.3 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#FF0033"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></span><span class="ytf-len">4:52</span></button></div><p class="ytf-note">The video loads from YouTube when you press play.</p></div></div></section>
-
         <section class="lp-sec" id="pp-why"><div class="lp-why"><div>
           <h2>Built for <em>independent</em> restaurants.</h2>
           <p class="lp-lede">Fast to set up, easy to run, and nothing you will never use. PlanPlate does reservations well and stays out of the way of service.</p>
@@ -102,6 +100,41 @@
             <a class="ui-btn" href="#menu/maison-lumiere" target="_blank" rel="noopener"><i class="ic ic-list"></i>The menu</a>
             <a class="ui-btn" anvil:name="demo_site" href="_/api/site/maison-lumiere" target="_blank" rel="noopener"><i class="ic ic-globe"></i>Its website</a>
           </div></div></section>
+
+        <section class="lp-sec ytf ytp" id="watch" aria-labelledby="ytp-h">
+          <style>
+          .ytp .ytp-wrap { max-width: 1120px; margin-inline: auto; }
+          .ytp .ytp-head { text-align: center; max-width: 640px; margin: 0 auto clamp(20px, 3vw, 32px); }
+          .ytp .ytp-head h2 { margin: 0 0 8px; }
+          .ytp .ytp-head p { margin: 0; font-size: 1.05rem; opacity: .78; }
+          .ytp .ytp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 3vw, 32px); align-items: start; }
+          .ytp .ytp-item { margin: 0; min-width: 0; }
+          .ytp .ytp-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 12px 2px 0; line-height: 1.35; }
+          .ytp .ytp-label { font-weight: 700; font-size: 1.02rem; }
+          .ytp .ytp-sub { opacity: .72; font-size: .9rem; }
+          .ytp .ytp-yt { margin-left: auto; white-space: nowrap; font-size: .86rem; font-weight: 600; color: inherit; opacity: .8; text-decoration: none; }
+          .ytp .ytp-yt:hover { opacity: 1; text-decoration: underline; }
+          .ytp .ytp-note { text-align: center; font-size: .8rem; opacity: .65; margin: 18px 0 0; }
+          @media (max-width: 720px) { .ytp .ytp-grid { grid-template-columns: minmax(0, 1fr); } }
+          </style>
+          <div class="ui-wrap ytp-wrap">
+            <div class="ytp-head">
+              <h2 id="ytp-h">Promo &amp; How-to</h2>
+              <p>Understand the app in about a minute.</p>
+            </div>
+            <div class="ytp-grid">
+              <figure class="ytp-item">
+                <div class="ytf-frame" anvil:name="film"><button type="button" class="ytf-cover" anvil:on-dom:click="self.film_click" aria-label="Play the PlanPlate video (1:11)"><img src="_/theme/yt-cover.jpg" alt="" loading="lazy" decoding="async" width="960" height="540"><span class="ytf-play" aria-hidden="true"><svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.3.3 34 .3 34 .3s-21.3 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6c5.2 1.4 26.5 1.4 26.5 1.4s21.3 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#FF0033"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></span><span class="ytf-len">1:11</span></button></div>
+                <figcaption class="ytp-meta"><span class="ytp-label">Promo</span><span class="ytp-sub">Quick tour</span><a class="ytp-yt" href="https://www.youtube.com/watch?v=4KcdhVtqgNQ" target="_blank" rel="noopener" aria-label="Watch the promo on YouTube">YouTube <span aria-hidden="true">&#8599;</span></a></figcaption>
+              </figure>
+              <figure class="ytp-item">
+                <div class="ytf-frame"><button type="button" class="ytf-cover" anvil:on-dom:click="self.film_howto_click" aria-label="Play the PlanPlate how-to video (4:52)"><img src="_/theme/yt-cover-howto.jpg" alt="" loading="lazy" decoding="async" width="960" height="540"><span class="ytf-play" aria-hidden="true"><svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.3.3 34 .3 34 .3s-21.3 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6c5.2 1.4 26.5 1.4 26.5 1.4s21.3 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#FF0033"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></span><span class="ytf-len">4:52</span></button></div>
+                <figcaption class="ytp-meta"><span class="ytp-label">How-to</span><span class="ytp-sub">Step by step</span><a class="ytp-yt" href="https://www.youtube.com/watch?v=TPWUEVKvBaE" target="_blank" rel="noopener" aria-label="Watch the how-to on YouTube">YouTube <span aria-hidden="true">&#8599;</span></a></figcaption>
+              </figure>
+            </div>
+            <p class="ytp-note">The videos load from YouTube when you press play.</p>
+          </div>
+        </section>
 
         <div class="lp-cta"><section class="lp-sec">
           <h2>Take your first booking <em>tonight.</em></h2>
