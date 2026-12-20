@@ -108,7 +108,7 @@
           .ytp .ytp-head h2 { margin: 0 0 8px; }
           .ytp .ytp-head p { margin: 0; font-size: 1.05rem; opacity: .78; }
           .ytp .ytp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 3vw, 32px); align-items: start; }
-          .ytp .ytp-item { margin: 0; min-width: 0; }
+          .ytp .ytp-item { margin: 0; min-width: 0; container-type: inline-size; }
           .ytp .ytp-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 12px 2px 0; line-height: 1.35; }
           .ytp .ytp-label { font-weight: 700; font-size: 1.02rem; }
           .ytp .ytp-sub { opacity: .72; font-size: .9rem; }
@@ -116,6 +116,7 @@
           .ytp .ytp-yt:hover { opacity: 1; text-decoration: underline; }
           .ytp .ytp-note { text-align: center; font-size: .8rem; opacity: .65; margin: 18px 0 0; }
           @media (max-width: 720px) { .ytp .ytp-grid { grid-template-columns: minmax(0, 1fr); } }
+          @container (max-width: 340px) { .ytp .ytp-sub { display: none; } }
           </style>
           <div class="ui-wrap ytp-wrap">
             <div class="ytp-head">
@@ -135,7 +136,6 @@
             <p class="ytp-note">The videos load from YouTube when you press play.</p>
           </div>
         </section>
-
         <div class="lp-cta"><section class="lp-sec">
           <h2>Take your first booking <em>tonight.</em></h2>
           <p>Create an account, add your restaurant and paste the Reserve button on your site. Your team will be ready before the first guest arrives.</p>
