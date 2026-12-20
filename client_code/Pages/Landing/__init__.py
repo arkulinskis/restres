@@ -4,6 +4,10 @@ from anvil.js import window
 
 from ._anvil_designer import LandingTemplate
 
+# The short pitch and the step-by-step how-to (APP_MAKER/youtube), the two frames in the Watch section.
+YT_VIDEO = "4KcdhVtqgNQ"
+YT_HOWTO = "TPWUEVKvBaE"
+
 
 class Landing(LandingTemplate):
     """#landing: what PlanPlate is, for visitors. The hero fills the screen on any monitor (photo panel left, the
@@ -44,9 +48,15 @@ class Landing(LandingTemplate):
 
     def film_click(self, event):
         """Swap the cover for YouTube's privacy-enhanced player only when it's pressed."""
+        self._swap_in_player(event, YT_VIDEO, "PlanPlate video")
+
+    def film_howto_click(self, event):
+        self._swap_in_player(event, YT_HOWTO, "PlanPlate how-to video")
+
+    def _swap_in_player(self, event, video_id, title):
         frame = window.document.createElement("iframe")
-        for k, v in (("src", "https://www.youtube-nocookie.com/embed/4KcdhVtqgNQ?autoplay=1&rel=0&playsinline=1"),
-                     ("title", "PlanPlate video"), ("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen"),
+        for k, v in (("src", "https://www.youtube-nocookie.com/embed/" + video_id + "?autoplay=1&rel=0&playsinline=1"),
+                     ("title", title), ("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen"),
                      ("allowfullscreen", ""), ("referrerpolicy", "strict-origin-when-cross-origin")):
             frame.setAttribute(k, v)
         cover = event.currentTarget
