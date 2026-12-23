@@ -10,7 +10,7 @@
           <a href="javascript:void(0)" data-to="st-approval" anvil:on-dom:click="self.toc_click">Approvals</a>
           <a href="javascript:void(0)" data-to="st-cancel" anvil:on-dom:click="self.toc_click">Cancellations</a>
           <a href="javascript:void(0)" data-to="st-form" anvil:on-dom:click="self.toc_click">Booking form</a>
-          <a href="javascript:void(0)" data-to="st-emails" anvil:on-dom:click="self.toc_click">Emails</a>
+          <a href="javascript:void(0)" data-to="st-emails" anvil:on-dom:click="self.toc_click">Emails and texts</a>
           <a href="javascript:void(0)" data-to="st-langs" anvil:on-dom:click="self.toc_click">Languages</a>
           <a href="javascript:void(0)" data-to="st-team" anvil:on-dom:click="self.toc_click">Team</a>
           <a href="javascript:void(0)" data-to="st-danger" anvil:name="toc_danger" anvil:on-dom:click="self.toc_click">Delete</a>
@@ -44,6 +44,7 @@
 
           <section class="ui-card pp-sec" id="st-rules"><h2>Booking rules</h2><p class="pp-lead">How guests can book online. Staff bookings in the portal can go outside these.</p>
             <anvil-component type="CheckBox" name="accepting_box" prop:text="Take bookings online (turn off to pause the booking form: guests are asked to call instead)"></anvil-component>
+              <anvil-component type="CheckBox" name="wait_auto_box" prop:text="Offer freed tables to the waitlist by itself (the first guest to tap the link gets the table)"></anvil-component>
             <anvil-component type="RepeatingPanel" name="rules_panel" prop:item_template="PlanPlate_2_0.Items.RuleRow"></anvil-component>
           </section>
 
@@ -68,6 +69,7 @@
                 <label class="ui-field" anvil:name="note_en_field"><span>Note in English</span><anvil-component type="TextArea" name="note_en_box" prop:height="60"></anvil-component></label>
                 <label class="ui-field" anvil:name="note_fr_field"><span>Note in French</span><anvil-component type="TextArea" name="note_fr_box" prop:height="60"></anvil-component></label>
                 <label class="ui-field" anvil:name="note_lv_field"><span>Note in Latvian</span><anvil-component type="TextArea" name="note_lv_box" prop:height="60"></anvil-component></label>
+                <label class="ui-field" anvil:name="note_ru_field"><span>Note in Russian</span><anvil-component type="TextArea" name="note_ru_box" prop:height="60"></anvil-component></label>
               </div>
               <anvil-component type="Label" name="notes_hint" prop:role='["field-cap"]' prop:text="Guests who switch the form to another language see that language's note. Left empty, they see the note above."></anvil-component>
               <label class="ui-field"><span>Privacy notice</span><anvil-component type="TextArea" name="privacy_box" prop:height="140"></anvil-component>
@@ -76,9 +78,11 @@
             </div>
           </section>
 
-          <section class="ui-card pp-sec" id="st-emails"><h2>Emails</h2><p class="pp-lead">Guests get an email when they book, when you approve or decline, and when a booking is cancelled. Each includes their private link.</p>
+          <section class="ui-card pp-sec" id="st-emails"><h2>Emails and texts</h2><p class="pp-lead">Guests get an email when they book, when you approve or decline, and when a booking is cancelled. Each includes their private link.</p>
             <div class="ui-stack">
               <anvil-component type="CheckBox" name="emails_box" prop:text="Email guests (turn off if you contact guests yourself)"></anvil-component>
+              <label class="ui-field" anvil:name="sms_field"><span>Text messages (SMS)</span><anvil-component type="DropDown" name="sms_drop" prop:items='[["Don&apos;t text guests", "0"], ["Text only guests without an email address", "1"], ["Text every guest, as well as the email", "2"]]'></anvil-component>
+                <span class="ui-hint">The same moments as the emails: confirmed, changed, cancelled, and the reminder. Each text has the guest's private link.</span></label>
               <anvil-component type="RepeatingPanel" name="remind_panel" prop:item_template="PlanPlate_2_0.Items.RuleRow"></anvil-component>
               <anvil-component type="CheckBox" name="alert_all_box" prop:text="Email us about every online booking, change and cancellation (not only the ones to approve)"></anvil-component>
               <label class="ui-field"><span>Send our alerts to</span><anvil-component type="TextBox" name="notify_box" prop:type="email"></anvil-component>
@@ -91,11 +95,12 @@
 
           <section class="ui-card pp-sec" id="st-langs"><h2>Languages</h2><p class="pp-lead">The booking form, guest page, menu and emails come in these languages. Guests can switch between the ones you offer.</p>
             <div class="ui-stack">
-              <label class="ui-field"><span>Main language</span><anvil-component type="DropDown" name="language_drop" prop:items='[["English", "en"], ["Français", "fr"], ["Latviešu", "lv"]]'></anvil-component></label>
+              <label class="ui-field"><span>Main language</span><anvil-component type="DropDown" name="language_drop" prop:items='[["English", "en"], ["Français", "fr"], ["Latviešu", "lv"], ["Русский", "ru"]]'></anvil-component></label>
               <div class="ui-field"><span>Also offer</span>
                 <div class="ui-row"><anvil-component type="CheckBox" name="lang_en" prop:text="English"></anvil-component>
                   <anvil-component type="CheckBox" name="lang_fr" prop:text="Français"></anvil-component>
-                  <anvil-component type="CheckBox" name="lang_lv" prop:text="Latviešu"></anvil-component></div></div>
+                  <anvil-component type="CheckBox" name="lang_lv" prop:text="Latviešu"></anvil-component>
+                  <anvil-component type="CheckBox" name="lang_ru" prop:text="Русский"></anvil-component></div></div>
             </div>
           </section>
 

@@ -1,0 +1,25 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="pp-book pp-manage">
+      <div class="pp-sheet">
+        <div class="pp-masthead"><anvil-component type="Label" name="name_label" prop:role='["pp-mast-name"]'></anvil-component>
+          <anvil-component type="Label" name="addr_label" prop:role='["muted"]'></anvil-component></div>
+        <div class="ui-card pp-status">
+          <anvil-component type="Label" name="title_label" prop:role='["sec-title"]'></anvil-component>
+          <anvil-component type="Label" name="text_label" prop:role='["muted"]'></anvil-component>
+          <div class="pp-facts" anvil:name="facts">
+            <div><anvil-component type="Label" name="f_date" prop:role='["num"]'></anvil-component><anvil-component type="Label" name="f_date_l" prop:role='["pp-fact-l"]'></anvil-component></div>
+            <div><anvil-component type="Label" name="f_time" prop:role='["num"]'></anvil-component><anvil-component type="Label" name="f_time_l" prop:role='["pp-fact-l"]'></anvil-component></div>
+            <div><anvil-component type="Label" name="f_party" prop:role='["num"]'></anvil-component><anvil-component type="Label" name="f_party_l" prop:role='["pp-fact-l"]'></anvil-component></div>
+          </div>
+          <anvil-component type="Label" name="special_label" prop:role='["pp-spm-line"]' prop:visible="false"></anvil-component>
+        </div>
+        <div class="pp-done-acts">
+          <anvil-component type="Button" name="take_button" prop:role='["btn", "btn-primary", "btn-lg", "ic-check"]'></anvil-component>
+          <a class="ui-btn primary" anvil:name="again_link" href="#"><anvil-component type="Label" name="again_label"></anvil-component></a>
+          <anvil-component type="Button" name="leave_button" prop:role='["btn", "btn-ghost"]'></anvil-component>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

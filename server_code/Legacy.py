@@ -28,10 +28,11 @@ from anvil.tables import app_tables
 from . import Booking as B
 from . import Portal as P
 
-LANG_WORDS = {"closed": {"en": "Closed", "fr": "Fermé", "lv": "Slēgts"}}
+LANG_WORDS = {"closed": {"en": "Closed", "fr": "Fermé", "lv": "Slēgts", "ru": "Закрыто"}}
 DAYS = {"en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         "fr": ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"],
-        "lv": ["Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena", "Svētdiena"]}
+        "lv": ["Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena", "Svētdiena"],
+        "ru": ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]}
 UUID_RE = re.compile(r"^[0-9a-fA-F-]{32,36}$")
 MAX_FILE = 15 * 1048576
 FILE_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
@@ -177,7 +178,8 @@ def old_reserve(ref, lang, **kw):
             return _text(404, "Restaurant not found", "text/plain; charset=utf-8")
         lang = _lang(r, lang)
         url = anvil.server.get_app_origin() + _book_target(ref, lang)
-        return _qr_page(r["name"], url, {"en": "Reserve today!", "fr": "Réservez dès aujourd'hui!", "lv": "Rezervē jau šodien!"}[lang], lang)
+        return _qr_page(r["name"], url, {"en": "Reserve today!", "fr": "Réservez dès aujourd'hui!", "lv": "Rezervē jau šodien!",
+                                        "ru": "Забронируйте столик уже сегодня!"}[lang], lang)
     return _go(_book_target(ref, lang))
 
 
@@ -190,7 +192,8 @@ def old_menu_qr_page(ref, key, lang, **kw):
         return _text(404, "Not found", "text/plain; charset=utf-8")
     lang = _lang(r, lang)
     return _qr_page(r["name"], _file_view(f, r)["url"],
-                    {"en": "Here is the menu QR code!", "fr": "Voici le code QR du menu !", "lv": "Šeit ir ēdienkartes QR kods!"}[lang], lang)
+                    {"en": "Here is the menu QR code!", "fr": "Voici le code QR du menu !", "lv": "Šeit ir ēdienkartes QR kods!",
+                     "ru": "Вот QR-код меню!"}[lang], lang)
 
 
 @anvil.server.route("/reservations/:ref")
@@ -274,7 +277,7 @@ def old_menu_links(ref, lang, **kw):
         'onmouseout="this.style.backgroundColor=\'#555\'">%s</a>' % (html.escape(f["url"]), html.escape(f["title"])) for f in public_files(r, lang))
     if not links:  # no files: link to the live menu PlanPlate keeps
         links = '<a href="%s/#menu/%s" target="_blank" rel="noopener" style="display:block;margin:10px 0;padding:10px 15px;background-color:#555;color:#fff;text-decoration:none;border-radius:5px">%s</a>' % (
-            anvil.server.get_app_origin(), r["slug"], {"en": "Menu", "fr": "Menu", "lv": "Ēdienkarte"}[lang])
+            anvil.server.get_app_origin(), r["slug"], {"en": "Menu", "fr": "Menu", "lv": "Ēdienkarte", "ru": "Меню"}[lang])
     body = ('<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; border-radius: 10px; background-color: #f0f0f0; '
             'box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);">%s</div>') % links
     return _text(200, body)

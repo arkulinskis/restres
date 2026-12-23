@@ -21,6 +21,8 @@ class WaitRow(WaitRowTemplate):
             at = anvil.js.new(window.Date, w["created"])
             joined = " · asked at %02d:%02d" % (at.getHours(), at.getMinutes())
         self.meta_label.text = "%s · %s%s" % (state.plural(w["party"], "guest"), w.get("window_label") or "Any time", joined)
+        if w.get("offered"):
+            self.meta_label.text += " · offered %s" % w["offered"]
         self.notes_label.visible = bool(w.get("notes"))
         self.notes_label.text = "“%s”" % (w.get("notes") or "")
         if w.get("fits") and not w.get("join"):

@@ -548,7 +548,7 @@ assert set(G.get_booking_form('le-petit-jardin')['privacy']) == {'en', 'fr', 'lv
 # ---- PlanPlate's own ticks (GuestNews): a required agreement, and the optional news list
 GN = MODS['GuestNews']
 far = next_weekday(2, 16)  # a Wednesday nobody else books in these tests
-assert set(G.get_booking_form('le-petit-jardin')['pp']) == {'en', 'fr', 'lv'} and G.get_booking_form('le-petit-jardin')['pp']['fr']['consent'] == GN.TEXT['fr']['consent']
+assert set(G.get_booking_form('le-petit-jardin')['pp']) == {'en', 'fr', 'lv', 'ru'} and G.get_booking_form('le-petit-jardin')['pp']['fr']['consent'] == GN.TEXT['fr']['consent']
 no_pp = G.book('le-petit-jardin', dict(guest, consent=True, pp_consent=False, date=far.isoformat(), time='12:00', party=2))
 assert not no_pp['ok'] and 'accept' in no_pp['error'], 'not booked under the PlanPlate line, no booking'
 assert T.pp_contacts.get(email='nora@example.com') is None
@@ -2793,11 +2793,140 @@ SECRETS["stripe_trial_days"] = ""
 Bill._secret = lambda name: ""
 as_user(None)
 
+# ---------------------------------------------------------------------------------- 2026-12-23: text messages, and freed tables offered to the waitlist
+SM, WL = MODS["Sms"], MODS["Waitlist"]
+as_user(lo)
+assert B.rule(lrow, "wait_auto") == 1 and B.rule(lrow, "sms") == 0 and call("get_settings", L)["settings"]["sms_ready"] is False
+TEXTS_OUT = []
+SM._post = lambda data: TEXTS_OUT.append(data)
+ok(P.save_settings(L, {"sms": 2, "remind_h": 24}))
+ok(lbook("t0@example.com", "13:00"))
+assert not TEXTS_OUT and PUB.get_booking_form("launch-bistro")["restaurant"]["sms"] is False, "no secrets: nobody is texted and the form doesn't say so"
+SM._secret = lambda name: {"twilio_account_sid": "ACtest", "twilio_auth_token": "t", "twilio_from": "1:+18335550100, 371:PlanPlate"}.get(name, "")
+assert PUB.get_booking_form("launch-bistro")["restaurant"]["sms"] is True
+s1 = ok(lbook("t1@example.com", "13:30"))
+assert len(TEXTS_OUT) == 1 and TEXTS_OUT[0]["To"] == "+37121111111" and TEXTS_OUT[0]["From"] == "PlanPlate"
+assert "Launch Bistro: your table is confirmed." in TEXTS_OUT[0]["Body"] and s1["token"] in TEXTS_OUT[0]["Body"] and len(TEXTS_OUT[0]["Body"]) <= 160, TEXTS_OUT[0]
+# numbers: local ones get the restaurant's country; premium islands, unknown countries and short numbers get no text
+assert [SM.number(x, lrow) for x in ("2611 1111", "+1 514 555 0100", "+1 876 555 0100", "+7 900 000 00 00", "123", "0044 20 7946 0000")] == \
+    ["+37126111111", "+15145550100", "", "", "", ""], [SM.number(x, lrow) for x in ("2611 1111", "+1 514 555 0100", "0044 20 7946 0000")]
+# every language, every moment: short, and only cheap letters outside Russian
+sres = T.reservations.get(token=s1["token"])
+for lg in ("en", "fr", "lv", "ru"):
+    for ev in SM.TEXT["en"]:
+        m = " ".join(SM.TEXT[lg][ev].split())
+        assert set(re.findall(r"{\w}", m)) == set(re.findall(r"{\w}", SM.TEXT["en"][ev])), (lg, ev)
+for lg in ("en", "fr", "lv"):
+    sres["language"] = lg
+    assert all(c in SM.GSM for c in SM.message(sres, "confirmed")) and len(SM.message(sres, "reminder")) <= 160, SM.message(sres, "reminder")
+sres["language"] = "en"
+# mode 1: only guests we can't email
+as_user(lo)
+ok(P.save_settings(L, {"sms": 1}))
+n = len(TEXTS_OUT)
+ok(lbook("t2@example.com", "14:00"))
+assert len(TEXTS_OUT) == n
+as_user(lo)
+out = ok(P.save_reservation(L, {"date": lday.isoformat(), "time": "14:00", "party": 2, "name": "No Mail", "phone": "+371 2222 2222", "notify": True, "force": True}))
+assert out["emailed"] == ["sms"] and len(TEXTS_OUT) == n + 1
+# a refused text is written on the booking and never stops it or its email
+ok(P.save_settings(L, {"sms": 2}))
+
+
+class _No(Exception):
+    status, content = 400, "{'code': 21614, 'message': 'x'}"
+
+
+def _refuse(data):
+    raise _No()
+
+
+_ok_post, SM._post = SM._post, _refuse
+n_mail = len(anvil.email.OUTBOX)
+s3 = ok(lbook("t3@example.com", "14:30"))
+assert "t3@example.com" in [m["to"] for m in anvil.email.OUTBOX[n_mail:]] and "isn't a mobile number" in T.reservations.get(token=s3["token"])["history"][-1]["what"]
+SM._post = _ok_post
+# limits: per number and day, per restaurant and month
+MODS["common"].set_setting(SM.KEY, None)
+for _ in range(SM.PER_NUMBER):
+    SM._send(L, "+37129999999", "x")
+try:
+    SM._send(L, "+37129999999", "x")
+    raise SystemExit("the daily limit per number does not hold")
+except SM.NotSent as e:
+    assert "texts today" in str(e)
+as_user(admin)
+assert bad(call("admin_sms", "lots")) and ok(call("admin_sms", SM.PER_NUMBER))["rows"][0] == {"restaurant": "Launch Bistro", "n": SM.PER_NUMBER}
+n = len(TEXTS_OUT)
+ok(lbook("t4@example.com", "15:00"))
+assert len(TEXTS_OUT) == n, "the monthly limit holds"
+as_user(admin)
+ok(call("admin_sms", 1000))
+bad(call("admin_test_sms", "5145550100"))
+ok(call("admin_test_sms", "+1 514 555 0100"))
+assert TEXTS_OUT[-1]["From"] == "+18335550100"
+as_user(lo)
+assert denied("admin_sms") and denied("admin_test_sms", "+15145550100")
+# reminders reach guests without an email too
+B.local_now = lambda r: at18
+nomail = [x for x in T.reservations.search(restaurant=lrow) if x["name"] == "No Mail"][0]
+nomail["created"] = now - dt.timedelta(days=9)
+AU.send_reminders()
+assert nomail["history"][-1]["what"] == "Reminder sent by text message." and any(x["To"] == "+37122222222" and "Coming?" in x["Body"] for x in TEXTS_OUT)
+B.local_now = _now
+
+# ---- a freed table goes to the waitlist: by link, first come first served, nobody told twice for the same time
+as_user(lo)
+wday = lday + dt.timedelta(days=9)
+P.save_settings(L, {"auto_seats": 500})
+B_from, WL.OFFER_FROM, WL.OFFER_TO = WL.OFFER_FROM, 0, 24
+tables_all = [t.get_id() for t in T.dining_tables.search(restaurant=lrow)]
+blockers = [T.reservations.add_row(restaurant=lrow, token=B.new_token(), date=wday, start_min=600, duration=780, party=4, name="Block %d" % i, email="", phone="", notes="",
+                                   status="confirmed", source="staff", tables=[tid], history=[], created=now, updated=now, language="en") for i, tid in enumerate(tables_all)]
+
+
+def wjoin(mail, lang="en"):
+    as_user(None)
+    ok(PUB_join("launch-bistro", {"date": wday.isoformat(), "party": 2, "window": "any", "name": "Wait " + mail[:2], "email": mail, "phone": "+371 2333 33%02d" % len(mail),
+                                  "pp_consent": True, "language": lang}))
+    return [w for w in T.waitlist.search(restaurant=lrow, date=wday) if w["email"] == mail][0]
+
+
+PUB_join = WL.join_waitlist
+w1, w2 = wjoin("w1@example.com"), wjoin("w22@example.com")
+assert call("get_offer", w1["token"])["time"] is None and WL.offer_day(lrow, wday) == 0, "still full: nobody is told"
+n_mail, n = len(anvil.email.OUTBOX), len(TEXTS_OUT)
+as_user(lo)
+ok(P.set_status(L, blockers[0].get_id(), "cancelled"))
+told = anvil.email.OUTBOX[n_mail:]
+assert [m["to"] for m in told] == ["w1@example.com", "w22@example.com"] and w1["token"] in told[0]["text"] and "A table is free" in told[0]["subject"], told
+assert len(TEXTS_OUT) == n + 2 and "/#offer/" + w1["token"] in TEXTS_OUT[n]["Body"]
+assert WL.offer_day(lrow, wday) == 0, "not twice for the same free time"
+as_user(None)
+of = ok(call("get_offer", w2["token"]))
+got = ok(call("take_offer", w2["token"], of["time"]))
+assert T.reservations.get(token=got["token"])["name"] == "Wait w2" and w2["status"] == "booked" and call("take_offer", w2["token"], of["time"])["token"] == got["token"]
+later = call("get_offer", w1["token"])["time"]
+assert later > of["time"] and bad(call("take_offer", w1["token"], of["time"]))["code"] == "taken", "the slower one sees what is still free that day"
+assert w1["status"] == "waiting" and bad(call("get_offer", "nope"))["code"] == "notfound"
+ok(call("leave_waitlist", w1["token"]))
+assert w1["status"] == "removed" and call("get_offer", w1["token"])["time"] is None
+as_user(lo)
+ok(P.save_settings(L, {"wait_auto": 0}))
+w3 = wjoin("w333@example.com")
+n_mail = len(anvil.email.OUTBOX)
+as_user(lo)
+ok(P.set_status(L, blockers[1].get_id(), "cancelled"))
+assert "w333@example.com" not in [m["to"] for m in anvil.email.OUTBOX[n_mail:]], "switched off: the restaurant calls people itself"
+WL.OFFER_FROM, WL.OFFER_TO = B_from, 22
+SM._secret = lambda name: ""
+as_user(None)
+
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
 PUBLIC = {"log_client_error", "session_ping", "get_me", "landing_info", "legal_state", "legal_accept", "get_pricing",
           "get_booking_form", "get_slots", "book", "get_reservation", "change_reservation", "cancel_reservation", "get_menu",
-          "set_guest_news", "confirm_coming", "join_waitlist", "get_gift_shop", "start_gift_checkout", "gift_order_status",
+          "set_guest_news", "confirm_coming", "join_waitlist", "get_offer", "take_offer", "leave_waitlist", "get_gift_shop", "start_gift_checkout", "gift_order_status",
           "get_gift_card", "get_event_shop", "start_ticket_checkout", "ticket_order_status", "get_ticket"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:

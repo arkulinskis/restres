@@ -403,7 +403,7 @@ def change_reservation(token, data):
     moved = special is not None and (old is None or old["id"] != special["id"])
     if moved and not data.get("special_ok"):
         return {"ok": False, "error": "special_menu", "special": B.special_view(special)}
-    before = res["status"]
+    before, day_before = res["status"], res["date"]
     err, changed = _change(res, d, t, party, guest)
     if err:
         return fail(err)
@@ -416,6 +416,8 @@ def change_reservation(token, data):
         Notify.reservation_event(res, "changed", before=before, by_guest=True)
     except Exception as e:
         print("notify failed:", e)
+    from . import Waitlist
+    Waitlist.freed(r, day_before)
     return _guest_reply(res)
 
 
@@ -446,6 +448,9 @@ def cancel_reservation(token):
             Notify.reservation_event(res, event, by_guest=True)
         except Exception as e:
             print("notify failed:", e)
+    if event == "cancelled":
+        from . import Waitlist
+        Waitlist.freed(res["restaurant"], res["date"])
     return _guest_reply(res)
 
 
@@ -471,12 +476,12 @@ def confirm_coming(token):
 # /_/api/embed.js?r=<slug> draws PlanPlate's "Reserve a table" button where the script tag stands (like a "Sign in with
 # Google" button: the restaurant can't restyle it by accident, but can pick a style), and opens the booking form in a
 # window over the page. Options in the address: style=ink|brass|light|outline, shape=pill|rounded, size=sm|md|lg,
-# lang=en|fr|lv, label=<own words>, button=none (no button: only elements with data-planplate-open open the form).
+# lang=en|fr|lv|ru, label=<own words>, button=none (no button: only elements with data-planplate-open open the form).
 # Elements with data-planplate-open always open it too. kind=gift: the same button for gift cards ("Buy a gift card",
 # opens #giftcard/<slug>; own elements use data-planplate-gift). Loading the script twice never binds an element twice.
-EMBED_LABELS = {"en": "Reserve a table", "fr": "Réserver une table", "lv": "Rezervēt galdiņu"}
-GIFT_LABELS = {"en": "Buy a gift card", "fr": "Offrir une carte-cadeau", "lv": "Dāvanu karte"}  # kind=gift: the gift card button
-EMBED_CLOSE = {"en": "Close", "fr": "Fermer", "lv": "Aizvērt"}
+EMBED_LABELS = {"en": "Reserve a table", "fr": "Réserver une table", "lv": "Rezervēt galdiņu", "ru": "Забронировать столик"}
+GIFT_LABELS = {"en": "Buy a gift card", "fr": "Offrir une carte-cadeau", "lv": "Dāvanu karte", "ru": "Подарочная карта"}  # kind=gift: the gift card button
+EMBED_CLOSE = {"en": "Close", "fr": "Fermer", "lv": "Aizvērt", "ru": "Закрыть"}
 EMBED_JS = r"""(function(){
   var ORIGIN=__ORIGIN__, SLUG=__SLUG__, LABEL=__LABEL__, OPT=__OPT__, CLOSE=__CLOSE__;
   var me=document.currentScript;

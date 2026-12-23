@@ -33,11 +33,19 @@ TEXT = {
            "subject": "Jūsu galdiņš restorānā {r} {when}",
            "today": "šodien", "tomorrow": "rīt", "on": "{date}",
            "one": "{n} viesis", "many": "{n} viesi"},
+    "ru": {"msg": "Здравствуйте, {n}! Ждём вас {when} в {t} в ресторане {r} ({p}). Пожалуйста, подтвердите, что придёте, "
+                  "или отмените бронь, если планы изменились: {link}",
+           "subject": "Ваш столик в ресторане {r} {when}",
+           "today": "сегодня", "tomorrow": "завтра", "on": "{date}",
+           "one": "{n} гость", "many": "{n} гостей"},
 }
 # Latvian says "on Friday, 21 November" with its own forms: piektdien, 21. novembrī.
 LV_ON_DAY = ["pirmdien", "otrdien", "trešdien", "ceturtdien", "piektdien", "sestdien", "svētdien"]
 LV_IN_MONTH = ["janvārī", "februārī", "martā", "aprīlī", "maijā", "jūnijā", "jūlijā", "augustā", "septembrī", "oktobrī",
                "novembrī", "decembrī"]
+# So does Russian: в пятницу, 26 декабря (the months of Notify.TEXT are in that form already). And a third form for 2-4.
+RU_ON_DAY = ["в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу", "в воскресенье"]
+RU_FEW = "{n} гостя"
 
 # Country calling codes for numbers typed without one (wa.me needs the full international number). The restaurant's
 # own phone (+371 ...) decides first, then its time zone.
@@ -70,6 +78,9 @@ def when_text(d, today, lang):
         return t["tomorrow"]
     if lang_of(lang) == "lv":
         date = "%s, %d. %s" % (LV_ON_DAY[d.weekday()], d.day, LV_IN_MONTH[d.month - 1])
+    elif lang_of(lang) == "ru":
+        from . import Notify
+        date = "%s, %d %s" % (RU_ON_DAY[d.weekday()], d.day, Notify.TEXT["ru"]["months"][d.month - 1])
     else:
         from . import Notify
         date = Notify.fmt_date(d, lang_of(lang))
@@ -79,7 +90,9 @@ def when_text(d, today, lang):
 def party_text(n, lang):
     t = TEXT[lang_of(lang)]
     n = int(n or 0)
-    one = n % 10 == 1 and n % 100 != 11 if lang_of(lang) == "lv" else n == 1
+    if lang_of(lang) == "ru" and n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):  # 2 гостя, 5 гостей, 22 гостя
+        return RU_FEW.replace("{n}", str(n))
+    one = n % 10 == 1 and n % 100 != 11 if lang_of(lang) in ("lv", "ru") else n == 1
     return (t["one"] if one else t["many"]).replace("{n}", str(n))
 
 

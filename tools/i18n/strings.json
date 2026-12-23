@@ -1,0 +1,8510 @@
+[
+[
+"AuthBox",
+"Sign in or create an account"
+],
+[
+"AuthBox",
+"Welcome back"
+],
+[
+"AuthBox",
+"Sign in to manage your restaurants and reservations."
+],
+[
+"AuthBox",
+"e.g. Camille Moreau"
+],
+[
+"AuthBox",
+"you@restaurant.com"
+],
+[
+"AuthBox",
+"Show"
+],
+[
+"AuthBox",
+"Sign in"
+],
+[
+"AuthBox",
+"Continue with Google"
+],
+[
+"AuthBox",
+"Create account"
+],
+[
+"AuthBox",
+"Your name"
+],
+[
+"AuthBox",
+"Email"
+],
+[
+"AuthBox",
+"Password"
+],
+[
+"AuthBox",
+"Forgot your password?"
+],
+[
+"AuthBox",
+"or"
+],
+[
+"AuthBox",
+"Back to sign in"
+],
+[
+"MenuFields",
+"Serve a set menu (guests see it and agree to it when they book)"
+],
+[
+"MenuFields",
+"e.g. Christmas Eve tasting menu"
+],
+[
+"MenuFields",
+"e.g. 65 per guest"
+],
+[
+"MenuFields",
+"Menu name"
+],
+[
+"MenuFields",
+"Price"
+],
+[
+"MenuFields",
+"(optional)"
+],
+[
+"MenuFields",
+"What's on it"
+],
+[
+"MenuFields",
+"From"
+],
+[
+"MenuFields",
+"Until"
+],
+[
+"MenuFields",
+"Leave the times empty for all day. Outside those times your usual menu applies."
+],
+[
+"PhotoField",
+"Choose"
+],
+[
+"PhotoField",
+"Remove"
+],
+[
+"RestaurantNav",
+"Switch restaurant"
+],
+[
+"RestaurantNav",
+"Saved as you type. Guests see it once you publish."
+],
+[
+"RestaurantNav",
+"Discard"
+],
+[
+"RestaurantNav",
+"Publish changes"
+],
+[
+"RestaurantNav",
+"Restaurant"
+],
+[
+"RestaurantNav",
+"All restaurants"
+],
+[
+"RestaurantNav",
+"How to"
+],
+[
+"RestaurantNav",
+"Booking page"
+],
+[
+"RestaurantNav",
+"Special days & periods"
+],
+[
+"RoomEditor",
+"Nothing: this is the standard layout."
+],
+[
+"RoomEditor",
+"Floor plan tool"
+],
+[
+"RoomEditor",
+"Head table"
+],
+[
+"RoomEditor",
+"Make one table"
+],
+[
+"RoomEditor",
+"Changes save by themselves."
+],
+[
+"RoomEditor",
+"Back to the standard layout"
+],
+[
+"RoomEditor",
+"Print"
+],
+[
+"RoomEditor",
+"What the waiters change"
+],
+[
+"RoomEditor",
+"Move"
+],
+[
+"RoomEditor",
+"Push together"
+],
+[
+"RoomEditor",
+"Take out"
+],
+[
+"RoomEditor",
+"Seats"
+],
+[
+"RoomEditor",
+"Name"
+],
+[
+"SlotPicker",
+"Previous month"
+],
+[
+"SlotPicker",
+"Next month"
+],
+[
+"BookingEditor",
+"Guest link"
+],
+[
+"BookingEditor",
+"Save anyway"
+],
+[
+"BookingEditor",
+"Approve"
+],
+[
+"BookingEditor",
+"Decline"
+],
+[
+"BookingEditor",
+"Seat now"
+],
+[
+"BookingEditor",
+"Finished"
+],
+[
+"BookingEditor",
+"No-show"
+],
+[
+"BookingEditor",
+"Cancel booking"
+],
+[
+"BookingEditor",
+"Restore booking"
+],
+[
+"BookingEditor",
+"Close"
+],
+[
+"BookingEditor",
+"Save changes"
+],
+[
+"BookingEditor",
+"Best free table"
+],
+[
+"BookingEditor",
+"Choose tables…"
+],
+[
+"BookingEditor",
+"Phone"
+],
+[
+"BookingEditor",
+"Walk-in"
+],
+[
+"BookingEditor",
+"Online"
+],
+[
+"BookingEditor",
+"Staff"
+],
+[
+"BookingEditor",
+"Date"
+],
+[
+"BookingEditor",
+"Time"
+],
+[
+"BookingEditor",
+"Guests"
+],
+[
+"BookingEditor",
+"Times that day"
+],
+[
+"BookingEditor",
+"Tap a time to use it. “+” means tables get pushed together; greyed out = no room."
+],
+[
+"BookingEditor",
+"Stays for"
+],
+[
+"BookingEditor",
+"Table"
+],
+[
+"BookingEditor",
+"Guest name"
+],
+[
+"BookingEditor",
+"Taken by"
+],
+[
+"BookingEditor",
+"Guest's requests"
+],
+[
+"BookingEditor",
+"Staff note"
+],
+[
+"BookingEditor",
+"(guests never see this)"
+],
+[
+"BookingEditor",
+"History"
+],
+[
+"DaySheet",
+"No bookings on this day."
+],
+[
+"DaySheet",
+"Guest"
+],
+[
+"DaySheet",
+"Notes"
+],
+[
+"DishEditor",
+"On the menu (untick when it sells out)"
+],
+[
+"DishEditor",
+"Delete dish"
+],
+[
+"DishEditor",
+"Cancel"
+],
+[
+"DishEditor",
+"Save dish"
+],
+[
+"DishEditor",
+"Dish"
+],
+[
+"DishEditor",
+"Description"
+],
+[
+"DishEditor",
+"Section"
+],
+[
+"DishEditor",
+"Labels"
+],
+[
+"EventEditor",
+"Wine dinner with a small Loire producer"
+],
+[
+"EventEditor",
+"Close online booking during the event (staff can still add bookings by hand)"
+],
+[
+"EventEditor",
+"Show it on our website"
+],
+[
+"EventEditor",
+"Name and phone"
+],
+[
+"EventEditor",
+"A set menu for this event"
+],
+[
+"EventEditor",
+"Five-course wine pairing"
+],
+[
+"EventEditor",
+"85 per person"
+],
+[
+"EventEditor",
+"Oysters · Duck breast · Cheese · Tarte Tatin"
+],
+[
+"EventEditor",
+"Sell tickets (like gift cards: online and at the restaurant)"
+],
+[
+"EventEditor",
+"Doors open at 18:30. Tell us about allergies when you arrive."
+],
+[
+"EventEditor",
+"Starts"
+],
+[
+"EventEditor",
+"Ends"
+],
+[
+"EventEditor",
+"Kind"
+],
+[
+"EventEditor",
+"Public (anyone can come)"
+],
+[
+"EventEditor",
+"Private (a booked party)"
+],
+[
+"EventEditor",
+"Guests expected"
+],
+[
+"EventEditor",
+"Host contact"
+],
+[
+"EventEditor",
+"(shown on the website)"
+],
+[
+"EventEditor",
+"What's served"
+],
+[
+"EventEditor",
+"Saved with the event and its date: guests who book a table during the event see it and confirm they understand, and ticket buyers get it in their email."
+],
+[
+"EventEditor",
+"Price per guest"
+],
+[
+"EventEditor",
+"Tickets"
+],
+[
+"EventEditor",
+"Most per order"
+],
+[
+"EventEditor",
+"Note for buyers"
+],
+[
+"EventEditor",
+"Payments go to the restaurant's own Stripe account, the same one gift cards use (Gift cards tab, owner). Each buyer gets their ticket and an invoice by email."
+],
+[
+"EventEditor",
+"Notes for the team"
+],
+[
+"FillNight",
+"Fill a quiet night"
+],
+[
+"FillNight",
+"Drawing your story…"
+],
+[
+"FillNight",
+"Share"
+],
+[
+"FillNight",
+"Download"
+],
+[
+"FillNight",
+"Copy text"
+],
+[
+"FillNight",
+"WhatsApp"
+],
+[
+"FillNight",
+"Copy link"
+],
+[
+"FillNight",
+"Caption"
+],
+[
+"GiftDetail",
+"Gift card"
+],
+[
+"GiftDetail",
+"Email address"
+],
+[
+"GiftDetail",
+"Email the card"
+],
+[
+"GiftDetail",
+"Why (lost, sold by mistake…)"
+],
+[
+"GiftDetail",
+"Cancel the card"
+],
+[
+"GiftDetail",
+"Refund and cancel"
+],
+[
+"GiftSell",
+"Sell a gift card"
+],
+[
+"GiftSell",
+"Make the card"
+],
+[
+"GiftSell",
+"Pay on this device"
+],
+[
+"GiftSell",
+"Waiting for the payment…"
+],
+[
+"GiftSell",
+"Cancel the payment"
+],
+[
+"GiftSell",
+"Print the card"
+],
+[
+"GiftSell",
+"Done"
+],
+[
+"GiftSell",
+"Value"
+],
+[
+"GiftSell",
+"Or type the value"
+],
+[
+"GiftSell",
+"Paid"
+],
+[
+"GiftSell",
+"For (optional)"
+],
+[
+"GiftSell",
+"From (optional)"
+],
+[
+"GiftSell",
+"Customer's email, for the card and the invoice (optional)"
+],
+[
+"GiftSell",
+"Email the card to someone else (optional)"
+],
+[
+"GiftSell",
+"Message (optional)"
+],
+[
+"GiftSell",
+"On the customer's phone"
+],
+[
+"GiftSell",
+"They scan the code and pay on Stripe's page, with the card or by tapping Apple Pay / Google Pay."
+],
+[
+"GiftSell",
+"Opens Stripe's secure page in a new tab: hand the device over and the customer types the card. Come back to this tab after."
+],
+[
+"GuestCard",
+"Allergies, favourite table, birthday…"
+],
+[
+"GuestCard",
+"Only managers and owners can change notes and tags."
+],
+[
+"GuestCard",
+"Erase details"
+],
+[
+"GuestCard",
+"For a guest who asks to be forgotten"
+],
+[
+"GuestCard",
+"Save notes"
+],
+[
+"GuestCard",
+"Visits"
+],
+[
+"GuestCard",
+"Guests brought"
+],
+[
+"GuestCard",
+"No-shows"
+],
+[
+"GuestCard",
+"Cancelled"
+],
+[
+"GuestCard",
+"Tags"
+],
+[
+"GuestCard",
+"Team notes"
+],
+[
+"GuestCard",
+"(the guest never sees these)"
+],
+[
+"GuestCard",
+"Visits and bookings"
+],
+[
+"NewRestaurant",
+"Name your new restaurant"
+],
+[
+"NewRestaurant",
+"e.g. Maison Lumière"
+],
+[
+"NewRestaurant",
+"Start with sample opening hours and 9 tables (you can change all of it afterwards)"
+],
+[
+"NewRestaurant",
+"Create restaurant"
+],
+[
+"NewRestaurant",
+"Time zone"
+],
+[
+"NewRestaurant",
+"Booking times are always in the restaurant's local time. Search by country, city or GMT offset."
+],
+[
+"PeriodEditor",
+"e.g. Summer 2026"
+],
+[
+"PeriodEditor",
+"Copy Monday to every day"
+],
+[
+"PeriodEditor",
+"Save hours"
+],
+[
+"PeriodEditor",
+"These hours apply all year. For weeks with different hours, add a special period on Special days & periods."
+],
+[
+"PeriodEditor",
+"Weekly hours"
+],
+[
+"PeriodEditor",
+"A closing time of 00:00 means midnight."
+],
+[
+"PostPhoto",
+"Photo of the day"
+],
+[
+"PostPhoto",
+"Take or choose a photo"
+],
+[
+"PostPhoto",
+"Fresh porcini, only today"
+],
+[
+"PostPhoto",
+"Also add it to the gallery"
+],
+[
+"PostPhoto",
+"Post"
+],
+[
+"PostPhoto",
+"A line about it"
+],
+[
+"QuickHours",
+"Change today's hours"
+],
+[
+"QuickHours",
+"Add hours"
+],
+[
+"QuickHours",
+"e.g. Private party from 21:00"
+],
+[
+"QuickHours",
+"Save today's hours"
+],
+[
+"QuickHours",
+"Why"
+],
+[
+"QuickHours",
+"(shown on your website)"
+],
+[
+"QuickHours",
+"Only today changes. Tomorrow your regular hours apply again."
+],
+[
+"Reminders",
+"Remind your guests"
+],
+[
+"Reminders",
+"Getting the list…"
+],
+[
+"Reminders",
+"Each message opens on this phone or computer, written in the guest's language with their private link: they tap it to confirm, or cancel and free the table. Nothing is sent by PlanPlate."
+],
+[
+"SectionEditor",
+"e.g. Starters"
+],
+[
+"SectionEditor",
+"e.g. Served with seasonal vegetables"
+],
+[
+"SectionEditor",
+"Save"
+],
+[
+"SectionEditor",
+"Title"
+],
+[
+"SectionEditor",
+"Note under the title"
+],
+[
+"SpecialDay",
+"e.g. Christmas Eve, Wedding, Inventory day"
+],
+[
+"SpecialDay",
+"No online bookings this day (walk-ins and phone bookings only)"
+],
+[
+"SpecialDay",
+"Save and set up the room"
+],
+[
+"SpecialDay",
+"(optional, same settings for each day)"
+],
+[
+"SpecialDay",
+"Opening hours"
+],
+[
+"SpecialDay",
+"Usual hours"
+],
+[
+"SpecialDay",
+"Different hours"
+],
+[
+"SpecialDay",
+"Closed"
+],
+[
+"SpecialDish",
+"e.g. Bouillabaisse"
+],
+[
+"SpecialDish",
+"Delete"
+],
+[
+"SpecialDish",
+"Save special"
+],
+[
+"SpecialDish",
+"When"
+],
+[
+"SpecialDish",
+"Today only"
+],
+[
+"SpecialDish",
+"Dates"
+],
+[
+"SpecialDish",
+"Ongoing"
+],
+[
+"SpecialDish",
+"Only on these days"
+],
+[
+"SpecialDish",
+"(none = every day)"
+],
+[
+"SpecialPeriod",
+"e.g. Summer terrace, Christmas weeks"
+],
+[
+"SpecialPeriod",
+"First day"
+],
+[
+"SpecialPeriod",
+"Last day"
+],
+[
+"SpecialPeriod",
+"Regular hours"
+],
+[
+"SpecialPeriod",
+"Different weekly hours"
+],
+[
+"SpecialPeriod",
+"A closing time of 00:00 means midnight. To close for the whole period, untick every day."
+],
+[
+"TicketList",
+"Ticket code, e.g. ABCDE-FGHJK"
+],
+[
+"TicketList",
+"Check in"
+],
+[
+"TicketList",
+"Sell tickets"
+],
+[
+"TicketList",
+"Copy the shop link"
+],
+[
+"TicketList",
+"Tickets need a database update: open the app in the Anvil editor and accept the schema change."
+],
+[
+"TicketList",
+"No tickets sold yet. Share the shop link, or sell them here."
+],
+[
+"TicketSell",
+"Make the tickets"
+],
+[
+"TicketSell",
+"Or type how many"
+],
+[
+"TicketSell",
+"Name (optional)"
+],
+[
+"TicketSell",
+"Email, for the ticket and the invoice (optional)"
+],
+[
+"WalkIn",
+"How many walked in?"
+],
+[
+"WalkIn",
+"Add a name or a note"
+],
+[
+"WalkIn",
+"Tap the number. They are seated now, at the best free table."
+],
+[
+"ApprovalCard",
+"Auto-approval limit"
+],
+[
+"ApprovalCard",
+"Details"
+],
+[
+"ApprovalCard",
+"See the day"
+],
+[
+"Arrival",
+"✓ Coming"
+],
+[
+"CancelCard",
+"Cancel the booking"
+],
+[
+"CancelCard",
+"Keep it"
+],
+[
+"CheckRow",
+"Set up"
+],
+[
+"CodeBlock",
+"Copy"
+],
+[
+"CodeBlock",
+"Open it"
+],
+[
+"DayEvent",
+"Events"
+],
+[
+"DayHours",
+"Add hours (split shift)"
+],
+[
+"EdDish",
+"Sold out"
+],
+[
+"EdDish",
+"Move up"
+],
+[
+"EdDish",
+"Move down"
+],
+[
+"EdDish",
+"Edit"
+],
+[
+"EdSection",
+"Delete section"
+],
+[
+"EdSection",
+"Add a dish"
+],
+[
+"FeedbackRow",
+"Private note (only admins see it)"
+],
+[
+"FeedbackRow",
+"New"
+],
+[
+"FeedbackRow",
+"Read"
+],
+[
+"GalleryPhoto",
+"Drag to change the order (or use the arrow keys)"
+],
+[
+"GalleryPhoto",
+"Drag to change the order"
+],
+[
+"GalleryPhoto",
+"Video"
+],
+[
+"GalleryPhoto",
+"Caption (helps Google and screen readers)"
+],
+[
+"GalleryPhoto",
+"Move earlier"
+],
+[
+"GalleryPhoto",
+"Move later"
+],
+[
+"GroupRow",
+"Split"
+],
+[
+"Interval",
+"Remove these hours"
+],
+[
+"Interval",
+"to"
+],
+[
+"JoinCard",
+"Split for good"
+],
+[
+"JoinCard",
+"Joined at these hours (click to split or join an hour)"
+],
+[
+"JoinCard",
+"On these days"
+],
+[
+"MenuFileRow",
+"Upload the file"
+],
+[
+"MenuFileRow",
+"Open"
+],
+[
+"RemindRow",
+"SMS"
+],
+[
+"RestaurantCard",
+"Copy booking link"
+],
+[
+"RestaurantCard",
+"Duplicate"
+],
+[
+"RestaurantCard",
+"Bookings"
+],
+[
+"RestaurantCard",
+"Website"
+],
+[
+"SiteField",
+"Use my own accent colour (for buttons and highlights, e.g. your logo's colour)"
+],
+[
+"SiteListRow",
+"Name, e.g. Thomas S."
+],
+[
+"SiteListRow",
+"Where, e.g. Tripadvisor"
+],
+[
+"SiteListRow",
+"Perfect for date nights"
+],
+[
+"SiteSection",
+"Move this section: drag, or use the arrow keys"
+],
+[
+"SiteSection",
+"Drag to move this section on the page"
+],
+[
+"SpecialCard",
+"Showing on the website"
+],
+[
+"SpecialItem",
+"Room"
+],
+[
+"TeamRow",
+"Invited"
+],
+[
+"TeamRow",
+"They get access when they sign in with this email"
+],
+[
+"TeamRow",
+"Manager"
+],
+[
+"TicketRow",
+"Resend"
+],
+[
+"TicketRow",
+"Cancel ticket"
+],
+[
+"UserRow",
+"Admin"
+],
+[
+"UserRow",
+"Active"
+],
+[
+"UserRow",
+"Free plan"
+],
+[
+"WaitRow",
+"Book"
+],
+[
+"WaitRow",
+"Call"
+],
+[
+"WaitRow",
+"Message"
+],
+[
+"WeekRow",
+"Quiet"
+],
+[
+"WeekRow",
+"Fill it"
+],
+[
+"Shell",
+"PlanPlate home"
+],
+[
+"Shell",
+"Main"
+],
+[
+"Shell",
+"Approvals"
+],
+[
+"Shell",
+"Bookings waiting for your approval"
+],
+[
+"Shell",
+"Your account"
+],
+[
+"Shell",
+"Nothing to approve. New requests show up here when a booking needs a decision."
+],
+[
+"Shell",
+"Appearance"
+],
+[
+"Shell",
+"Language"
+],
+[
+"Shell",
+"© PlanPlate"
+],
+[
+"Shell",
+"PlanPlate"
+],
+[
+"Shell",
+"Get started"
+],
+[
+"Shell",
+"Awaiting your approval"
+],
+[
+"Shell",
+"Your restaurants"
+],
+[
+"Shell",
+"Your profile"
+],
+[
+"Shell",
+"Auto"
+],
+[
+"Shell",
+"Light"
+],
+[
+"Shell",
+"Dark"
+],
+[
+"Shell",
+"English"
+],
+[
+"Shell",
+"Français"
+],
+[
+"Shell",
+"Latviešu"
+],
+[
+"Shell",
+"Submit feedback"
+],
+[
+"Shell",
+"Privacy & Terms"
+],
+[
+"Shell",
+"Sign out"
+],
+[
+"Shell",
+"Reservations, made simple. For independent restaurants."
+],
+[
+"Shell",
+"Contact developer:"
+],
+[
+"Shell",
+"arkvital.com"
+],
+[
+"Shell",
+"Parent company:"
+],
+[
+"Shell",
+"addanapp.com"
+],
+[
+"Shell",
+"About"
+],
+[
+"Shell",
+"Reservations by PlanPlate ·"
+],
+[
+"Shell",
+"You"
+],
+[
+"Auth",
+"About PlanPlate"
+],
+[
+"Dashboard",
+"New restaurant"
+],
+[
+"Dashboard",
+"Start your PlanPlate subscription"
+],
+[
+"Dashboard",
+"Subscribe"
+],
+[
+"Dashboard",
+"They came in while a restaurant was nearly full, or for a large party."
+],
+[
+"Dashboard",
+"Add a restaurant"
+],
+[
+"Dashboard",
+"Add your first restaurant"
+],
+[
+"Dashboard",
+"Start with sample opening hours and tables, then make them yours. Or look around the demo restaurant first."
+],
+[
+"Dashboard",
+"Try the demo booking form"
+],
+[
+"Dishes",
+"Add a section"
+],
+[
+"Dishes",
+"Name, e.g. Drinks"
+],
+[
+"Dishes",
+"Upload a PDF or photo"
+],
+[
+"Dishes",
+"Every language"
+],
+[
+"Dishes",
+"Menu"
+],
+[
+"Dishes",
+"See the guest menu"
+],
+[
+"Dishes",
+"Design a printable menu"
+],
+[
+"Dishes",
+"Sections and dishes, with dietary labels. The guest menu (what the table QR code opens), the website and the live menu widget update the moment you save. Switch a dish off when it sells out."
+],
+[
+"Dishes",
+"No menu yet. Start with a section, such as Starters."
+],
+[
+"Dishes",
+"Set menus coming up"
+],
+[
+"Dishes",
+"Valentine's Day, Christmas Eve, a tasting week: a set menu belongs to a special day, a special period or an event, so you set it there. Guests booking then see it and tick that they understand."
+],
+[
+"Dishes",
+"No set menus planned. Your regular menu applies every day."
+],
+[
+"Dishes",
+"Menu files"
+],
+[
+"Dishes",
+"PDFs or photos of a menu, per language (Food, Drinks, Wine list…). Guests see them on the menu page and in the old PlanPlate menu box."
+],
+[
+"Elements",
+"Element types"
+],
+[
+"Elements",
+"Reserve a table"
+],
+[
+"Elements",
+"Preview background"
+],
+[
+"Elements",
+"Website elements"
+],
+[
+"Elements",
+"Pieces of PlanPlate to paste into your own website: in WordPress a “Custom HTML” block, in Wix “Embed code”, in Squarespace a “Code” block. They always show what is in PlanPlate right now, so you paste each one once."
+],
+[
+"Elements",
+"Booking"
+],
+[
+"Elements",
+"Gift cards"
+],
+[
+"Elements",
+"Photos"
+],
+[
+"Elements",
+"For developers"
+],
+[
+"Elements",
+"Reserve button"
+],
+[
+"Elements",
+"Recommended"
+],
+[
+"Elements",
+"PlanPlate's own button. Guests tap it and the booking form opens in a window over your page, so they never leave your site. Pick a style that suits your site, then copy the code. Paste it"
+],
+[
+"Elements",
+"once"
+],
+[
+"Elements",
+", where the button should appear."
+],
+[
+"Elements",
+"Button words"
+],
+[
+"Elements",
+"Preview: try it, it opens your real booking form"
+],
+[
+"Elements",
+"Light site"
+],
+[
+"Elements",
+"Dark site"
+],
+[
+"Elements",
+"Use your own button instead (advanced)"
+],
+[
+"Elements",
+"Only if your site already has a button or link you want to keep. Paste this"
+],
+[
+"Elements",
+"instead of"
+],
+[
+"Elements",
+"the Reserve button above, not as well: your own element opens the same booking window."
+],
+[
+"Elements",
+"Connect Stripe on the"
+],
+[
+"Elements",
+"tab first. Until then the button shows a “not on sale online” page."
+],
+[
+"Elements",
+"Gift card button"
+],
+[
+"Elements",
+"The same kind of button as the Reserve button, in the style you picked above. Guests choose an amount, write a message and pay, without leaving your site. Paste it"
+],
+[
+"Elements",
+"Change the gallery's look"
+],
+[
+"Elements",
+"QR codes for table cards, the window and flyers are on the"
+],
+[
+"Elements",
+"Share & QR"
+],
+[
+"Elements",
+"tab."
+],
+[
+"Events",
+"Plan an event"
+],
+[
+"Events",
+"All events"
+],
+[
+"Events",
+"Private parties, wine dinners, live music"
+],
+[
+"Events",
+"No events planned"
+],
+[
+"Events",
+"A private party closes online booking for its hours. A public event, like a jazz night, shows on your website. Each event can have its own room layout, a set menu, and tickets you sell online and at the restaurant."
+],
+[
+"Events",
+"Past events"
+],
+[
+"Gallery",
+"Add a video"
+],
+[
+"Gallery",
+"Add photos"
+],
+[
+"Gallery",
+"Our favourites"
+],
+[
+"Gallery",
+"Back to the recommended look"
+],
+[
+"Gallery",
+"Preview size"
+],
+[
+"Gallery",
+"Add many photos at once: they are shrunk on your device first, so phone photos upload quickly. Drag the grip on a photo (or use the arrows) to set the order; the first photos are the ones guests see first."
+],
+[
+"Gallery",
+"In the gallery"
+],
+[
+"Gallery",
+"No photos in the gallery yet. Add some: your best dishes, the room, the terrace, the team."
+],
+[
+"Gallery",
+"Other photos and videos"
+],
+[
+"Gallery",
+"Used on your website or for specials and events, not shown in the gallery"
+],
+[
+"Gallery",
+"How it looks"
+],
+[
+"Gallery",
+"Every change shows on your PlanPlate website and on every site with the gallery code, at once"
+],
+[
+"Gallery",
+"Buttons and highlights"
+],
+[
+"Gallery",
+"Own background"
+],
+[
+"Gallery",
+"Heading above the photos"
+],
+[
+"Gallery",
+"Live preview"
+],
+[
+"Gallery",
+"Computer"
+],
+[
+"Gallery",
+"Put the gallery on another website"
+],
+[
+"Gallery",
+"The code to paste (WordPress, Wix, Squarespace or your own site) is on the"
+],
+[
+"Gallery",
+"Elements"
+],
+[
+"Gallery",
+"tab, with every other piece you can paste."
+],
+[
+"Gallery",
+"Open Elements"
+],
+[
+"GiftCards",
+"ABCD-EFGH-JKLM-NPQR"
+],
+[
+"GiftCards",
+"Find"
+],
+[
+"GiftCards",
+"Scan"
+],
+[
+"GiftCards",
+"Use"
+],
+[
+"GiftCards",
+"Use all"
+],
+[
+"GiftCards",
+"Sell a card at the till"
+],
+[
+"GiftCards",
+"Connect Stripe"
+],
+[
+"GiftCards",
+"Only the restaurant's owner can connect the Stripe account."
+],
+[
+"GiftCards",
+"QR code"
+],
+[
+"GiftCards",
+"Disconnect Stripe"
+],
+[
+"GiftCards",
+"Sell gift cards online"
+],
+[
+"GiftCards",
+"Guests may type their own amount"
+],
+[
+"GiftCards",
+"For food and drinks. Not valid for private events."
+],
+[
+"GiftCards",
+"Give a bonus card with online sales"
+],
+[
+"GiftCards",
+"Name, email or last 4 of the code"
+],
+[
+"GiftCards",
+"Search"
+],
+[
+"GiftCards",
+"No gift cards yet."
+],
+[
+"GiftCards",
+"Take a gift card"
+],
+[
+"GiftCards",
+"Scan the guest's QR code or type the code from the card. Then type what the card pays."
+],
+[
+"GiftCards",
+"Amount to take off"
+],
+[
+"GiftCards",
+"Paid in cash or on your card terminal: PlanPlate makes the card and its code."
+],
+[
+"GiftCards",
+"Cards sold"
+],
+[
+"GiftCards",
+"Sold for"
+],
+[
+"GiftCards",
+"Spent so far"
+],
+[
+"GiftCards",
+"Still on cards"
+],
+[
+"GiftCards",
+"Sell online"
+],
+[
+"GiftCards",
+"Online sales aren't switched on for PlanPlate yet. You can already sell cards at the till."
+],
+[
+"GiftCards",
+"Guests buy cards on your own gift card page and pay by card, Apple Pay or Google Pay. The money goes straight into"
+],
+[
+"GiftCards",
+"your"
+],
+[
+"GiftCards",
+"Stripe account: PlanPlate never holds it."
+],
+[
+"GiftCards",
+"Press"
+],
+[
+"GiftCards",
+"Sign in to Stripe (or create a free account) and press"
+],
+[
+"GiftCards",
+"Connect"
+],
+[
+"GiftCards",
+"You're back here, ready to sell."
+],
+[
+"GiftCards",
+"Open your gift card page"
+],
+[
+"GiftCards",
+"Gift card button for your website"
+],
+[
+"GiftCards",
+"Your gift cards"
+],
+[
+"GiftCards",
+"Amounts to pick from"
+],
+[
+"GiftCards",
+"Up to six, with commas."
+],
+[
+"GiftCards",
+"Currency"
+],
+[
+"GiftCards",
+"Smallest"
+],
+[
+"GiftCards",
+"Largest"
+],
+[
+"GiftCards",
+"Cards are valid for"
+],
+[
+"GiftCards",
+"In Québec (and most of Canada) gift cards may not expire: keep “No expiry date”. In the EU an expiry date is allowed if it is printed on the card."
+],
+[
+"GiftCards",
+"Your own terms (optional)"
+],
+[
+"GiftCards",
+"Bonus offer (for example: buy 100, get a 15 bonus card for January)"
+],
+[
+"GiftCards",
+"For every"
+],
+[
+"GiftCards",
+"Bonus card of"
+],
+[
+"GiftCards",
+"Offer starts"
+],
+[
+"GiftCards",
+"Offer ends"
+],
+[
+"GiftCards",
+"Bonus cards can be used until"
+],
+[
+"GiftCards",
+"Bonus cards work from the day after the offer ends, so a Christmas offer fills January. Free bonus cards may have an end date."
+],
+[
+"GiftCards",
+"Cards"
+],
+[
+"Guests",
+"Search a name, email, phone or tag"
+],
+[
+"Guests",
+"Download guests (CSV)"
+],
+[
+"Guests",
+"Download all bookings (CSV)"
+],
+[
+"Guests",
+"Most recent"
+],
+[
+"Guests",
+"Most visits"
+],
+[
+"Guests",
+"Guest book"
+],
+[
+"Guests",
+"Everyone who has booked, matched across visits by email (or phone). Visits count when a guest was seated or their booking date has passed; no-shows are the bookings marked so on the Reservations page. Notes and tags are for your team only."
+],
+[
+"Guests",
+"Last"
+],
+[
+"Guests",
+"Next"
+],
+[
+"Guests",
+"It's your data: opens in Excel or Google Sheets."
+],
+[
+"Guests",
+"No guests yet. They appear here after their first booking."
+],
+[
+"Hours",
+"Add opening hours"
+],
+[
+"Hours",
+"Your usual week: the hours for each weekday, all year. A"
+],
+[
+"Hours",
+"special period"
+],
+[
+"Hours",
+"(e.g. summer weeks) overrides them for its dates, and a"
+],
+[
+"Hours",
+"special day"
+],
+[
+"Hours",
+"overrides both."
+],
+[
+"Hours",
+"No opening hours yet. Guests can't book until you add a period."
+],
+[
+"Hours",
+"Holidays, closures, seasonal weeks, set menus and room changes are set in one place, above the tabs."
+],
+[
+"Hours",
+"Mo"
+],
+[
+"Hours",
+"Tu"
+],
+[
+"Hours",
+"We"
+],
+[
+"Hours",
+"Th"
+],
+[
+"Hours",
+"Fr"
+],
+[
+"Hours",
+"Sa"
+],
+[
+"Hours",
+"Su"
+],
+[
+"Hours",
+"Click a day to change it on Special days & periods."
+],
+[
+"Insights",
+"Period"
+],
+[
+"Insights",
+"Insights"
+],
+[
+"Insights",
+"30 days"
+],
+[
+"Insights",
+"3 months"
+],
+[
+"Insights",
+"12 months"
+],
+[
+"Insights",
+"Guests served"
+],
+[
+"Insights",
+"Online bookings"
+],
+[
+"Insights",
+"Returning guests"
+],
+[
+"Insights",
+"Guests over time"
+],
+[
+"Insights",
+"Guests on an average day"
+],
+[
+"Insights",
+"Only the days you were open. The shortest bar is the day to fill first."
+],
+[
+"Insights",
+"How far ahead guests book online"
+],
+[
+"Insights",
+"When guests arrive"
+],
+[
+"Insights",
+"Where guests come from"
+],
+[
+"Insights",
+"A visit counts once the guest was seated or their booking date has passed. Mark no-shows on Reservations so these numbers stay right."
+],
+[
+"Insights",
+"Nothing to count yet"
+],
+[
+"Insights",
+"After your first bookings, this page shows how full you are, which days need help, how many guests don't turn up, and how many bookings come in while you are closed."
+],
+[
+"Insights",
+"Share your booking link"
+],
+[
+"Landing",
+"On this page"
+],
+[
+"Landing",
+"The floor plan editor with tables for two, four and six"
+],
+[
+"Landing",
+"The booking form on a phone"
+],
+[
+"Landing",
+"The day view, with each table's bookings on a timeline"
+],
+[
+"Landing",
+"A bright dining room laid for service"
+],
+[
+"Landing",
+"Play the PlanPlate video (1:11)"
+],
+[
+"Landing",
+"Watch the promo on YouTube"
+],
+[
+"Landing",
+"Play the PlanPlate how-to video (4:52)"
+],
+[
+"Landing",
+"Watch the how-to on YouTube"
+],
+[
+"Landing",
+"Set it up"
+],
+[
+"Landing",
+"Why PlanPlate"
+],
+[
+"Landing",
+"Features"
+],
+[
+"Landing",
+"For guests"
+],
+[
+"Landing",
+"See a demo"
+],
+[
+"Landing",
+"Reservations,"
+],
+[
+"Landing",
+"made simple."
+],
+[
+"Landing",
+"Guests book on your own website, your team sees every table on one calm screen, and you pay one flat price with no fee per guest."
+],
+[
+"Landing",
+"Create your account"
+],
+[
+"Landing",
+"See how it works"
+],
+[
+"Landing",
+"30 min"
+],
+[
+"Landing",
+"to set up"
+],
+[
+"Landing",
+"5 min"
+],
+[
+"Landing",
+"staff training"
+],
+[
+"Landing",
+"languages"
+],
+[
+"Landing",
+"Discover PlanPlate"
+],
+[
+"Landing",
+"Ready in"
+],
+[
+"Landing",
+"30 minutes."
+],
+[
+"Landing",
+"An online portal that keeps up with changing hours, confirms bookings on its own and makes room for walk-ins when you are busy. Three steps and you are taking reservations."
+],
+[
+"Landing",
+"Describe your restaurant"
+],
+[
+"Landing",
+"Opening hours and seasons, holidays and closures, your tables and how they join, and how full you can get before bookings need a look."
+],
+[
+"Landing",
+"Add the Reserve button"
+],
+[
+"Landing",
+"Paste one line of code into your website, or print the QR code for your window. Guests book in a window sized for phones."
+],
+[
+"Landing",
+"Show your team"
+],
+[
+"Landing",
+"Staff learn the day view in about five minutes: accept, decline, seat a walk-in, take a booking by phone."
+],
+[
+"Landing",
+"Built for"
+],
+[
+"Landing",
+"independent"
+],
+[
+"Landing",
+"restaurants."
+],
+[
+"Landing",
+"Fast to set up, easy to run, and nothing you will never use. PlanPlate does reservations well and stays out of the way of service."
+],
+[
+"Landing",
+"Five buttons. One calm screen. A full house."
+],
+[
+"Landing",
+"Ready in about 30 minutes"
+],
+[
+"Landing",
+"No developer needed. Enter your details and the booking button is ready for your site."
+],
+[
+"Landing",
+"Run it from your phone"
+],
+[
+"Landing",
+"Every screen works on a phone or tablet, at the host stand or at home."
+],
+[
+"Landing",
+"Staff trained in about five minutes"
+],
+[
+"Landing",
+"A handful of buttons covers a full service. Nothing to configure for them."
+],
+[
+"Landing",
+"Help with the setup"
+],
+[
+"Landing",
+"We help you put the booking button on your website, free of charge."
+],
+[
+"Landing",
+"Write to us"
+],
+[
+"Landing",
+"Everything a busy dining room"
+],
+[
+"Landing",
+"needs."
+],
+[
+"Landing",
+"From one restaurant to many, the same simple tools for hours, tables, bookings, your guests and your website."
+],
+[
+"Landing",
+"Every location, one login"
+],
+[
+"Landing",
+"Run all your restaurants from one account, each with its own hours, tables and team. Staff see bookings; managers set things up."
+],
+[
+"Landing",
+"Walk-ins and phone bookings"
+],
+[
+"Landing",
+"Add a guest at the door or on the phone in a few taps, from a tablet or phone."
+],
+[
+"Landing",
+"Bookings confirm themselves"
+],
+[
+"Landing",
+"Online bookings are accepted on the spot while there is room. You decide how full is full."
+],
+[
+"Landing",
+"Fewer empty tables"
+],
+[
+"Landing",
+"Guests get a reminder and say “we’re coming” or cancel in one tap. Repeat no-shows wait for your approval."
+],
+[
+"Landing",
+"A waitlist for full nights"
+],
+[
+"Landing",
+"When a day is full, guests leave their name. When a table frees up, you see who fits."
+],
+[
+"Landing",
+"Room kept for walk-ins"
+],
+[
+"Landing",
+"Past 80% full, new bookings wait for your approval, or the time shows as walk-in only."
+],
+[
+"Landing",
+"Alerts within a minute"
+],
+[
+"Landing",
+"When a booking needs a decision, your team sees it in the app and gets an email."
+],
+[
+"Landing",
+"Hours that change with you"
+],
+[
+"Landing",
+"Seasonal hours, holidays and one-off closures, each taking over from the usual week."
+],
+[
+"Landing",
+"Join and split tables"
+],
+[
+"Landing",
+"Push tables together for larger parties at the hours you choose, and split them again after."
+],
+[
+"Landing",
+"Know your regulars"
+],
+[
+"Landing",
+"Every guest's visits, no-shows and notes in one place, so the team greets regulars by name."
+],
+[
+"Landing",
+"Gift cards and event tickets"
+],
+[
+"Landing",
+"Sell them online or at the till. Card payments go straight to your own Stripe account."
+],
+[
+"Landing",
+"See what works"
+],
+[
+"Landing",
+"Your busiest hours, your quiet days, your no-shows, and the bookings that came in while you were closed."
+],
+[
+"Landing",
+"Your website, built for you"
+],
+[
+"Landing",
+"Fill in one form and get a restaurant website with live hours, menu, gallery and the Reserve button."
+],
+[
+"Landing",
+"Guest emails in your words"
+],
+[
+"Landing",
+"Confirmed, waiting and declined emails go out by themselves in English, French, Latvian or Russian."
+],
+[
+"Landing",
+"Live menu and QR codes"
+],
+[
+"Landing",
+"Change hours or prices once and your website follows. The table QR codes never change."
+],
+[
+"Landing",
+"What your guests"
+],
+[
+"Landing",
+"see."
+],
+[
+"Landing",
+"Not a long form. A focused booking window on your own website that checks real availability and answers straight away."
+],
+[
+"Landing",
+"Only shows times when you are open and have a table"
+],
+[
+"Landing",
+"Confirms on the spot, or tells the guest you will reply shortly"
+],
+[
+"Landing",
+"Sends a private link to change or cancel, with a button to add the booking to their calendar"
+],
+[
+"Landing",
+"Speaks English, French, Latvian or Russian"
+],
+[
+"Landing",
+"Your restaurant"
+],
+[
+"Landing",
+"Day"
+],
+[
+"Landing",
+"Thu"
+],
+[
+"Landing",
+"Fri"
+],
+[
+"Landing",
+"Sat"
+],
+[
+"Landing",
+"Sun"
+],
+[
+"Landing",
+"Mon"
+],
+[
+"Landing",
+"20:30 · Walk-in"
+],
+[
+"Landing",
+"Table for 2 on Friday at 19:00 is available"
+],
+[
+"Landing",
+"Reserve"
+],
+[
+"Landing",
+"Book a table at"
+],
+[
+"Landing",
+"Maison Lumière."
+],
+[
+"Landing",
+"A made-up bistro run on PlanPlate: try the booking form, read the menu its QR code opens, and visit the website PlanPlate built for it."
+],
+[
+"Landing",
+"Book a table"
+],
+[
+"Landing",
+"The menu"
+],
+[
+"Landing",
+"Its website"
+],
+[
+"Landing",
+"Promo & How-to"
+],
+[
+"Landing",
+"Understand the app in about a minute."
+],
+[
+"Landing",
+"Promo"
+],
+[
+"Landing",
+"Quick tour"
+],
+[
+"Landing",
+"YouTube"
+],
+[
+"Landing",
+"How-to"
+],
+[
+"Landing",
+"Step by step"
+],
+[
+"Landing",
+"The videos load from YouTube when you press play."
+],
+[
+"Landing",
+"Questions owners"
+],
+[
+"Landing",
+"ask."
+],
+[
+"Landing",
+"What does it cost?"
+],
+[
+"Landing",
+"One flat monthly price with everything included: all your restaurants, your whole team, every feature. There is no fee per guest or per booking."
+],
+[
+"Landing",
+"Do my guests need an account or an app?"
+],
+[
+"Landing",
+"No. They pick a day and a time, leave their name and number, and get a private link to change or cancel."
+],
+[
+"Landing",
+"Can I use it without a website?"
+],
+[
+"Landing",
+"Yes. PlanPlate builds you one, or you share the booking link and print the QR code for your window."
+],
+[
+"Landing",
+"I already use another booking system. How do I switch?"
+],
+[
+"Landing",
+"Set PlanPlate up next to it, make a few test bookings, then swap the button on your website. We help you with the button, free of charge."
+],
+[
+"Landing",
+"Is my guest list mine?"
+],
+[
+"Landing",
+"Yes. Download your guests and all your bookings as a spreadsheet whenever you like."
+],
+[
+"Landing",
+"Take your first booking"
+],
+[
+"Landing",
+"tonight."
+],
+[
+"Landing",
+"Create an account, add your restaurant and paste the Reserve button on your site. Your team will be ready before the first guest arrives."
+],
+[
+"MenuDesign",
+"Upload a background"
+],
+[
+"MenuDesign",
+"Download it empty"
+],
+[
+"MenuDesign",
+"The chosen background with no text, in full size"
+],
+[
+"MenuDesign",
+"Restaurant name"
+],
+[
+"MenuDesign",
+"Dinner menu · Winter 2026"
+],
+[
+"MenuDesign",
+"Address · phone · Prices include VAT"
+],
+[
+"MenuDesign",
+"Pick the colours for me"
+],
+[
+"MenuDesign",
+"Show the text area"
+],
+[
+"MenuDesign",
+"Back to the background's own"
+],
+[
+"MenuDesign",
+"Preview of the menu"
+],
+[
+"MenuDesign",
+"Download PDF"
+],
+[
+"MenuDesign",
+"Download picture (PNG)"
+],
+[
+"MenuDesign",
+"Put it on the guest menu"
+],
+[
+"MenuDesign",
+"Adds it as a menu file: guests see it on the menu page the table QR code opens"
+],
+[
+"MenuDesign",
+"Save this design"
+],
+[
+"MenuDesign",
+"Menu designer"
+],
+[
+"MenuDesign",
+"Change the dishes"
+],
+[
+"MenuDesign",
+"Your dishes, laid out on a background in the size you need: a printed page, a table card, an Instagram post or story, or a TV screen. Upload an empty background (a picture with room in the middle) or pick one of the ten below, and PlanPlate places the text. Change a dish on the Menu tab and make the file again: no Canva needed."
+],
+[
+"MenuDesign",
+"1. Format"
+],
+[
+"MenuDesign",
+"2. Background"
+],
+[
+"MenuDesign",
+"Upload your own empty background (JPEG, PNG or WebP, up to 15 MB), or start from one of the ten suggestions. Pictures are cropped to fill the format."
+],
+[
+"MenuDesign",
+"More ideas: free empty backgrounds on"
+],
+[
+"MenuDesign",
+"Unsplash"
+],
+[
+"MenuDesign",
+"and"
+],
+[
+"MenuDesign",
+"Pexels"
+],
+[
+"MenuDesign",
+"(search “menu background”, “blank chalkboard” or “paper texture”)."
+],
+[
+"MenuDesign",
+"3. Text"
+],
+[
+"MenuDesign",
+"Line under the title"
+],
+[
+"MenuDesign",
+"Small print at the bottom"
+],
+[
+"MenuDesign",
+"Sections on this menu"
+],
+[
+"MenuDesign",
+"No dishes yet: add them on the Menu tab first."
+],
+[
+"MenuDesign",
+"4. Look"
+],
+[
+"MenuDesign",
+"Text colour"
+],
+[
+"MenuDesign",
+"Highlights (prices, headings)"
+],
+[
+"MenuDesign",
+"5. Where the text goes"
+],
+[
+"MenuDesign",
+"Keep the text off the drawings or the busy part of your picture. The dashed box on the preview shows the space."
+],
+[
+"MenuDesign",
+"Top"
+],
+[
+"MenuDesign",
+"Bottom"
+],
+[
+"MenuDesign",
+"Left"
+],
+[
+"MenuDesign",
+"Right"
+],
+[
+"MenuDesign",
+"Print sizes are made at 300 dpi, ready for a print shop. Screen sizes are made in the exact pixels each place asks for."
+],
+[
+"Profile",
+"Email me a reset link"
+],
+[
+"Profile",
+"Manage billing"
+],
+[
+"Profile",
+"Shown to other people"
+],
+[
+"Profile",
+"Follow your device, or pick one."
+],
+[
+"Profile",
+"Of PlanPlate itself, on this device. Your guests' languages are in each restaurant's Settings."
+],
+[
+"Profile",
+"We'll email you a link to choose a new one."
+],
+[
+"Profile",
+"Your plan"
+],
+[
+"Profile",
+"Privacy & Terms, and your data"
+],
+[
+"Reservations",
+"Previous day"
+],
+[
+"Reservations",
+"Next day"
+],
+[
+"Reservations",
+"Today"
+],
+[
+"Reservations",
+"Guests waiting for a table this day"
+],
+[
+"Reservations",
+"Upcoming bookings"
+],
+[
+"Reservations",
+"View"
+],
+[
+"Reservations",
+"Chime on"
+],
+[
+"Reservations",
+"Play a sound when a new booking or request comes in"
+],
+[
+"Reservations",
+"Refresh"
+],
+[
+"Reservations",
+"Load the latest bookings now (the page also checks by itself every minute)"
+],
+[
+"Reservations",
+"Day sheet"
+],
+[
+"Reservations",
+"Print the day's bookings for the host stand"
+],
+[
+"Reservations",
+"Remind"
+],
+[
+"Reservations",
+"Send this day's guests a reminder from your own phone or email (WhatsApp, SMS, email)"
+],
+[
+"Reservations",
+"Seat someone who just walked in"
+],
+[
+"Reservations",
+"New booking"
+],
+[
+"Reservations",
+"Showing the first 300. Pick a day to see the rest."
+],
+[
+"Reservations",
+"Guests who found this day full. When a table frees up, Book takes them in (they get the usual confirmation email), or Call or Message them first."
+],
+[
+"Reservations",
+"Cancellation requests"
+],
+[
+"Reservations",
+"These guests asked to cancel close to their visit, or for a large group. The table stays booked until you cancel it here (or keep it). The guest gets an email either way."
+],
+[
+"Reservations",
+"Room changes this day"
+],
+[
+"Reservations",
+"Timeline"
+],
+[
+"Reservations",
+"List"
+],
+[
+"Reservations",
+"Upcoming"
+],
+[
+"Reservations",
+"Click an empty spot on a table's row to book it at that time. Striped bookings are waiting for approval; ★ marks a regular; ✓ means the guest confirmed they're coming."
+],
+[
+"Reservations",
+"Status"
+],
+[
+"Reservations",
+"Source"
+],
+[
+"Reservations",
+"No reservations on this day yet. Add one with New booking, or seat a Walk-in."
+],
+[
+"Reservations",
+"Nothing booked for the coming weeks yet. New bookings appear here by themselves."
+],
+[
+"Reservations",
+"Waitlist"
+],
+[
+"Reservations",
+"This page checks for new bookings every minute and keeps the screen awake while it is open."
+],
+[
+"Settings",
+"Seasonal French cooking in the heart of the old town."
+],
+[
+"Settings",
+"https://"
+],
+[
+"Settings",
+"e.g. a022c1f9-7cc3-44ce-9523-0952a8b6f8be"
+],
+[
+"Settings",
+"Take bookings online (turn off to pause the booking form: guests are asked to call instead)"
+],
+[
+"Settings",
+"Offer freed tables to the waitlist by itself (the first guest to tap the link gets the table)"
+],
+[
+"Settings",
+"Wait for me"
+],
+[
+"Settings",
+"e.g. We hold tables for 15 minutes. For groups over 8, please call us."
+],
+[
+"Settings",
+"Guests who switch the form to another language see that language's note. Left empty, they see the note above."
+],
+[
+"Settings",
+"Email guests (turn off if you contact guests yourself)"
+],
+[
+"Settings",
+"Email us about every online booking, change and cancellation (not only the ones to approve)"
+],
+[
+"Settings",
+"e.g. Parking is free behind the building."
+],
+[
+"Settings",
+"e.g. We reply within the hour during opening times."
+],
+[
+"Settings",
+"e.g. Our bar always keeps a few seats for walk-ins."
+],
+[
+"Settings",
+"Changes save by themselves. Guests see them after you press Publish changes at the top."
+],
+[
+"Settings",
+"colleague@restaurant.com"
+],
+[
+"Settings",
+"Invite"
+],
+[
+"Settings",
+"Ask me to approve"
+],
+[
+"Settings",
+"Suggest walking in"
+],
+[
+"Settings",
+"Don't text guests"
+],
+[
+"Settings",
+"Text only guests without an email address"
+],
+[
+"Settings",
+"Text every guest, as well as the email"
+],
+[
+"Settings",
+"Old PlanPlate"
+],
+[
+"Settings",
+"Booking rules"
+],
+[
+"Settings",
+"Cancellations"
+],
+[
+"Settings",
+"Booking form"
+],
+[
+"Settings",
+"Emails and texts"
+],
+[
+"Settings",
+"Languages"
+],
+[
+"Settings",
+"Team"
+],
+[
+"Settings",
+"Shown to guests on the booking form, the menu and their reservation page."
+],
+[
+"Settings",
+"Short description"
+],
+[
+"Settings",
+"Address"
+],
+[
+"Settings",
+"Booking link"
+],
+[
+"Settings",
+"All booking times are in this time zone. Search by country, city or GMT offset."
+],
+[
+"Settings",
+"Coming from the old PlanPlate"
+],
+[
+"Settings",
+"If your website still has the old PlanPlate code (a booking pop-up from client.planplate.com, hours and menu boxes, the gallery), paste your old restaurant ID here. The old code then shows this restaurant's booking form, hours, menu files and photos, and new photos go into the same Cloudinary folder."
+],
+[
+"Settings",
+"Old PlanPlate ID"
+],
+[
+"Settings",
+"It is in your website's code: restaurant=\"…\" or client.planplate.com/restaurant/…"
+],
+[
+"Settings",
+"How guests can book online. Staff bookings in the portal can go outside these."
+],
+[
+"Settings",
+"Bookings are confirmed straight away while there is room. Past these limits a manager decides."
+],
+[
+"Settings",
+"When the limit is reached"
+],
+[
+"Settings",
+"Take requests for you to approve, or stop online booking at that time and invite guests to walk in."
+],
+[
+"Settings",
+"Read requests first"
+],
+[
+"Settings",
+"When a guest writes a request (an allergy, a high chair, a birthday), the booking waits for your approval instead of confirming by itself."
+],
+[
+"Settings",
+"Guests who missed a booking before"
+],
+[
+"Settings",
+"When someone who didn't come to an earlier booking books online again (same email or phone), it waits for your approval, with the reason. No card hold needed."
+],
+[
+"Settings",
+"Guests cancel from their private link. Early cancellations of small tables go through at once. Close to the visit, or for a large group, the guest's cancellation becomes a request: the table stays booked until a waiter or manager processes it (Reservations and Today show it, and you get an email)."
+],
+[
+"Settings",
+"Texts on the form your guests fill in."
+],
+[
+"Settings",
+"Note for guests"
+],
+[
+"Settings",
+"Note in English"
+],
+[
+"Settings",
+"Note in French"
+],
+[
+"Settings",
+"Note in Latvian"
+],
+[
+"Settings",
+"Note in Russian"
+],
+[
+"Settings",
+"Privacy notice"
+],
+[
+"Settings",
+"Guests accept this by booking: a line by the Book button links to it. Leave it empty to use the standard text shown in the box. The text each guest saw is saved with their booking."
+],
+[
+"Settings",
+"Guests get an email when they book, when you approve or decline, and when a booking is cancelled. Each includes their private link."
+],
+[
+"Settings",
+"Text messages (SMS)"
+],
+[
+"Settings",
+"The same moments as the emails: confirmed, changed, cancelled, and the reminder. Each text has the guest's private link."
+],
+[
+"Settings",
+"Send our alerts to"
+],
+[
+"Settings",
+"Added to confirmations"
+],
+[
+"Settings",
+"Added to “request received”"
+],
+[
+"Settings",
+"Added to declines"
+],
+[
+"Settings",
+"The booking form, guest page, menu and emails come in these languages. Guests can switch between the ones you offer."
+],
+[
+"Settings",
+"Main language"
+],
+[
+"Settings",
+"Also offer"
+],
+[
+"Settings",
+"We email them an invitation with a personal link: they open it and sign in, or create an account. Invite the same address again to send it once more."
+],
+[
+"Settings",
+"Delete restaurant"
+],
+[
+"Settings",
+"Removes the restaurant with its hours, tables, menu, guest book and every reservation. This can't be undone."
+],
+[
+"Share",
+"Download PNG"
+],
+[
+"Share",
+"Print table cards"
+],
+[
+"Share",
+"QR codes"
+],
+[
+"Share",
+"For table cards, the window, the door and flyers. They open your live pages, so you never reprint them when the menu or hours change."
+],
+[
+"Share",
+"Your website"
+],
+[
+"Share",
+"A4 sheet of four cards: the menu code and the booking code side by side."
+],
+[
+"Share",
+"Links to share"
+],
+[
+"Share",
+"For social pages, your Google Business Profile, messages and email signatures. The codes to paste into a website (Reserve button, menu, hours, gallery) are on the"
+],
+[
+"Special",
+"Add a special period"
+],
+[
+"Special",
+"Add a special day"
+],
+[
+"Special",
+"Each day starts from your"
+],
+[
+"Special",
+"regular"
+],
+[
+"Special",
+"hours, menu and room. A"
+],
+[
+"Special",
+"(a few weeks, like a summer terrace) changes what you pick for it, and a"
+],
+[
+"Special",
+"wins over both. During an event, the event's room and set menu apply for its hours. Anything a special day or period doesn't change stays as usual."
+],
+[
+"Special",
+"Special periods"
+],
+[
+"Special",
+"No special periods. Add one for weeks with different hours, a seasonal set menu, or a terrace layout."
+],
+[
+"Special",
+"Special days"
+],
+[
+"Special",
+"No special days. Add holidays, closures, a Christmas Eve menu, or a day with a different room."
+],
+[
+"Special",
+"Plan events"
+],
+[
+"Special",
+"No upcoming events. Events have their own room, set menu and tickets, on the Events tab."
+],
+[
+"Special",
+"Click a day to see what applies, or to make it a special day."
+],
+[
+"Tables",
+"Nothing: the room is set as the standard layout."
+],
+[
+"Tables",
+"Add a table"
+],
+[
+"Tables",
+"Try a big party"
+],
+[
+"Tables",
+"Clear"
+],
+[
+"Tables",
+"Always join some tables…"
+],
+[
+"Tables",
+"e.g. Terrace"
+],
+[
+"Tables",
+"Available for bookings"
+],
+[
+"Tables",
+"Joinable: staff can move it and push it against other tables"
+],
+[
+"Tables",
+"Split at this hour"
+],
+[
+"Tables",
+"Split all day"
+],
+[
+"Tables",
+"Join with…"
+],
+[
+"Tables",
+"Delete table"
+],
+[
+"Tables",
+"Add another table"
+],
+[
+"Tables",
+"Click two or more tables on the plan. Joined tables are booked as one table during the hours you choose."
+],
+[
+"Tables",
+"Join tables"
+],
+[
+"Tables",
+"Square"
+],
+[
+"Tables",
+"Round"
+],
+[
+"Tables",
+"Long"
+],
+[
+"Tables",
+"Standard layout"
+],
+[
+"Tables",
+"The room on a date"
+],
+[
+"Tables",
+"Always-joined tables on"
+],
+[
+"Tables",
+"At"
+],
+[
+"Tables",
+"Change it on Special days & periods"
+],
+[
+"Tables",
+"Big parties"
+],
+[
+"Tables",
+"Shape"
+],
+[
+"Tables",
+"Smallest party"
+],
+[
+"Tables",
+"Area"
+],
+[
+"Tables",
+"Untick booths, bar seats and tables fixed to the floor. For a party no single table fits, PlanPlate pushes joinable tables that stand next to each other (same area) together, and asks you to approve."
+],
+[
+"Tables",
+"Seats when joined"
+],
+[
+"Tables",
+"Pushing tables together can lose or add a seat or two."
+],
+[
+"Tables",
+"Hours"
+],
+[
+"Tables",
+"Days"
+],
+[
+"Tables",
+"How PlanPlate seats a big party"
+],
+[
+"Tables",
+"One table that fits"
+],
+[
+"Tables",
+"(or tables you always join, below): booked straight away."
+],
+[
+"Tables",
+"Joinable tables side by side"
+],
+[
+"Tables",
+": free tables in the same area, close together on the plan, are pushed together. Online, the booking waits for your approval."
+],
+[
+"Tables",
+"Make room"
+],
+[
+"Tables",
+": if another party sits where the join is needed, PlanPlate suggests moving them to another free table. Approving the booking moves them for you."
+],
+[
+"Tables",
+"No room"
+],
+[
+"Tables",
+": the time shows as full. Take the party by phone and place them by hand."
+],
+[
+"Tables",
+"Fixed tables (booths, bar) are never moved. Drag tables on the plan so neighbours really stand next to each other."
+],
+[
+"Tables",
+"Always joined"
+],
+[
+"Tables",
+"Tables you keep pushed together at set hours, booked as one"
+],
+[
+"Tables",
+"None. You only need this for tables that stay together at busy times, or a large table you split at quiet times. Big parties are joined for you."
+],
+[
+"Today",
+"Back to regular hours"
+],
+[
+"Today",
+"Close today"
+],
+[
+"Today",
+"No more bookings today. Walk-ins and phone bookings can be added on the Reservations page."
+],
+[
+"Today",
+"Snap today's dish, the terrace in the sun, or the new wine. It shows at the top of your website for 3 days."
+],
+[
+"Today",
+"Add"
+],
+[
+"Today",
+"Dishes of the day or the week. They appear on your website the moment you add them, and disappear when they end."
+],
+[
+"Today",
+"No events in the next 30 days."
+],
+[
+"Today",
+"Bookings today"
+],
+[
+"Today",
+"Guests today"
+],
+[
+"Today",
+"Guests in now"
+],
+[
+"Today",
+"To approve"
+],
+[
+"Today",
+"Room changes today"
+],
+[
+"Today",
+"Set the room like this before service. The plan is on Reservations and Tables."
+],
+[
+"Today",
+"Who's coming"
+],
+[
+"Today",
+"All bookings"
+],
+[
+"Today",
+"The week ahead"
+],
+[
+"Today",
+"Specials"
+],
+[
+"Today",
+"Coming up"
+],
+[
+"Today",
+"Edit website"
+],
+[
+"Today",
+"Getting set up"
+],
+[
+"Website",
+"Website preview"
+],
+[
+"Website",
+"Your restaurant website, from what PlanPlate already knows"
+],
+[
+"Website",
+"Hours, menu, specials, events, photos and the booking button are filled in and kept up to date for you. Add your story, pictures and links, pick colours, and publish."
+],
+[
+"Website",
+"Start from my details"
+],
+[
+"Website",
+"Your name, address, menu and hours are already in. About 10 minutes."
+],
+[
+"Website",
+"See an example first"
+],
+[
+"Website",
+"Fill the form with Dilettante, a modern Italian restaurant in Riga (dilettante.lv). Change anything, or start over."
+],
+[
+"Website",
+"Drag a section by its grip to change where it sits on your page."
+],
+[
+"Website",
+"Not sure?"
+],
+[
+"Website",
+"Load the Dilettante example"
+],
+[
+"Website",
+"to see a finished site."
+],
+[
+"auth",
+"An account with that email already exists. Try signing in."
+],
+[
+"auth",
+"Please confirm your email first. Check your inbox for the link."
+],
+[
+"auth",
+"This account is disabled."
+],
+[
+"auth",
+"Too many wrong attempts. Wait a while, or reset your password."
+],
+[
+"auth",
+"That email and password don't match."
+],
+[
+"auth",
+"If that email has an account, a reset link is on its way."
+],
+[
+"auth",
+"Account created. Check your email for a confirmation link, then sign in."
+],
+[
+"auth",
+"Please choose a stronger password."
+],
+[
+"auth",
+"Google sign-in was cancelled."
+],
+[
+"pp",
+"Owner"
+],
+[
+"pp",
+"Monday"
+],
+[
+"pp",
+"Tuesday"
+],
+[
+"pp",
+"Wednesday"
+],
+[
+"pp",
+"Thursday"
+],
+[
+"pp",
+"Friday"
+],
+[
+"pp",
+"Saturday"
+],
+[
+"pp",
+"Sunday"
+],
+[
+"pp",
+"Tue"
+],
+[
+"pp",
+"Wed"
+],
+[
+"pp",
+"January"
+],
+[
+"pp",
+"February"
+],
+[
+"pp",
+"March"
+],
+[
+"pp",
+"April"
+],
+[
+"pp",
+"May"
+],
+[
+"pp",
+"June"
+],
+[
+"pp",
+"July"
+],
+[
+"pp",
+"August"
+],
+[
+"pp",
+"September"
+],
+[
+"pp",
+"October"
+],
+[
+"pp",
+"November"
+],
+[
+"pp",
+"December"
+],
+[
+"pp",
+"Awaiting approval"
+],
+[
+"pp",
+"Confirmed"
+],
+[
+"pp",
+"Declined"
+],
+[
+"pp",
+"Seated"
+],
+[
+"pp",
+"Copied"
+],
+[
+"pp",
+"Reservations"
+],
+[
+"pp",
+"Gallery"
+],
+[
+"pp",
+"Tables & layout"
+],
+[
+"pp",
+"Settings"
+],
+[
+"pp",
+"Take {0} out of the room."
+],
+[
+"pp",
+"Push {0} together ({1} seats){2}."
+],
+[
+"pp",
+"Move {0} to its new place on the plan."
+],
+[
+"pp",
+"That didn't work."
+],
+[
+"pp",
+"Special room"
+],
+[
+"router",
+"Restaurant reservations, made simple"
+],
+[
+"router",
+"Share & QR codes"
+],
+[
+"router",
+"Join a restaurant"
+],
+[
+"router",
+"How to use PlanPlate"
+],
+[
+"router",
+"Your reservation"
+],
+[
+"router",
+"A table is free"
+],
+[
+"router",
+"Your ticket"
+],
+[
+"router",
+"Restaurants"
+],
+[
+"router",
+"Create an account, or sign in, to join the restaurant."
+],
+[
+"router",
+"That page is for admins only."
+],
+[
+"router",
+"You don't have access to that page."
+],
+[
+"site_model",
+"{0} dish"
+],
+[
+"site_model",
+"{0} dishes"
+],
+[
+"site_model",
+"{0} photo"
+],
+[
+"site_model",
+"{0} photos"
+],
+[
+"site_model",
+"{0} special"
+],
+[
+"site_model",
+"{0} specials"
+],
+[
+"site_model",
+"{0} public event"
+],
+[
+"site_model",
+"{0} public events"
+],
+[
+"site_model",
+"Facebook"
+],
+[
+"site_model",
+"Instagram"
+],
+[
+"site_model",
+"Tripadvisor"
+],
+[
+"site_model",
+"Google reviews"
+],
+[
+"site_model",
+"TikTok"
+],
+[
+"site_model",
+"Web address & colours"
+],
+[
+"site_model",
+"Top of the page"
+],
+[
+"site_model",
+"Today, specials & events"
+],
+[
+"site_model",
+"Updates itself"
+],
+[
+"site_model",
+"Location & hours"
+],
+[
+"site_model",
+"Reviews"
+],
+[
+"site_model",
+"Highlights"
+],
+[
+"site_model",
+"Contact & social links"
+],
+[
+"site_model",
+"Google & sharing"
+],
+[
+"site_model",
+"Hidden"
+],
+[
+"site_model",
+"Add your address"
+],
+[
+"site_model",
+"+ own accent"
+],
+[
+"site_model",
+"Web address"
+],
+[
+"site_model",
+"Letters, numbers and dashes. Share this address, or point your own domain at it later."
+],
+[
+"site_model",
+"Colours"
+],
+[
+"site_model",
+"Language of the website's buttons and labels"
+],
+[
+"site_model",
+"Your own texts stay as you write them."
+],
+[
+"site_model",
+"Heading"
+],
+[
+"site_model",
+"Your story"
+],
+[
+"site_model",
+"Leave an empty line between paragraphs. Put **two stars** around words to make them bold."
+],
+[
+"site_model",
+"Photo 1"
+],
+[
+"site_model",
+"Photo 2"
+],
+[
+"site_model",
+"Edit the menu"
+],
+[
+"site_model",
+"A line about the menu"
+],
+[
+"site_model",
+"Menu photo"
+],
+[
+"site_model",
+"Link to a full menu (optional)"
+],
+[
+"site_model",
+"These change by themselves as you use PlanPlate: today's hours, your specials, the photo of the day and public events."
+],
+[
+"site_model",
+"the “today” strip (hours, photo of the day)"
+],
+[
+"site_model",
+"Specials heading"
+],
+[
+"site_model",
+"Events heading"
+],
+[
+"site_model",
+"12 rue Saint-Paul, Montréal"
+],
+[
+"site_model",
+"Old Montréal"
+],
+[
+"site_model",
+"How to find you (optional)"
+],
+[
+"site_model",
+"Google Maps link (optional)"
+],
+[
+"site_model",
+"Paste the “Embed a map” code from Google Maps"
+],
+[
+"site_model",
+"Without it, the map is found from your address."
+],
+[
+"site_model",
+"Show a map"
+],
+[
+"site_model",
+"Opening hours come from your Opening hours page, special days included."
+],
+[
+"site_model",
+"Why guests love us"
+],
+[
+"site_model",
+"Description for Google and link previews"
+],
+[
+"site_model",
+"One or two sentences. It shows under your name in Google results and when the link is shared."
+],
+[
+"site_model",
+"Your website also tells Google your opening hours, address and booking link, so they can show in search results."
+],
+[
+"site_model",
+"Photo"
+],
+[
+"site_model",
+"YouTube video"
+],
+[
+"site_model",
+"The dishes come from your Menu page: {0} now. Sold-out dishes hide themselves."
+],
+[
+"site_model",
+"{0} on today · {1} coming up{2}"
+],
+[
+"site_model",
+"{0} in your gallery. Add, order and style them on the Gallery page."
+],
+[
+"site_model",
+"Guests can message this number on WhatsApp"
+],
+[
+"site_model",
+"What you are"
+],
+[
+"site_model",
+"Modern Italian restaurant"
+],
+[
+"site_model",
+"One line that sells it"
+],
+[
+"site_model",
+"Handmade pasta and natural wine in Old Riga"
+],
+[
+"site_model",
+"Logo (optional; a PNG with a transparent background looks best)"
+],
+[
+"site_model",
+"Show the logo in white over the photo"
+],
+[
+"site_model",
+"YouTube link"
+],
+[
+"site_model",
+"It plays silently in the background, on repeat."
+],
+[
+"site_model",
+"Background photo (wide, at least 1600px)"
+],
+[
+"site_model",
+"Photo shown while the video loads, and on phones that save data"
+],
+[
+"site_model",
+"Video (MP4, short and silent loops work best)"
+],
+[
+"site_model",
+"· photo of the day posted"
+],
+[
+"state",
+"Jan"
+],
+[
+"state",
+"Feb"
+],
+[
+"state",
+"Mar"
+],
+[
+"state",
+"Apr"
+],
+[
+"state",
+"Jun"
+],
+[
+"state",
+"Jul"
+],
+[
+"state",
+"Aug"
+],
+[
+"state",
+"Sep"
+],
+[
+"state",
+"Oct"
+],
+[
+"state",
+"Nov"
+],
+[
+"state",
+"Dec"
+],
+[
+"state",
+"Prepsto"
+],
+[
+"AuthBox",
+"Open your account"
+],
+[
+"AuthBox",
+"Set up your restaurants, hours and tables in about 30 minutes."
+],
+[
+"AuthBox",
+"Reset your password"
+],
+[
+"AuthBox",
+"Send reset link"
+],
+[
+"AuthBox",
+"At least 8 characters"
+],
+[
+"AuthBox",
+"Hide"
+],
+[
+"AuthBox",
+"Please enter a valid email address."
+],
+[
+"AuthBox",
+"Please choose a password of at least 8 characters."
+],
+[
+"AuthBox",
+"Welcome to PlanPlate!"
+],
+[
+"AuthBox",
+"Welcome back!"
+],
+[
+"AuthBox",
+"Please enter your password."
+],
+[
+"AuthBox",
+"Please tell us your name."
+],
+[
+"PhotoField",
+"Photo (optional)"
+],
+[
+"PhotoField",
+"Change"
+],
+[
+"RestaurantNav",
+"None planned"
+],
+[
+"RestaurantNav",
+"Not published: your last change isn't saved. See the message on this page."
+],
+[
+"RestaurantNav",
+"Published: guests see your changes now."
+],
+[
+"RestaurantNav",
+"Everything you changed since the last publish goes back to what guests see now."
+],
+[
+"RestaurantNav",
+"Changes discarded"
+],
+[
+"RestaurantNav",
+"Discard your changes?"
+],
+[
+"RestaurantNav",
+"· {0} planned"
+],
+[
+"RestaurantNav",
+"Now"
+],
+[
+"RestaurantNav",
+"Keep them"
+],
+[
+"RoomEditor",
+"{0} table"
+],
+[
+"RoomEditor",
+"{0} tables"
+],
+[
+"RoomEditor",
+"Drag tables to where they stand on these dates."
+],
+[
+"RoomEditor",
+"Tap tables to push them together, then make them one table."
+],
+[
+"RoomEditor",
+"Tap tables to take them out of the room (a dance floor, a buffet, a band). Tap again to put one back."
+],
+[
+"RoomEditor",
+"Saving…"
+],
+[
+"RoomEditor",
+"Guests can be seated at {0} with {1} seats (usually {2})."
+],
+[
+"RoomEditor",
+"Taken out:"
+],
+[
+"RoomEditor",
+"Saved. The waiters see these changes."
+],
+[
+"RoomEditor",
+"Not saved. Try again."
+],
+[
+"RoomEditor",
+"{0} on these dates at a table you took out. They keep that table: give them another one on Reservations."
+],
+[
+"RoomEditor",
+"Saved."
+],
+[
+"RoomEditor",
+"Notes:"
+],
+[
+"RoomEditor",
+"That table is taken out. Put it back first."
+],
+[
+"RoomEditor",
+"Already pushed together. Split that group first."
+],
+[
+"RoomEditor",
+"{0} bookings sit"
+],
+[
+"RoomEditor",
+"Together"
+],
+[
+"SlotPicker",
+"Could not load times."
+],
+[
+"BookingEditor",
+"{0} visit"
+],
+[
+"BookingEditor",
+"{0} visits"
+],
+[
+"BookingEditor",
+"{0} no-show"
+],
+[
+"BookingEditor",
+"{0} no-shows"
+],
+[
+"BookingEditor",
+"Checking the tables…"
+],
+[
+"BookingEditor",
+"Seat a walk-in"
+],
+[
+"BookingEditor",
+"(by email, or by text if you text guests)"
+],
+[
+"BookingEditor",
+"The guest agreed to the privacy notice on {0}."
+],
+[
+"BookingEditor",
+"Send the guest a confirmation"
+],
+[
+"BookingEditor",
+"Tell the guest about this change"
+],
+[
+"BookingEditor",
+"Seat them"
+],
+[
+"BookingEditor",
+"Add booking"
+],
+[
+"BookingEditor",
+"Best fit: {0} ({1})"
+],
+[
+"BookingEditor",
+"No free table fits."
+],
+[
+"BookingEditor",
+"· {0}% booked"
+],
+[
+"BookingEditor",
+"Please add the guest's name."
+],
+[
+"BookingEditor",
+"{0} min"
+],
+[
+"BookingEditor",
+"Book from the waitlist"
+],
+[
+"BookingEditor",
+"Add a booking"
+],
+[
+"BookingEditor",
+"No single table fits."
+],
+[
+"BookingEditor",
+"Could not save."
+],
+[
+"BookingEditor",
+"Already passed."
+],
+[
+"BookingEditor",
+"Closed at this time."
+],
+[
+"BookingEditor",
+"Tables pushed together"
+],
+[
+"BookingEditor",
+"Booking added"
+],
+[
+"BookingEditor",
+"Saved"
+],
+[
+"BookingEditor",
+"· guest"
+],
+[
+"DaySheet",
+"{0} booking"
+],
+[
+"DaySheet",
+"{0} bookings"
+],
+[
+"DaySheet",
+"{0} guest"
+],
+[
+"DaySheet",
+"{0} guests"
+],
+[
+"DishEditor",
+"It leaves the menu straight away."
+],
+[
+"DishEditor",
+"Delete {0}?"
+],
+[
+"EventEditor",
+"Save, then set up the room"
+],
+[
+"EventEditor",
+"Price per guest ({0})"
+],
+[
+"FillNight",
+"The story image to share"
+],
+[
+"FillNight",
+"{0} of {1} seats booked"
+],
+[
+"FillNight",
+"Post it as a story on Instagram or Facebook, or send it on WhatsApp. The QR code and the link open your booking form on {0}."
+],
+[
+"FillNight",
+"Free for 2 at {0}.{1}"
+],
+[
+"FillNight",
+"Fill {0}"
+],
+[
+"FillNight",
+"Fill {0} night"
+],
+[
+"FillNight",
+"The image couldn't be drawn in this browser. The caption and link still work: copy them below."
+],
+[
+"FillNight",
+"Shared"
+],
+[
+"FillNight",
+"The share kit didn't load. Check the connection and try again."
+],
+[
+"FillNight",
+"Something went wrong."
+],
+[
+"FillNight",
+"No free times left on {0}: every time is booked or already over."
+],
+[
+"FillNight",
+"No table for 4 is left."
+],
+[
+"FillNight",
+"{0} of those times also seat 4."
+],
+[
+"GiftDetail",
+"Sold"
+],
+[
+"GiftDetail",
+"Bonus card made"
+],
+[
+"GiftDetail",
+"Used"
+],
+[
+"GiftDetail",
+"Refunded"
+],
+[
+"GiftDetail",
+"Put back (refund failed)"
+],
+[
+"GiftDetail",
+"Refund the buyer on Stripe and cancel this card?"
+],
+[
+"GiftDetail",
+"Cancel this card? It can't be used any more."
+],
+[
+"GiftDetail",
+"Sent to {0}."
+],
+[
+"GiftDetail",
+"Refunded and cancelled."
+],
+[
+"GiftDetail",
+"Cancelled."
+],
+[
+"GiftSell",
+"Take the payment"
+],
+[
+"GiftSell",
+"Cash"
+],
+[
+"GiftSell",
+"Card terminal"
+],
+[
+"GiftSell",
+"{0}{1} gift card"
+],
+[
+"GiftSell",
+"Paid on Stripe."
+],
+[
+"GiftSell",
+"The restaurant got the invoice by email."
+],
+[
+"GiftSell",
+"Print it, or write the code on a card: {0}"
+],
+[
+"GiftSell",
+"Nothing was charged, but the payment page couldn't be closed. If the customer still pays on it, the card is made and emailed, and you get the invoice."
+],
+[
+"GiftSell",
+"Payment cancelled: nothing was charged."
+],
+[
+"GiftSell",
+"Card now (Stripe)"
+],
+[
+"GiftSell",
+"Gift from us"
+],
+[
+"GiftSell",
+"Emailed to {0}."
+],
+[
+"GiftSell",
+"The payment page closed without a payment. Try again, or choose another way to pay."
+],
+[
+"GuestCard",
+"Guest not found"
+],
+[
+"GuestCard",
+"Their name, email, phone and notes disappear from every booking, the guest book and the waitlist. The bookings stay as numbers. Gift cards and event tickets they bought are not changed. This can't be undone."
+],
+[
+"GuestCard",
+"Erased"
+],
+[
+"GuestCard",
+"Erase {0}?"
+],
+[
+"GuestCard",
+"Erase for good"
+],
+[
+"NewRestaurant",
+"The copy gets the same settings (booking rules, texts, languages, guest messages), opening hours, special days and periods with their set menus and rooms, tables and joins, and the menu. It is yours, with a booking link of its own. Reservations, guests, the team, events, the website, photos and gift cards stay with the original."
+],
+[
+"NewRestaurant",
+"Name of the new restaurant"
+],
+[
+"NewRestaurant",
+"Please give it a name."
+],
+[
+"PeriodEditor",
+"Each closing time must be after its opening time."
+],
+[
+"PhotoPicker",
+"Stored on Cloudflare"
+],
+[
+"PhotoPicker",
+"Stored on Cloudinary"
+],
+[
+"PhotoPicker",
+"Stored in PlanPlate"
+],
+[
+"PhotoPicker",
+"Uploading…"
+],
+[
+"PhotoPicker",
+"Upload a video"
+],
+[
+"PhotoPicker",
+"Upload a photo"
+],
+[
+"PhotoPicker",
+"No videos yet. Upload one: an MP4 from your phone works."
+],
+[
+"PhotoPicker",
+"No photos yet. Upload one from your phone or computer."
+],
+[
+"PhotoPicker",
+"Choose a video"
+],
+[
+"PhotoPicker",
+"Choose a photo"
+],
+[
+"PostPhoto",
+"Use another photo"
+],
+[
+"PostPhoto",
+"Could not post."
+],
+[
+"QuickHours",
+"Each closing time must be after its opening time (use 00:00 for midnight)."
+],
+[
+"Reminders",
+"{0} request"
+],
+[
+"Reminders",
+"{0} requests"
+],
+[
+"Reminders",
+"No confirmed bookings for {0} yet. New bookings show up here by themselves."
+],
+[
+"Reminders",
+"{0} for that day still {1} for your approval: approve first, then remind."
+],
+[
+"Reminders",
+"{0} of {1} reminded{2}"
+],
+[
+"Reminders",
+"The list didn't load. Check the connection and try again."
+],
+[
+"Reminders",
+"· {0} coming"
+],
+[
+"SpecialDay",
+"The hours of your regular week, or of a special period running on this date."
+],
+[
+"SpecialDay",
+"Serve a set menu this day (guests see it and agree to it when they book)"
+],
+[
+"SpecialDay",
+"The room: your standard layout, unless you set up a different one."
+],
+[
+"SpecialDay",
+"Save and change the room"
+],
+[
+"SpecialDay",
+"The room has {0} for this day."
+],
+[
+"SpecialDay",
+"Pick a date."
+],
+[
+"SpecialDay",
+"Set up the room one day at a time: leave “Until” empty, or use a special period."
+],
+[
+"SpecialDay",
+"Special day"
+],
+[
+"SpecialDay",
+"{0} changes"
+],
+[
+"SpecialDish",
+"Add a special"
+],
+[
+"SpecialDish",
+"It disappears from your website."
+],
+[
+"SpecialDish",
+"Delete this special?"
+],
+[
+"SpecialPeriod",
+"Serve a set menu during this period (guests see it and agree to it when they book)"
+],
+[
+"SpecialPeriod",
+"The room has {0} during this period."
+],
+[
+"TicketList",
+"Tickets · {0}"
+],
+[
+"TicketList",
+"{0} · {1}–{2} · {3} guests with tickets ({4} sold of {5}) · {6} checked in"
+],
+[
+"TicketList",
+"Its seats go back on sale."
+],
+[
+"TicketList",
+"Set menu: {0}"
+],
+[
+"TicketList",
+"Cancel the ticket"
+],
+[
+"TicketList",
+"Send the ticket to"
+],
+[
+"TicketList",
+"{0} checked in"
+],
+[
+"TicketList",
+"Welcome: {0} guest{1} on {2}"
+],
+[
+"TicketList",
+"Cancel and refund on Stripe"
+],
+[
+"TicketList",
+"Cancel {0}'s ticket?"
+],
+[
+"TicketList",
+"Ticket cancelled"
+],
+[
+"TicketList",
+"Send"
+],
+[
+"TicketList",
+"Sent to {0}"
+],
+[
+"TicketSell",
+"Sell tickets · {0}"
+],
+[
+"TicketSell",
+"{0} · {1} · {2} each · {3} left"
+],
+[
+"TicketSell",
+"Total: {0}{1}"
+],
+[
+"TicketSell",
+"Say how it was paid."
+],
+[
+"TicketSell",
+"Nothing was charged, but the payment page couldn't be closed. If the customer still pays on it, the tickets are made and emailed, and you get the invoice."
+],
+[
+"TicketSell",
+"Free (guest of the house)"
+],
+[
+"TicketSell",
+"Guests show the code at the door."
+],
+[
+"TicketSell",
+"{0} ticket{1} for {2}."
+],
+[
+"TicketSell",
+"No email given: show the guest this code, or let them scan it."
+],
+[
+"TicketSell",
+"Emailed to {0} with the invoice."
+],
+[
+"WalkIn",
+"That didn't work. Try “Add a name or a note”."
+],
+[
+"AlertRow",
+"{0} · {1} at {2}"
+],
+[
+"AlertRow",
+"Cancel request:"
+],
+[
+"AlertRow",
+"{0} guest{1}"
+],
+[
+"ApprovalCard",
+"{0} other table"
+],
+[
+"ApprovalCard",
+"{0} other tables"
+],
+[
+"ApprovalCard",
+"Needs a decision."
+],
+[
+"ApprovalCard",
+"{0}% booked now · {1}% if you accept · limit {2}%"
+],
+[
+"ApprovalCard",
+"No table"
+],
+[
+"ApprovalCard",
+"{0} of {1} seats taken then · {2} if you accept · auto-confirm stops at {3}"
+],
+[
+"ApprovalCard",
+"Regular"
+],
+[
+"ApprovalCard",
+"Been before"
+],
+[
+"Arrival",
+"Finish"
+],
+[
+"Arrival",
+"Seat"
+],
+[
+"Arrival",
+"Here now"
+],
+[
+"Arrival",
+"Due now"
+],
+[
+"Arrival",
+"Expected"
+],
+[
+"CancelCard",
+"Inside your cancellation notice"
+],
+[
+"CancelCard",
+"Asked to cancel."
+],
+[
+"DayEvent",
+"Public event"
+],
+[
+"DayEvent",
+"Private"
+],
+[
+"DayEvent",
+", online booking closed"
+],
+[
+"EdDish",
+"Back on"
+],
+[
+"EventCard",
+"Set up the room"
+],
+[
+"EventCard",
+"Public"
+],
+[
+"EventCard",
+"{0} ({1}) already overlap this event. Move them or let the guests know."
+],
+[
+"EventCard",
+"Set menu: {0}{1}"
+],
+[
+"EventCard",
+"Tickets: {0} sold of {1} · {2} each{3}"
+],
+[
+"EventCard",
+", on your website"
+],
+[
+"EventCard",
+"{0} expected"
+],
+[
+"EventCard",
+"· not on sale online (connect Stripe on Gift cards)"
+],
+[
+"EventMini",
+"· room set up"
+],
+[
+"FeedbackRow",
+"Delete this message?"
+],
+[
+"GalleryPhoto",
+"Hide from the gallery"
+],
+[
+"GalleryPhoto",
+"Add to the gallery"
+],
+[
+"GiftRow",
+"Used up"
+],
+[
+"GiftRow",
+"Expired"
+],
+[
+"GiftRow",
+"Bonus, later"
+],
+[
+"GuestRow",
+"· {0} no-show"
+],
+[
+"JoinCard",
+"{0} seats"
+],
+[
+"JoinCard",
+"They will always be booked separately."
+],
+[
+"JoinCard",
+"Keep at least one day, or split the tables for good."
+],
+[
+"JoinCard",
+"Split these tables for good?"
+],
+[
+"JoinCard",
+"With no hours left, the join is removed and the tables are booked separately."
+],
+[
+"JoinCard",
+"Split these tables all day?"
+],
+[
+"JoinCard",
+"Split them"
+],
+[
+"MenuFileRow",
+"Waiting for its file (imported from the old PlanPlate)"
+],
+[
+"PeriodCard",
+"All year, every year"
+],
+[
+"RemindRow",
+"Message copied"
+],
+[
+"RemindRow",
+"Reminded {0} · {1}"
+],
+[
+"RemindRow",
+"WhatsApp {0}"
+],
+[
+"RemindRow",
+"SMS {0}"
+],
+[
+"RemindRow",
+"Email {0}"
+],
+[
+"RemindRow",
+"Copy the message for {0}"
+],
+[
+"ResRow",
+"Staff:"
+],
+[
+"ResRow",
+"Reminded"
+],
+[
+"RestaurantCard",
+"{0} to approve"
+],
+[
+"RestaurantCard",
+"Online booking off"
+],
+[
+"SheetRow",
+"(to approve)"
+],
+[
+"SiteField",
+"Your accent colour"
+],
+[
+"SiteField",
+"Show {0} on the website"
+],
+[
+"SiteField",
+"Add a review"
+],
+[
+"SiteField",
+"Add a highlight"
+],
+[
+"SiteListRow",
+"What they said"
+],
+[
+"SpecialCard",
+"Every day"
+],
+[
+"SpecialCard",
+"Show on the website"
+],
+[
+"SpecialCard",
+"· on today"
+],
+[
+"SpecialItem",
+"Dates missing"
+],
+[
+"SpecialItem",
+"Ended"
+],
+[
+"SpecialItem",
+"No online bookings"
+],
+[
+"SpecialItem",
+"Room: standard layout"
+],
+[
+"SpecialItem",
+"Set menu:"
+],
+[
+"SpecialItem",
+"Room: {0} for the waiters"
+],
+[
+"SpecialItem",
+"Closed all day"
+],
+[
+"TeamRow",
+"Role of"
+],
+[
+"TicketRow",
+"Stripe at the table"
+],
+[
+"TicketRow",
+"Free"
+],
+[
+"TicketRow",
+"{0} · {1} guest{2}"
+],
+[
+"TicketRow",
+"Checked in"
+],
+[
+"TicketRow",
+"Valid"
+],
+[
+"TicketRow",
+"Ticket"
+],
+[
+"WaitRow",
+"· asked at {0}:{1}"
+],
+[
+"WaitRow",
+"· offered {0}"
+],
+[
+"WaitRow",
+"Call {0}"
+],
+[
+"WaitRow",
+"Message {0} that a table is free"
+],
+[
+"WaitRow",
+"Book a table for {0}"
+],
+[
+"WaitRow",
+"Remove {0} from the waitlist"
+],
+[
+"WaitRow",
+"Any time"
+],
+[
+"WaitRow",
+"Table free at {0}"
+],
+[
+"WaitRow",
+"Still full"
+],
+[
+"WaitRow",
+"Tables pushed together at {0}"
+],
+[
+"WeekRow",
+"Fill {0}: a story to share"
+],
+[
+"Shell",
+"© {0} PlanPlate · Arkvital"
+],
+[
+"Shell",
+"Approvals ({0})"
+],
+[
+"Shell",
+"and {0} more"
+],
+[
+"Shell",
+"Signed out. See you soon!"
+],
+[
+"Dashboard",
+"{0}, everything included: any number of restaurants, your whole team and every feature. Cancel any time."
+],
+[
+"Dashboard",
+"Start free"
+],
+[
+"Dashboard",
+"{0} waiting for your approval."
+],
+[
+"Dashboard",
+"One flat monthly price"
+],
+[
+"Dashboard",
+"Try PlanPlate free for {0} days"
+],
+[
+"Dashboard",
+"Everything is included, and you can cancel any time."
+],
+[
+"Dashboard",
+"Good morning"
+],
+[
+"Dashboard",
+"Copied. Bookings stay with the original."
+],
+[
+"Dashboard",
+"Thank you! Your subscription is on."
+],
+[
+"Dashboard",
+"Thanks! Stripe is still confirming the payment: refresh in a minute."
+],
+[
+"Dashboard",
+"Then {0}."
+],
+[
+"Dashboard",
+"Good afternoon"
+],
+[
+"Dashboard",
+"Good evening"
+],
+[
+"Dishes",
+"Menu file name"
+],
+[
+"Dishes",
+"Menu file language"
+],
+[
+"Dishes",
+"Section saved"
+],
+[
+"Dishes",
+"Menu saved"
+],
+[
+"Dishes",
+"Guests won't see it any more."
+],
+[
+"Dishes",
+"Its {0} go too."
+],
+[
+"Dishes",
+"Section deleted"
+],
+[
+"Dishes",
+"Menu file added"
+],
+[
+"Dishes",
+"File added"
+],
+[
+"Dishes",
+"Marked sold out"
+],
+[
+"Dishes",
+"Back on the menu"
+],
+[
+"Dishes",
+"Delete “{0}”?"
+],
+[
+"Elements",
+"{0} menu file"
+],
+[
+"Elements",
+"{0} menu files"
+],
+[
+"Elements",
+"Style"
+],
+[
+"Elements",
+"Size"
+],
+[
+"Elements",
+"Gift card button code"
+],
+[
+"Elements",
+"Reserve button code"
+],
+[
+"Elements",
+"Brass"
+],
+[
+"Elements",
+"Outline"
+],
+[
+"Elements",
+"Pill"
+],
+[
+"Elements",
+"Rounded"
+],
+[
+"Elements",
+"Small"
+],
+[
+"Elements",
+"Medium"
+],
+[
+"Elements",
+"Large"
+],
+[
+"Elements",
+"Booking form inside a page"
+],
+[
+"Elements",
+"The whole form as part of your page, for a “Reservations” page. Nothing to click first."
+],
+[
+"Elements",
+"For Instagram and Facebook, your Google Business Profile, email signatures and messages."
+],
+[
+"Elements",
+"Your own button or link"
+],
+[
+"Elements",
+"Give your element the attribute data-planplate-open, then add the script once on the page."
+],
+[
+"Elements",
+"Gift card link"
+],
+[
+"Elements",
+"For Instagram, Facebook, your Google Business Profile, newsletters and messages."
+],
+[
+"Elements",
+"Your own gift card button"
+],
+[
+"Elements",
+"Give your element the attribute data-planplate-gift, then add the script once on the page."
+],
+[
+"Elements",
+"Live menu"
+],
+[
+"Elements",
+"Your uploaded menu files (PDFs, photos) as buttons, then the dishes typed into PlanPlate. Sold-out dishes hide themselves."
+],
+[
+"Elements",
+"Menu page link"
+],
+[
+"Elements",
+"The same page the menu QR code opens: for a “Menu” button or link on your site."
+],
+[
+"Elements",
+"Live opening hours"
+],
+[
+"Elements",
+"The week's hours from your periods, plus special days coming up (holidays, closures)."
+],
+[
+"Elements",
+"Photo gallery"
+],
+[
+"Elements",
+"Your gallery in the look you chose on the Gallery page (layout, colours, full-screen view). Change the look there and every site follows."
+],
+[
+"Elements",
+"JSON feeds"
+],
+[
+"Elements",
+"The same data for your own code: menu (with menu files), opening hours, and the gallery (look + photos)."
+],
+[
+"Elements",
+"Visitor's choice"
+],
+[
+"Events",
+"Its room set-up goes too. Bookings are not touched"
+],
+[
+"Events",
+"Past events ({0})"
+],
+[
+"Events",
+"Event saved"
+],
+[
+"Events",
+", and online booking reopens for those hours."
+],
+[
+"Events",
+"{0} tickets were sold: refund them first (Tickets)."
+],
+[
+"Events",
+"Event deleted"
+],
+[
+"Events",
+"Room set-up · {0} · {1}–{2}"
+],
+[
+"Events",
+"Not saved."
+],
+[
+"Events",
+"Delete event"
+],
+[
+"Events",
+"Private event"
+],
+[
+"Events",
+"{0} guests expected"
+],
+[
+"Gallery",
+"{0} file"
+],
+[
+"Gallery",
+"{0} files"
+],
+[
+"Gallery",
+"Mosaic"
+],
+[
+"Gallery",
+"Rows that fit every photo whole"
+],
+[
+"Gallery",
+"Masonry"
+],
+[
+"Gallery",
+"Columns, each photo its own height"
+],
+[
+"Gallery",
+"Spotlight"
+],
+[
+"Gallery",
+"One big photo, the rest in a strip"
+],
+[
+"Gallery",
+"Slideshow"
+],
+[
+"Gallery",
+"Cinematic, with a slow zoom"
+],
+[
+"Gallery",
+"Carousel"
+],
+[
+"Gallery",
+"A row guests swipe through"
+],
+[
+"Gallery",
+"Editorial"
+],
+[
+"Gallery",
+"A magazine spread with captions"
+],
+[
+"Gallery",
+"Grid"
+],
+[
+"Gallery",
+"Even squares, calm and tidy"
+],
+[
+"Gallery",
+"Polaroids"
+],
+[
+"Gallery",
+"Prints scattered on a table"
+],
+[
+"Gallery",
+"Background"
+],
+[
+"Gallery",
+"Photo size"
+],
+[
+"Gallery",
+"Space between"
+],
+[
+"Gallery",
+"Corners"
+],
+[
+"Gallery",
+"Photo frame"
+],
+[
+"Gallery",
+"Captions"
+],
+[
+"Gallery",
+"When the mouse is over a photo"
+],
+[
+"Gallery",
+"When photos scroll into view"
+],
+[
+"Gallery",
+"How many to show"
+],
+[
+"Gallery",
+"Plays by itself"
+],
+[
+"Gallery",
+"Tap a photo to see it full screen"
+],
+[
+"Gallery",
+"Choose files…"
+],
+[
+"Gallery",
+"Stored by PlanPlate"
+],
+[
+"Gallery",
+"· in this order"
+],
+[
+"Gallery",
+"Order saved"
+],
+[
+"Gallery",
+"It disappears from the gallery, your website, and any special or event that uses it."
+],
+[
+"Gallery",
+"Same as my site"
+],
+[
+"Gallery",
+"My colour"
+],
+[
+"Gallery",
+"Extra large"
+],
+[
+"Gallery",
+"None"
+],
+[
+"Gallery",
+"Tight"
+],
+[
+"Gallery",
+"Airy"
+],
+[
+"Gallery",
+"Soft"
+],
+[
+"Gallery",
+"Shadow"
+],
+[
+"Gallery",
+"White mat"
+],
+[
+"Gallery",
+"Off"
+],
+[
+"Gallery",
+"Over the photo"
+],
+[
+"Gallery",
+"Below"
+],
+[
+"Gallery",
+"Zoom"
+],
+[
+"Gallery",
+"Lift"
+],
+[
+"Gallery",
+"Still"
+],
+[
+"Gallery",
+"Rise"
+],
+[
+"Gallery",
+"Fade"
+],
+[
+"Gallery",
+"All"
+],
+[
+"Gallery",
+"6 + See all"
+],
+[
+"Gallery",
+"9 + See all"
+],
+[
+"Gallery",
+"12 + See all"
+],
+[
+"Gallery",
+"On"
+],
+[
+"Gallery",
+"Uploading {0} of {1}: {2}"
+],
+[
+"Gallery",
+"Caption saved"
+],
+[
+"Gallery",
+"Deleted"
+],
+[
+"Gallery",
+"The look wasn't saved: you seem to be offline. Try again."
+],
+[
+"Gallery",
+"Recommended look"
+],
+[
+"Gallery",
+"Added to the gallery"
+],
+[
+"Gallery",
+"Hidden from the gallery"
+],
+[
+"Gallery",
+"Delete this {0}?"
+],
+[
+"GiftCards",
+"Euro (€)"
+],
+[
+"GiftCards",
+"Canadian dollar ($)"
+],
+[
+"GiftCards",
+"US dollar ($)"
+],
+[
+"GiftCards",
+"Pound (£)"
+],
+[
+"GiftCards",
+"Swiss franc"
+],
+[
+"GiftCards",
+"Swedish krona"
+],
+[
+"GiftCards",
+"Norwegian krone"
+],
+[
+"GiftCards",
+"No expiry date"
+],
+[
+"GiftCards",
+"Stripe is connected. You can sell gift cards online now."
+],
+[
+"GiftCards",
+"Stripe wasn't connected (you went back). Press Connect Stripe to try again."
+],
+[
+"GiftCards",
+"Stripe couldn't be connected. Try again, or write to us with Submit feedback."
+],
+[
+"GiftCards",
+"That Stripe link had expired. Press Connect Stripe again."
+],
+[
+"GiftCards",
+"Gift card code"
+],
+[
+"GiftCards",
+"No cards match."
+],
+[
+"GiftCards",
+"Always on the card:"
+],
+[
+"GiftCards",
+"Disconnect Stripe? Guests can't buy cards online until you connect it again. Cards already sold keep working."
+],
+[
+"GiftCards",
+"Not found."
+],
+[
+"GiftCards",
+"{0} taken off. {1} left on the card."
+],
+[
+"GiftCards",
+"Stripe connected (account …{0})."
+],
+[
+"GiftCards",
+"It can't take payments yet: finish setting up your account at stripe.com, then open this page again. Until then cards are sold at the till only."
+],
+[
+"GiftCards",
+"Guests can buy cards online."
+],
+[
+"GiftCards",
+"Online sales are switched off below."
+],
+[
+"Guests",
+"Sort guests by"
+],
+[
+"Guests",
+"{0} · {1} regulars (3+ visits) · {2} with a no-show"
+],
+[
+"Hours",
+"{0} special day or period"
+],
+[
+"Hours",
+"{0} special days and periods"
+],
+[
+"Hours",
+"No special days or periods yet"
+],
+[
+"Hours",
+"Dates it covered fall back to your other periods, or are closed if none apply."
+],
+[
+"Hours",
+"{0} planned"
+],
+[
+"Hours",
+"Hours saved"
+],
+[
+"Hours",
+"Period deleted"
+],
+[
+"Hours",
+"Delete period"
+],
+[
+"Insights",
+"{0} to today"
+],
+[
+"Insights",
+"Nothing to compare with yet"
+],
+[
+"Insights",
+"{0}, {1} cancelled"
+],
+[
+"Insights",
+"Same as the period before"
+],
+[
+"Insights",
+"{0} made while you were closed"
+],
+[
+"Insights",
+"{0} so far"
+],
+[
+"Insights",
+"Best: {0}, {1}"
+],
+[
+"Insights",
+"Reminder settings"
+],
+[
+"Insights",
+"{0}% {1} than the period before"
+],
+[
+"Insights",
+"{0}% of your bookings didn't turn up. A reminder email the day before asks guests to confirm or cancel."
+],
+[
+"Insights",
+"Open Today"
+],
+[
+"Insights",
+"{0} is your quietest day, with about {1} guests. Today has a ready-made post to fill it."
+],
+[
+"Insights",
+"Most of your guests still book by phone or walk in. Put the booking link on Google, Instagram and your window."
+],
+[
+"Insights",
+"Get the link and QR code"
+],
+[
+"Join",
+"You're in"
+],
+[
+"Join",
+"This invitation can't be used"
+],
+[
+"Join",
+"You already have access"
+],
+[
+"Join",
+"You now have access to {0} as {1}."
+],
+[
+"Join",
+"Open {0}"
+],
+[
+"Join",
+"Ask the restaurant to invite you again."
+],
+[
+"Join",
+"{0} is in your list of restaurants."
+],
+[
+"Landing",
+"4KcdhVtqgNQ"
+],
+[
+"Landing",
+"TPWUEVKvBaE"
+],
+[
+"Landing",
+"PlanPlate video"
+],
+[
+"Landing",
+"PlanPlate how-to video"
+],
+[
+"Landing",
+"{0}, everything included. Cancel any time."
+],
+[
+"Landing",
+"{0} days free, then {1}, everything included."
+],
+[
+"Landing",
+"{0}, everything included."
+],
+[
+"Landing",
+"{0} days free, then {1}, everything included. Cancel any time."
+],
+[
+"MenuDesign",
+"Descriptions"
+],
+[
+"MenuDesign",
+"Dietary labels"
+],
+[
+"MenuDesign",
+"Prices"
+],
+[
+"MenuDesign",
+"Sold-out dishes"
+],
+[
+"MenuDesign",
+"Lettering"
+],
+[
+"MenuDesign",
+"Text"
+],
+[
+"MenuDesign",
+"Columns"
+],
+[
+"MenuDesign",
+"Text size"
+],
+[
+"MenuDesign",
+"Card behind the text"
+],
+[
+"MenuDesign",
+"Hide the text area"
+],
+[
+"MenuDesign",
+"No dishes chosen: pick at least one section with dishes."
+],
+[
+"MenuDesign",
+"Centred"
+],
+[
+"MenuDesign",
+"Left, prices on the right"
+],
+[
+"MenuDesign",
+"Automatic"
+],
+[
+"MenuDesign",
+"Fill the space"
+],
+[
+"MenuDesign",
+"Roomy"
+],
+[
+"MenuDesign",
+"Too many dishes for this size: choose fewer sections, hide the descriptions, make the text area bigger, or pick a larger format."
+],
+[
+"MenuDesign",
+"Preview of the menu: {0}, {1}"
+],
+[
+"MenuDesign",
+"Background added"
+],
+[
+"MenuDesign",
+"Design saved"
+],
+[
+"MenuDesign",
+"Pick at least one section with dishes first."
+],
+[
+"MenuDesign",
+"Making the file…"
+],
+[
+"MenuDesign",
+"Everything fits{0}."
+],
+[
+"MenuDesign",
+"It goes from your backgrounds. Menus you already made keep it."
+],
+[
+"MenuDesign",
+"Added to the guest menu as “{0}”. Rename or remove it on the Menu tab."
+],
+[
+"MenuDesign",
+"in {0} columns"
+],
+[
+"Profile",
+"No subscription yet. PlanPlate is {0}, everything included."
+],
+[
+"Profile",
+"Everything is included with your account."
+],
+[
+"Profile",
+"You're on a free plan: everything is included."
+],
+[
+"Profile",
+"Your plan can't be checked right now. Everything keeps working."
+],
+[
+"Profile",
+"· member since"
+],
+[
+"Profile",
+"PlanPlate, {0}. Everything included."
+],
+[
+"Profile",
+"Stripe couldn't take the last payment: check your card."
+],
+[
+"Reservations",
+"Updating…"
+],
+[
+"Reservations",
+"Marked as a no-show"
+],
+[
+"Reservations",
+"Busiest {0}% at {1}"
+],
+[
+"Reservations",
+"Waitlist {0}"
+],
+[
+"Reservations",
+"Chime off"
+],
+[
+"Reservations",
+"Updated {0}:{1}"
+],
+[
+"Reservations",
+"{0}, {1} at {2}, {3}."
+],
+[
+"Reservations",
+"{0}, {1} at {2}."
+],
+[
+"Reservations",
+"It counts in the guest book."
+],
+[
+"Reservations",
+"The table is released for other guests."
+],
+[
+"Reservations",
+"Approved"
+],
+[
+"Reservations",
+"Updated"
+],
+[
+"Reservations",
+"{0} can be seated"
+],
+[
+"Reservations",
+"Up to date"
+],
+[
+"Reservations",
+"They leave the waitlist. Nobody is told: call or message them first if you like."
+],
+[
+"Reservations",
+"Removed from the waitlist"
+],
+[
+"Reservations",
+"New request waiting for approval"
+],
+[
+"Reservations",
+"Decline this request?"
+],
+[
+"Reservations",
+"Cancel this booking?"
+],
+[
+"Reservations",
+"Mark as a no-show?"
+],
+[
+"Reservations",
+"This booking was changed meanwhile: it is now {0}."
+],
+[
+"Reservations",
+"Booking kept"
+],
+[
+"Reservations",
+"Booking cancelled"
+],
+[
+"Reservations",
+"Someone joined the waitlist"
+],
+[
+"Reservations",
+"Walk-in for {0} seated {1}{2}"
+],
+[
+"Reservations",
+"The booking stays and the guest is told to call you about it."
+],
+[
+"Reservations",
+"Keep this booking?"
+],
+[
+"Reservations",
+"The table is released and the guest gets a cancellation email."
+],
+[
+"Reservations",
+"Remove {0} from the waitlist?"
+],
+[
+"Reservations",
+"Keep"
+],
+[
+"Reservations",
+"(no free table: open the booking to pick one)"
+],
+[
+"Reservations",
+"Back"
+],
+[
+"Reservations",
+"Keep the booking"
+],
+[
+"Settings",
+"Table time"
+],
+[
+"Settings",
+"How long each booking holds its table. You can change it per booking."
+],
+[
+"Settings",
+"Table time for 1 or 2"
+],
+[
+"Settings",
+"Couples often need less time: a shorter time frees tables for a second sitting. 0 = the table time above."
+],
+[
+"Settings",
+"Table time for 6 or more"
+],
+[
+"Settings",
+"Big tables stay longer. 0 = the table time above."
+],
+[
+"Settings",
+"Time slots"
+],
+[
+"Settings",
+"Spacing of the times guests can pick."
+],
+[
+"Settings",
+"Last booking"
+],
+[
+"Settings",
+"How long before closing the last table can be booked."
+],
+[
+"Settings",
+"Minimum notice"
+],
+[
+"Settings",
+"How far ahead a guest must book."
+],
+[
+"Settings",
+"Booking window"
+],
+[
+"Settings",
+"How many days ahead guests can book."
+],
+[
+"Settings",
+"Largest party online"
+],
+[
+"Settings",
+"Bigger groups are asked to contact you."
+],
+[
+"Settings",
+"Guests per time slot"
+],
+[
+"Settings",
+"Keeps the kitchen from getting everyone at once: when this many guests already arrive at a time, the form offers other times. Your team can still add more. 0 = no limit."
+],
+[
+"Settings",
+"Remind guests"
+],
+[
+"Settings",
+"How long before the visit confirmed guests get one reminder, with a button to say they're coming and a link to cancel. 24 is a good start; 0 = no reminder. Sent between 9:00 and 20:00."
+],
+[
+"Settings",
+"Erase guests' details after"
+],
+[
+"Settings",
+"A guest who hasn't come back for this long loses their name, contact details and notes; the booking stays as a number. The standard privacy notice promises 12 months at most."
+],
+[
+"Settings",
+"Auto-confirm until"
+],
+[
+"Settings",
+"Once this many seats are taken at the same time, new bookings wait for your approval. You usually have {0} seats bookable at once ({1} tables; tables you always join count as one). {2} confirms everything that fits; 0 sends every booking to you. On special days with a different room it scales with that room."
+],
+[
+"Settings",
+"Large parties"
+],
+[
+"Settings",
+"Parties bigger than this always wait for approval."
+],
+[
+"Settings",
+"Cancellation notice"
+],
+[
+"Settings",
+"What you ask guests for: shown on the booking form, the guest page and in the emails. Cancelling later still works but is marked late. 0 = no notice asked."
+],
+[
+"Settings",
+"Staff process late cancellations"
+],
+[
+"Settings",
+"Inside this many hours before the visit, a guest's cancellation waits for a waiter to process it. 0 = guests can always cancel by themselves."
+],
+[
+"Settings",
+"Staff process large groups"
+],
+[
+"Settings",
+"Cancellations for this many guests or more always wait for a waiter, however early. 0 = off."
+],
+[
+"Settings",
+"Give each person their own sign-in. Managers can change every setting and the team. Staff (waiters, hosts) run the room: Today, reservations, walk-ins, seating and the guest book, but no settings."
+],
+[
+"Settings",
+"Colleague's email"
+],
+[
+"Settings",
+"Their role"
+],
+[
+"Settings",
+"Requests to approve, cancellation requests and the alerts above go here. Leave empty to use the owner's address ({0})."
+],
+[
+"Settings",
+"Saved. Guests see it now."
+],
+[
+"Settings",
+"Invitation sent"
+],
+[
+"Settings",
+"Role changed"
+],
+[
+"Settings",
+"They lose access to this restaurant straight away."
+],
+[
+"Settings",
+"Not saved: you seem to be offline. Change something again to retry."
+],
+[
+"Settings",
+"Saved as a draft. Press Publish changes at the top when you're ready."
+],
+[
+"Settings",
+"Saved. It is back to what guests see now: nothing to publish."
+],
+[
+"Settings",
+"Removed"
+],
+[
+"Settings",
+"Not saved: {0}"
+],
+[
+"Settings",
+"Remove {0}?"
+],
+[
+"Settings",
+"{0} was deleted."
+],
+[
+"Settings",
+"Type “{0}” to delete it"
+],
+[
+"Settings",
+"Delete for good"
+],
+[
+"Share",
+"Opens your booking form."
+],
+[
+"Share",
+"Menu link"
+],
+[
+"Share",
+"Opens your menu (the page the menu QR code shows)."
+],
+[
+"Share",
+"Website link"
+],
+[
+"Share",
+"Your PlanPlate website."
+],
+[
+"Special",
+"{0} older special day"
+],
+[
+"Special",
+"{0} older special days"
+],
+[
+"Special",
+"Change this special day"
+],
+[
+"Special",
+"Make it a special day"
+],
+[
+"Special",
+"Special day saved"
+],
+[
+"Special",
+"Special period saved"
+],
+[
+"Special",
+"The day goes back to the usual hours, menu and room."
+],
+[
+"Special",
+"Its dates go back to your regular hours, menu and room. Special days inside it stay."
+],
+[
+"Special",
+"Room for {0}"
+],
+[
+"Special",
+"Room for every day from {0} to {1}"
+],
+[
+"Special",
+"Your standard layout stays as it is. The waiters see this list of changes on Today and Reservations."
+],
+[
+"Special",
+"Your usual menu"
+],
+[
+"Special",
+"Changed: see the list for the waiters"
+],
+[
+"Special",
+"Special day removed"
+],
+[
+"Special",
+"Special period deleted"
+],
+[
+"Special",
+"Remove “{0}”?"
+],
+[
+"Special",
+"· own room"
+],
+[
+"Special",
+"Special period"
+],
+[
+"Special",
+"Event"
+],
+[
+"Special",
+"· set menu:"
+],
+[
+"Tables",
+"{0} other booking"
+],
+[
+"Tables",
+"{0} other bookings"
+],
+[
+"Tables",
+"{0} from today on {1} another table: find {2} under “No table” on Reservations."
+],
+[
+"Tables",
+"It is removed from the floor plan and from any joins."
+],
+[
+"Tables",
+"{0} seats at {1} · usually {2} bookable at the same time"
+],
+[
+"Tables",
+"A table takes one booking at a time. Each booking holds it for {0} (Settings), so one table can be booked several times a day. This plan is your standard layout. A special day, a special period or an event can change the room for its dates: pick “The room on a date” to see it, and the list of changes the waiters make."
+],
+[
+"Tables",
+"{0} at {1}"
+],
+[
+"Tables",
+"Also that day:"
+],
+[
+"Tables",
+"Table added"
+],
+[
+"Tables",
+"No booking from today on sits at it. Past bookings keep their record."
+],
+[
+"Tables",
+"Tables joined"
+],
+[
+"Tables",
+"Tables split"
+],
+[
+"Tables",
+"{0} h {1} min"
+],
+[
+"Tables",
+"{0} hours"
+],
+[
+"Tables",
+"{0} minutes"
+],
+[
+"Tables",
+"{0} · {1} seats"
+],
+[
+"Tables",
+"Drag tables to arrange the room. Click one to edit it. On {0} at {1}:00 guests can book {2} separate tables."
+],
+[
+"Tables",
+"{0} of {1} tables can be pushed together{2}. Try a party size to see how PlanPlate would seat it."
+],
+[
+"Tables",
+"Changes save by themselves"
+],
+[
+"Tables",
+"Pick tables"
+],
+[
+"Tables",
+"Pick a date"
+],
+[
+"Tables",
+"{0}. {1}. Hours: {2} ({3}). {4} seats can be booked at that time."
+],
+[
+"Tables",
+"Tables with a booking then are marked busy."
+],
+[
+"Tables",
+"The table's new place isn't saved: you seem to be offline. Move it again when you're back online."
+],
+[
+"Tables",
+"The bookings stay, but:"
+],
+[
+"Tables",
+"Together · {0}"
+],
+[
+"Tables",
+"Joined · {0}"
+],
+[
+"Tables",
+"Not saved. Check the seats and the smallest party."
+],
+[
+"Tables",
+"({0} around then.)"
+],
+[
+"Tables",
+"Joined with {0} on {1} at {2}:00."
+],
+[
+"Tables",
+"Closed at that time"
+],
+[
+"Tables",
+"{0} is switched off. {1}"
+],
+[
+"Tables",
+"Table deleted"
+],
+[
+"Tables",
+"Table deleted."
+],
+[
+"Today",
+"Today: {0} · {1}"
+],
+[
+"Today",
+"Live"
+],
+[
+"Today",
+"Not published"
+],
+[
+"Today",
+"Build a website from your PlanPlate details: photos, menu, hours, specials and events, all kept up to date for you."
+],
+[
+"Today",
+"{0} of {1}"
+],
+[
+"Today",
+"No-show shield · {0}"
+],
+[
+"Today",
+"All reminded · open the list"
+],
+[
+"Today",
+"Today's hours changed"
+],
+[
+"Today",
+"Online booking stops for today and your website says “Closed today”. Bookings already made stay; you may want to call those guests."
+],
+[
+"Today",
+"Special saved"
+],
+[
+"Today",
+"Posted. It's on your website now."
+],
+[
+"Today",
+"It comes off your website."
+],
+[
+"Today",
+"Posted today"
+],
+[
+"Today",
+"{0} in the last 7 days · {1}"
+],
+[
+"Today",
+"{0} reminded"
+],
+[
+"Today",
+"Close for the rest of today?"
+],
+[
+"Today",
+"Closed for today"
+],
+[
+"Today",
+"Showing on your website"
+],
+[
+"Today",
+"Hidden from your website"
+],
+[
+"Today",
+"Remove today's photo?"
+],
+[
+"Today",
+"{0} coming"
+],
+[
+"Today",
+"Remind tomorrow's guests"
+],
+[
+"Today",
+"Stay open"
+],
+[
+"Website",
+"Preview"
+],
+[
+"Website",
+"{0} this week · {1} in all"
+],
+[
+"Website",
+"Take offline"
+],
+[
+"Website",
+"Put online"
+],
+[
+"Website",
+"Not saved: offline? Change something again to retry."
+],
+[
+"Website",
+"Section moved"
+],
+[
+"Website",
+"Draft saved: Publish changes (top) to update the site"
+],
+[
+"Website",
+"Not saved"
+],
+[
+"Website",
+"Preview failed"
+],
+[
+"Website",
+"Example loaded. Change anything: it saves by itself."
+],
+[
+"Website",
+"The download holds your website as it was last published: the changes you made since then are not in it. To include them, press Publish changes (top) first."
+],
+[
+"Website",
+"Your PlanPlate website is offline. The downloaded copy still opens, takes bookings and shows your gallery, but its hours, specials, events and menu stay as they are today until you press Put online."
+],
+[
+"Website",
+"Not saved:"
+],
+[
+"Website",
+"Saved. Your website is updated."
+],
+[
+"Website",
+"Your own texts on the website form are replaced by the example. Your restaurant's details stay."
+],
+[
+"Website",
+"Your website is live"
+],
+[
+"Website",
+"Your website is offline"
+],
+[
+"Website",
+"Load the Dilettante example?"
+],
+[
+"Website",
+"Download this copy?"
+],
+[
+"Website",
+"Keep mine"
+],
+[
+"Website",
+"Load it"
+],
+[
+"Website",
+"Not now"
+],
+[
+"Website",
+"Download anyway"
+],
+[
+"Portal",
+"Cancellations staff process"
+],
+[
+"Portal",
+"Large-group cancellations"
+],
+[
+"Portal",
+"Table time for couples"
+],
+[
+"Portal",
+"Table time for large parties"
+],
+[
+"Portal",
+"Kitchen pacing"
+],
+[
+"Portal",
+"Text messages"
+],
+[
+"Portal",
+"Offer freed tables to the waitlist"
+],
+[
+"Portal",
+"Emails about every booking"
+],
+[
+"Portal",
+"Keep guests' details"
+],
+[
+"Portal",
+"Open today"
+],
+[
+"Portal",
+"Marked as pending"
+],
+[
+"Portal",
+"Marked as finished"
+],
+[
+"Portal",
+"Please sign in."
+],
+[
+"Portal",
+"That item doesn't belong to this restaurant."
+],
+[
+"Portal",
+"Closed today"
+],
+[
+"Portal",
+"Give the restaurant a name."
+],
+[
+"Portal",
+"Type the restaurant's name exactly to confirm."
+],
+[
+"Portal",
+"The restaurant needs a name."
+],
+[
+"Portal",
+"The alert email address doesn't look right."
+],
+[
+"Portal",
+"The end date is before the start date."
+],
+[
+"Portal",
+"A range of special days can be up to 62 days long."
+],
+[
+"Portal",
+"Add opening hours, or mark the day as closed."
+],
+[
+"Portal",
+"Pick at least two tables to join."
+],
+[
+"Portal",
+"Pick the hours when these tables are joined."
+],
+[
+"Portal",
+"Closed at that time."
+],
+[
+"Portal",
+"Enter the guest's name."
+],
+[
+"Portal",
+"Unknown status."
+],
+[
+"Portal",
+"This booking has no cancellation request any more."
+],
+[
+"Portal",
+"Cancellation request turned down: the booking stays."
+],
+[
+"Portal",
+"Cancelled by staff, as the guest asked."
+],
+[
+"Portal",
+"You can't change your own access. Ask the owner or another manager."
+],
+[
+"Portal",
+"Enter a valid email address."
+],
+[
+"Portal",
+"Pick a role."
+],
+[
+"Portal",
+"That's the owner's address."
+],
+[
+"Portal",
+"You don't have access to this."
+],
+[
+"Portal",
+"You don't have access to this restaurant."
+],
+[
+"Portal",
+"Main room"
+],
+[
+"Portal",
+"You've reached the limit of {0} restaurants."
+],
+[
+"Portal",
+"The old PlanPlate ID is set by PlanPlate when a restaurant is moved over. Write to us to change it."
+],
+[
+"Portal",
+"The old PlanPlate ID looks like a022c1f9-7cc3-44ce-9523-0952a8b6f8be (from your old website code)."
+],
+[
+"Portal",
+"Another restaurant already uses that old PlanPlate ID."
+],
+[
+"Portal",
+"Check the dates."
+],
+[
+"Portal",
+"Another special day is already on that date. Edit or remove it first."
+],
+[
+"Portal",
+"All day"
+],
+[
+"Portal",
+"Pick a date and a time."
+],
+[
+"Portal",
+"A party of {0}: large groups are cancelled by staff."
+],
+[
+"Portal",
+"Less than {0} hours before the visit."
+],
+[
+"Portal",
+"Pick a date and time."
+],
+[
+"Portal",
+"The restaurant is closed at {0} on {1}."
+],
+[
+"Portal",
+"Save anyway?"
+],
+[
+"Portal",
+"Added by staff ({0})."
+],
+[
+"Portal",
+"A restaurant can have up to 100 team members."
+],
+[
+"Portal",
+"Expected a number."
+],
+[
+"Portal",
+"The booking link “{0}” is taken. Try another."
+],
+[
+"Portal",
+"Unknown time zone: {0}"
+],
+[
+"Portal",
+"Table {0} {1}: this booking needs a new table"
+],
+[
+"Portal",
+"There is already a table called {0}."
+],
+[
+"Portal",
+"No room for {0} at {1}: no free table fits, and no free joinable tables stand next to each other. Tick more tables as joinable, move them closer on the plan, or take this party by phone."
+],
+[
+"Portal",
+"The table seats {0}, fewer than the {1} guests."
+],
+[
+"Portal",
+"Edited by staff."
+],
+[
+"Portal",
+"Its table has been given to someone else, and no other table fits. Edit the booking to pick a time or table."
+],
+[
+"Portal",
+"Your other settings are saved. “{0}” needs a database update: open the app in the Anvil editor and accept the schema change, then try again."
+],
+[
+"Portal",
+"Online, this booking waits for your approval; approving it does the move for you."
+],
+[
+"Portal",
+"Online, this booking waits for your approval."
+],
+[
+"Portal",
+"No free table fits {0} guests at {1}, and no free tables can be pushed together."
+],
+[
+"Portal",
+"Moved to {0} {1}."
+],
+[
+"Portal",
+"Status: {0} → {1}."
+],
+[
+"Booking",
+"We use your name, email address and phone number only to manage this reservation: to confirm it, to contact you about it, and to hold your table. We do not sell your details or use them for marketing. We keep them for up to 12 months after your visit and then delete them. You can ask us to see, change or delete your details at any time."
+],
+[
+"Booking",
+"Special menu: {0}{1}"
+],
+[
+"Booking",
+"Push {0} together ({1} seats)."
+],
+[
+"Booking",
+"Move {0} ({1} at {2}) from {3} to {4}, then push {5} together ({6} seats)."
+],
+[
+"Booking",
+"The guest wrote a request. You asked to read requests before a booking is confirmed."
+],
+[
+"Booking",
+"Not a time: %r"
+],
+[
+"Booking",
+"No opening hours set"
+],
+[
+"Booking",
+"The restaurant is {0}% booked at this time (auto-approval stops at {1}%)."
+],
+[
+"Booking",
+"Moved from {0} to {1} to make room for a bigger party."
+],
+[
+"Booking",
+"A party of {0} is above the auto-approval limit of {1}."
+],
+[
+"Booking",
+"Not a date: %r"
+],
+[
+"Booking",
+"A guest"
+],
+[
+"Booking",
+"A booking"
+],
+[
+"Guests",
+"Didn't come to {0}{1}."
+],
+[
+"Guests",
+"That guest isn't in the guest book."
+],
+[
+"Guests",
+"This guest has a booking still to come. Cancel it first, then erase their details."
+],
+[
+"Guests",
+"Erased guest"
+],
+[
+"Guests",
+"First visit"
+],
+[
+"Guests",
+"Last visit"
+],
+[
+"Guests",
+"Next visit"
+],
+[
+"Guests",
+"Guest's request"
+],
+[
+"Guests",
+"Booked on (UTC)"
+],
+[
+"Guests",
+"Unknown export: %r"
+],
+[
+"Billing",
+"PlanPlate is {0}, with everything included: any number of restaurants, your whole team and every feature. Start your subscription to add a restaurant."
+],
+[
+"Billing",
+"Sign in first."
+],
+[
+"Billing",
+"Billing isn't set up yet."
+],
+[
+"Billing",
+"Stripe can't be reached right now. Try again in a minute."
+],
+[
+"Billing",
+"You already have a plan."
+],
+[
+"Billing",
+"Stripe said no ({0})."
+],
+[
+"Billing",
+"Stripe couldn't start the payment page. Try again in a minute. ({0})"
+],
+[
+"Billing",
+"There's no subscription under {0} yet."
+],
+[
+"Billing",
+"Stripe couldn't open your billing page. Try again in a minute. ({0})"
+],
+[
+"Waitlist",
+"Took a free table from the waitlist."
+],
+[
+"Waitlist",
+"That waitlist entry doesn't belong to this restaurant."
+],
+[
+"Waitlist",
+"Restaurant not found."
+],
+[
+"Waitlist",
+"The waitlist isn't open yet. Please call the restaurant."
+],
+[
+"Waitlist",
+"Something went wrong. Please try again."
+],
+[
+"Waitlist",
+"The restaurant is closed on that day."
+],
+[
+"Waitlist",
+"Agreed to the special menu: {0}."
+],
+[
+"Waitlist",
+"The waitlist for that day is full. Please call us."
+],
+[
+"Waitlist",
+"There's no lunch service that day."
+],
+[
+"Waitlist",
+"There's no dinner service that day."
+],
+[
+"Board",
+"Closed for the rest of the day"
+],
+[
+"Board",
+"Tables and floor plan"
+],
+[
+"Board",
+"At least 4 gallery photos"
+],
+[
+"Board",
+"Website published"
+],
+[
+"Board",
+"That day is over."
+],
+[
+"Board",
+"Today's hours are updated everywhere: booking form, website and widgets."
+],
+[
+"Board",
+"Give the special a name."
+],
+[
+"Board",
+"The last day is before the first day."
+],
+[
+"Board",
+"Add a photo, or write a line about today."
+],
+[
+"Board",
+"Only a manager can remove someone else's post."
+],
+[
+"Board",
+"Give the event a name."
+],
+[
+"Board",
+"The event ends before it starts. (Events past midnight: end at 00:00.)"
+],
+[
+"Board",
+"Give the tickets a price (per guest)."
+],
+[
+"Board",
+"Say how many tickets you sell (the number of guests)."
+],
+[
+"Board",
+"That price is too high."
+],
+[
+"Board",
+"Closed now, opens at {0}"
+],
+[
+"Board",
+"Pick a day."
+],
+[
+"Board",
+"Back to the regular hours today."
+],
+[
+"Board",
+"Unknown action."
+],
+[
+"Board",
+"Pick a date, a start time and an end time."
+],
+[
+"Board",
+"Type the ticket price, e.g. 85."
+],
+[
+"Board",
+"Open now, until {0}"
+],
+[
+"Board",
+"Add at least one opening time, like 12:00 to 22:00."
+],
+[
+"Board",
+"Changed hours today"
+],
+[
+"Board",
+"The event is saved. Its set menu and tickets need a database update: accept the schema change in the Anvil editor, then save again."
+],
+[
+"GiftCards",
+"The restaurant's Stripe account can't take payments yet. The owner has to finish setting it up at stripe.com."
+],
+[
+"GiftCards",
+"At the till"
+],
+[
+"GiftCards",
+"From the restaurant"
+],
+[
+"GiftCards",
+"Use it in one visit or several. It can't be exchanged for cash. Anyone with the code can use the card, so keep it safe."
+],
+[
+"GiftCards",
+"Gift card · {0}"
+],
+[
+"GiftCards",
+"That card isn't here."
+],
+[
+"GiftCards",
+"A customer"
+],
+[
+"GiftCards",
+"The money is in your Stripe account."
+],
+[
+"GiftCards",
+"Give 1 to 6 amounts between 1 and 5000."
+],
+[
+"GiftCards",
+"The smallest amount must be at least 1 and not more than the largest (at most 5000)."
+],
+[
+"GiftCards",
+"Pick a currency from the list."
+],
+[
+"GiftCards",
+"Pick how long cards stay valid from the list."
+],
+[
+"GiftCards",
+"Online gift cards aren't switched on for PlanPlate yet (the Stripe Connect settings are missing)."
+],
+[
+"GiftCards",
+"This link has expired. Open PlanPlate and press Connect Stripe again."
+],
+[
+"GiftCards",
+"Only managers can give a card away."
+],
+[
+"GiftCards",
+"Type the card's value (1 to 5000)."
+],
+[
+"GiftCards",
+"That email address doesn't look right."
+],
+[
+"GiftCards",
+"Not found"
+],
+[
+"GiftCards",
+"Too many tries. Wait a few minutes."
+],
+[
+"GiftCards",
+"A gift card code has 16 letters and numbers, like ABCD-EFGH-JKLM-NPQR."
+],
+[
+"GiftCards",
+"No gift card of this restaurant has that code."
+],
+[
+"GiftCards",
+"Only {0} is left on this card."
+],
+[
+"GiftCards",
+"Type the amount to take off the card."
+],
+[
+"GiftCards",
+"This card is already cancelled."
+],
+[
+"GiftCards",
+"Type an email address to send it to."
+],
+[
+"GiftCards",
+"This restaurant isn't selling gift cards online right now."
+],
+[
+"GiftCards",
+"Too many tries. Wait a few minutes and try again."
+],
+[
+"GiftCards",
+"Someone is paying for a gift card or tickets right now. Try again in half an hour."
+],
+[
+"GiftCards",
+"Bonus card."
+],
+[
+"GiftCards",
+"No expiry date."
+],
+[
+"GiftCards",
+"Gift card sold{0}: {1}"
+],
+[
+"GiftCards",
+"A gift card was sold"
+],
+[
+"GiftCards",
+"The amounts must be numbers, like 25, 50, 100."
+],
+[
+"GiftCards",
+"The smallest and largest amounts must be whole numbers."
+],
+[
+"GiftCards",
+"Bonus offer: the bonus must be smaller than the amount it rewards, and the last day after the first."
+],
+[
+"GiftCards",
+"Bonus offer: bonus cards can be used from the day after the offer ends, so their last day must be later than that."
+],
+[
+"GiftCards",
+"Connect the restaurant's Stripe account first (Gift cards, owner)."
+],
+[
+"GiftCards",
+"This card is used up."
+],
+[
+"GiftCards",
+"This card was cancelled."
+],
+[
+"GiftCards",
+"This card has expired."
+],
+[
+"GiftCards",
+"Stripe didn't confirm the refund. The card is cancelled. Look at this payment in your Stripe account: if it isn't refunded there, refund it there."
+],
+[
+"GiftCards",
+"Only an unused card bought online can be refunded here. Refund the rest yourself, then cancel the card."
+],
+[
+"GiftCards",
+"Came free with a card that was refunded"
+],
+[
+"GiftCards",
+"Paid by card (Stripe) at the restaurant"
+],
+[
+"GiftCards",
+"Paid online"
+],
+[
+"GiftCards",
+"Tickets paid on Stripe for {0} guest{1} of coming events are not refunded. Cancel and refund them first (Events, Tickets), then delete the restaurant."
+],
+[
+"GiftCards",
+"Bonus card: usable from {0}."
+],
+[
+"GiftCards",
+"Valid until {0}."
+],
+[
+"GiftCards",
+"Valid for {0} months from the day it is bought."
+],
+[
+"GiftCards",
+"Check the bonus offer: amounts are whole numbers and dates are days."
+],
+[
+"GiftCards",
+"Paid in cash"
+],
+[
+"GiftCards",
+"Paid by card at the till"
+],
+[
+"GiftCards",
+"Given by the restaurant"
+],
+[
+"GiftCards",
+"Stripe couldn't open the payment page. Try again in a minute. ({0})"
+],
+[
+"GiftCards",
+"This bonus card can be used from {0}."
+],
+[
+"GiftCards",
+"The email couldn't be sent ({0})."
+],
+[
+"GiftCards",
+"Bonus offer"
+],
+[
+"GiftCards",
+"See your gift cards"
+],
+[
+"GiftCards",
+"Refunded."
+],
+[
+"GiftCards",
+"Stripe didn't refund it"
+],
+[
+"GiftCards",
+"The bonus card that came with this one (…{0}) has already been used, so it can't be refunded here. Refund what's fair in your Stripe account, then cancel this card."
+],
+[
+"GiftCards",
+"Stripe couldn't refund it ({0}). Nothing was changed."
+],
+[
+"Tickets",
+"Someone is paying for tickets right now. Try again in half an hour."
+],
+[
+"Tickets",
+"A payment for {0} guest{1} just came in. Cancel and refund that ticket first (Tickets), then delete the event."
+],
+[
+"Tickets",
+"A ticket payment to refund"
+],
+[
+"Tickets",
+"Only managers can give tickets away."
+],
+[
+"Tickets",
+"How many tickets? (1 to 200)"
+],
+[
+"Tickets",
+"Tickets need a database update: accept the schema change in Anvil."
+],
+[
+"Tickets",
+"Give the tickets a price first (edit the event)."
+],
+[
+"Tickets",
+"That ticket isn't from this restaurant."
+],
+[
+"Tickets",
+"This ticket was cancelled."
+],
+[
+"Tickets",
+"Type an email address."
+],
+[
+"Tickets",
+"Tickets sold: {0}, {1}"
+],
+[
+"Tickets",
+"Tickets sold"
+],
+[
+"Tickets",
+"Only {0} tickets are left."
+],
+[
+"Tickets",
+"This ticket is for another event: {0}, {1}."
+],
+[
+"Tickets",
+"Already checked in: {0} on this ticket {1} arrived."
+],
+[
+"Tickets",
+"See the event"
+],
+[
+"Special",
+"Set menus and room changes need a database update: open the app in the Anvil editor and accept the schema change."
+],
+[
+"Special",
+"Give the set menu a name, e.g. Christmas Eve tasting menu."
+],
+[
+"Special",
+"A run of special days can be up to 62 days long. For longer, add a special period."
+],
+[
+"Special",
+"Change something for this day: its hours, a set menu, the room, or no online booking."
+],
+[
+"Special",
+"Give the period a name, e.g. Summer terrace or Christmas weeks."
+],
+[
+"Special",
+"A special period can be a year long at most."
+],
+[
+"Special",
+"That's your regular hours."
+],
+[
+"Special",
+"The menu's end time must be after its start time."
+],
+[
+"Special",
+"A table can be in only one group, and not in a group if it's taken out."
+],
+[
+"Special",
+"Add the opening hours, or pick Closed or Usual hours."
+],
+[
+"Special",
+"Pick the first and the last day of the period."
+],
+[
+"Special",
+"That's your regular hours: change them on the Opening hours tab."
+],
+[
+"Special",
+"Give the menu both times (from and until), or leave both empty for the whole day."
+],
+[
+"Menu",
+"Contains nuts"
+],
+[
+"Menu",
+"Give the section a title, e.g. Starters."
+],
+[
+"Menu",
+"Give the dish a name."
+],
+[
+"Menu",
+"We couldn't find this restaurant."
+],
+[
+"Menu",
+"No restaurant with that link (use ?r=<booking-link name>)."
+],
+[
+"MenuDesign",
+"Choose a picture (JPEG, PNG or WebP)."
+],
+[
+"MenuDesign",
+"Backgrounds can be JPEG, PNG or WebP pictures."
+],
+[
+"MenuDesign",
+"That picture is over 15 MB. Make it smaller first."
+],
+[
+"MenuDesign",
+"You have {0} backgrounds. Delete one first."
+],
+[
+"Site",
+"Your PlanPlate-hosted website is at:"
+],
+[
+"Site",
+"On the day of this download your PlanPlate website was OFFLINE, so this copy does not refresh yet. Put it online on the Website page to keep the hours, specials, events and menu current. Its address:"
+],
+[
+"Site",
+"Ivory & brass"
+],
+[
+"Site",
+"Olive & copper"
+],
+[
+"Site",
+"Harbour blue"
+],
+[
+"Site",
+"Garden green"
+],
+[
+"Site",
+"The dining room at Dilettante"
+],
+[
+"Site",
+"A plated dish at Dilettante"
+],
+[
+"Site",
+"A spread of dishes at Dilettante"
+],
+[
+"Site",
+"Dilettante logo"
+],
+[
+"Site",
+"Bruschetta trio"
+],
+[
+"Site",
+"Pasta with a glass of red"
+],
+[
+"Site",
+"Wood-fired pizza"
+],
+[
+"Site",
+"Risotto of the day"
+],
+[
+"Site",
+"Dessert and espresso"
+],
+[
+"Site",
+"Cocktails at the bar"
+],
+[
+"Site",
+"Antipasti to share"
+],
+[
+"Site",
+"Fresh pasta"
+],
+[
+"Site",
+"Bruschetta, pizza, pasta and good wine in a restored 18th-century mansion in Old Riga."
+],
+[
+"Site",
+"Today's specials"
+],
+[
+"Site",
+"Latest reviews"
+],
+[
+"Site",
+"Experience Dilettante"
+],
+[
+"Site",
+"Experience modern Italian cuisine at Dilettante. Enjoy bruschetta, pizza, pasta, and more in our beautiful location in Riga."
+],
+[
+"Site",
+"The email address doesn't look right."
+],
+[
+"Site",
+"Teātra iela 6, Rīga, Latvia"
+],
+[
+"Site",
+"The dining room, laid for dinner"
+],
+[
+"Site",
+"A plate from the evening menu"
+],
+[
+"Site",
+"A table by the window"
+],
+[
+"Site",
+"The bar after dark"
+],
+[
+"Site",
+"French bistro"
+],
+[
+"Site",
+"Seasonal French cooking, natural wine and a terrace on the square, in the heart of Old Montréal."
+],
+[
+"Site",
+"What guests say"
+],
+[
+"Site",
+"Why Maison Lumière"
+],
+[
+"Site",
+"Maison Lumière, a demo French bistro in Old Montréal run on PlanPlate: book a table, see the menu and today's specials."
+],
+[
+"Site",
+"About us"
+],
+[
+"Site",
+"Experience our restaurant in **Old Riga** inside a beautifully restored 18th century mansion – cozy and welcoming. Dilettante is a modern Italian restaurant. Order anything from salads, bruschetta or soup. Move on to pizza, pasta or risotto with **delicious cocktails** and **good wine**. All this can be enjoyed in a modern interior consisting of dark mauve walls offset by brightly upholstered chairs and lots of **natural light** from large windows. We would love to see you at **Dilettante**, where we can serve you a unique moment of epicurious delight."
+],
+[
+"Site",
+"The menus"
+],
+[
+"Site",
+"Starters & bruschetta, pizza, pasta & risotto, desserts and a wine list chosen to go with them."
+],
+[
+"Site",
+"Old Riga"
+],
+[
+"Site",
+"In the heart of Old Riga, a short walk from the Freedom Monument."
+],
+[
+"Site",
+"Maison Lumière is a small bistro on **rue Saint-Paul**, in a stone house from 1842. The kitchen follows the markets of Québec: **Malpeque oysters**, trout from the Eastern Townships, apples from Rougemont, and maple syrup from the Laurentians. The wine list leans towards small French growers. This is a **demo restaurant**: it shows what PlanPlate builds. The menu, hours and bookings are made up."
+],
+[
+"Site",
+"La carte"
+],
+[
+"Site",
+"Entrées, plats, desserts and wines by the glass. The menu changes with the season."
+],
+[
+"Site",
+"On rue Saint-Paul Ouest, two minutes from Place d'Youville. Métro Square-Victoria."
+],
+[
+"Site",
+"At the bistro"
+],
+[
+"Site",
+"Thomas S."
+],
+[
+"Site",
+"Unbelievable dining restaurant, interesting dishes, good pricing and really attentive staff made our evening great, thanks!"
+],
+[
+"Site",
+"Mattias L."
+],
+[
+"Site",
+"Really a great spot for food lovers. Affordable prices for an old town. Recommend trying the bruschettas – they're a unique specialty here."
+],
+[
+"Site",
+"Ellen J."
+],
+[
+"Site",
+"We were very happy with this restaurant. Very good food, nice location and lovely staff! We highly recommend this place!"
+],
+[
+"Site",
+"At our location in Riga"
+],
+[
+"Site",
+"At Dilettante, we are proud to be recognized as one of the best Italian restaurants in Riga, offering guests a truly authentic and unforgettable dining experience."
+],
+[
+"Site",
+"Looking for the ideal place to take someone special? Dilettante is known as one of the top spots for romantic dates in Riga, with candle-lit dinners and a cozy, welcoming atmosphere."
+],
+[
+"Site",
+"Authentic Italian cuisine"
+],
+[
+"Site",
+"From handmade pasta and Italian flour pizza to premium wines and delectable desserts, our menu is crafted with love and respect for traditional Italian cooking."
+],
+[
+"Site",
+"Book your table"
+],
+[
+"Site",
+"Whether you're celebrating an occasion or just craving great Italian food, reserve your table today and discover why so many call us a top Italian restaurant in the region."
+],
+[
+"Site",
+"“{0}” is reserved. Pick another web address."
+],
+[
+"Site",
+"The web address “{0}” is taken. Try another."
+],
+[
+"Site",
+"A demo guest"
+],
+[
+"Site",
+"PlanPlate demo"
+],
+[
+"Site",
+"The duck confit was perfect and the booking took ten seconds."
+],
+[
+"Site",
+"Another demo guest"
+],
+[
+"Site",
+"Lovely terrace. They remembered our anniversary."
+],
+[
+"Site",
+"Market cooking"
+],
+[
+"Site",
+"A short menu that changes with what Québec's farms and rivers bring in."
+],
+[
+"Site",
+"A terrace on the square"
+],
+[
+"Site",
+"From June to August the terrace is open from lunch until late."
+],
+[
+"Site",
+"Private dinners"
+],
+[
+"Site",
+"The back room seats up to 24 for birthdays and company dinners."
+],
+[
+"Media",
+"That file type isn't supported."
+],
+[
+"Media",
+"Cloudinary isn't set up for this app."
+],
+[
+"Media",
+"That upload couldn't be checked. Please try again."
+],
+[
+"Media",
+"Cloudflare isn't set up for this app."
+],
+[
+"Media",
+"This restaurant has {0} photos, the most it can keep. Delete some first."
+],
+[
+"Media",
+"That file is too big ({0} MB; the limit is {1} MB)."
+],
+[
+"Media",
+"Upload an MP4, WebM or MOV video."
+],
+[
+"Media",
+"No restaurant with that link."
+],
+[
+"Media",
+"That video is too big ({0} MB; the limit is {1} MB). Shorten it, or link a YouTube video instead."
+],
+[
+"Remind",
+"Remind the guests of {0}"
+],
+[
+"Remind",
+"Reminder copied, to send by hand."
+],
+[
+"Remind",
+"Remind {0}'s guests"
+],
+[
+"Remind",
+"That day is over. Reminders are for bookings still to come."
+],
+[
+"Remind",
+"Unknown channel."
+],
+[
+"Remind",
+"Reminder sent by {0}."
+],
+[
+"Insights",
+"Added by staff"
+],
+[
+"Insights",
+"Same day"
+],
+[
+"Insights",
+"More than a week ahead"
+],
+[
+"Insights",
+"Week of {0} {1}"
+],
+[
+"common",
+"Please sign in first."
+],
+[
+"common",
+"Only admins can do that."
+],
+[
+"Accounts",
+"Please use at least 2 characters for your name."
+],
+[
+"Accounts",
+"Too many tries. Wait a few minutes and open the link again."
+],
+[
+"Accounts",
+"This invitation link is not complete. Open the link in the invitation email again."
+],
+[
+"Accounts",
+"This invitation was withdrawn. Ask the restaurant to invite you again."
+],
+[
+"Accounts",
+"This invitation was already used by another account. Ask the restaurant to invite you again."
+],
+[
+"Auto",
+"The reminder could not be sent."
+],
+[
+"Auto",
+"The guest's details were erased."
+],
+[
+"Auto",
+"The reminder email could not be sent."
+],
+[
+"Sms",
+"Add the three Twilio secrets first."
+],
+[
+"Sms",
+"Type a mobile number with its country code, like +1 514 555 0100. PlanPlate only texts Canada, the US and most of Europe."
+],
+[
+"Sms",
+"PlanPlate: this is a test text. Booking confirmations and reminders go out the same way."
+],
+[
+"Sms",
+"The text message could not be sent."
+],
+[
+"Sms",
+"The limit can be 0 to 100000 texts a month."
+],
+[
+"Sms",
+"The text message was not sent: {0}."
+],
+[
+"Sms",
+"Type the limit as a number."
+],
+[
+"Sms",
+"Messaging Service"
+],
+[
+"Sms",
+"Not sent: {0}."
+],
+[
+"Sms",
+"Test texts"
+],
+[
+"Sms",
+"Deleted restaurant"
+],
+[
+"Public",
+"Please enter your name."
+],
+[
+"Public",
+"Please enter a phone number we can reach you on."
+],
+[
+"Public",
+"Please confirm that you have read how we use your details."
+],
+[
+"Public",
+"Pick the number of guests."
+],
+[
+"Public",
+"Sorry, that time was just taken. Please pick another time."
+],
+[
+"Public",
+"We're nearly full at that time, but walk-ins are welcome."
+],
+[
+"Public",
+"Online booking is closed right now. Please call us."
+],
+[
+"Public",
+"Too many bookings from this device. Please try again later, or call us."
+],
+[
+"Public",
+"This email address already has several bookings here. Please call us to add another."
+],
+[
+"Public",
+"This reservation can no longer be changed online. Please call the restaurant."
+],
+[
+"Public",
+"This reservation can't be cancelled online any more."
+],
+[
+"Public",
+"Reservation not found."
+],
+[
+"Public",
+"We couldn't find this restaurant. Check the link and try again."
+],
+[
+"Public",
+"Booked online for {0} on {1} at {2}{3}."
+],
+[
+"Public",
+"We couldn't find this reservation. Check that you used the full link."
+],
+[
+"Public",
+"Too many tries. Please try again in a while."
+],
+[
+"Public",
+"This reservation can't be confirmed online any more."
+],
+[
+"Public",
+"The guest confirmed they are coming."
+],
+[
+"Public",
+"Cancelled by the guest{0}."
+],
+[
+"Public",
+"Changed by the guest while waiting for approval."
+],
+[
+"Public",
+"Asked to cancel{0}. Waiting for staff."
+],
+[
+"OldImport",
+"None of these look like old PlanPlate tables. Download them as CSV from the old app's Data Tables."
+],
+[
+"OldImport",
+"Add the restaurants CSV (and the others) from the old app."
+],
+[
+"OldImport",
+"Tick at least one restaurant to import."
+],
+[
+"OldImport",
+"An import is already running. Wait for it to finish."
+],
+[
+"OldImport",
+"That import isn't known (another one started since)."
+],
+[
+"OldImport",
+"Restaurants, hours and tables"
+],
+[
+"OldImport",
+"Menus and photos"
+],
+[
+"OldImport",
+"Some menu files couldn't be fetched from the old PlanPlate (CSV files can't carry the PDFs/photos): upload each one again on the Menu page (Menu files). Old links to them work again as soon as they're uploaded."
+],
+[
+"OldImport",
+"The import stopped before it finished (no progress for {0} minutes). What it brought in so far is kept: run it again with the same files to carry on."
+],
+[
+"OldImport",
+"Online booking closed"
+],
+[
+"OldImport",
+"A file"
+],
+[
+"OldImport",
+"Skipped a restaurant without a proper old id ({0})."
+],
+[
+"OldImport",
+"Special hours"
+],
+[
+"OldImport",
+"Imported from the old PlanPlate"
+],
+[
+"legal_server",
+"These documents have changed. Please reload the page."
+],
+[
+"legal_server",
+"Could not save. Please try again later."
+],
+[
+"pp-floor",
+"Add your first table to start the floor plan."
+],
+[
+"pp-kit",
+"Copy failed: select the text and copy it"
+],
+[
+"pp-kit",
+"This browser cannot scan. Type the code instead."
+],
+[
+"pp-kit",
+"Scan a gift card"
+],
+[
+"pp-kit",
+"The camera is blocked. Allow it in the browser, or type the code."
+],
+[
+"pp-kit",
+"Argentina"
+],
+[
+"pp-kit",
+"Coordinated Universal Time"
+],
+[
+"pp-kit",
+"Search a country, city or GMT+2"
+],
+[
+"pp-kit",
+"Table at"
+],
+[
+"pp-kit",
+"Image saved. Caption copied"
+],
+[
+"pp-menucard",
+"Tall slim"
+],
+[
+"pp-menucard",
+"Table card"
+],
+[
+"pp-menucard",
+"Instagram post"
+],
+[
+"pp-menucard",
+"Story / phone"
+],
+[
+"pp-menucard",
+"Classic"
+],
+[
+"pp-menucard",
+"Elegant"
+],
+[
+"pp-menucard",
+"Modern"
+],
+[
+"pp-menucard",
+"Bistro"
+],
+[
+"pp-menucard",
+"Typewriter"
+],
+[
+"pp-menucard",
+"Clean"
+],
+[
+"pp-menucard",
+"Cream paper"
+],
+[
+"pp-menucard",
+"Classic bistro, brasserie"
+],
+[
+"pp-menucard",
+"Chalkboard"
+],
+[
+"pp-menucard",
+"Daily specials, wine bar, café"
+],
+[
+"pp-menucard",
+"Kraft paper"
+],
+[
+"pp-menucard",
+"Bakery, burgers, street food"
+],
+[
+"pp-menucard",
+"Botanical"
+],
+[
+"pp-menucard",
+"Brunch, vegetarian, garden terrace"
+],
+[
+"pp-menucard",
+"Art deco"
+],
+[
+"pp-menucard",
+"Cocktail bar, fine dining, New Year"
+],
+[
+"pp-menucard",
+"Watercolour"
+],
+[
+"pp-menucard",
+"Desserts, tea room, spring and summer"
+],
+[
+"pp-menucard",
+"Mediterranean tiles"
+],
+[
+"pp-menucard",
+"Italian, Greek, Spanish, seafood"
+],
+[
+"pp-menucard",
+"Modern bands"
+],
+[
+"pp-menucard",
+"Lunch menu, office catering, screens"
+],
+[
+"pp-menucard",
+"Winter forest"
+],
+[
+"pp-menucard",
+"Christmas, Nordic and Baltic food, winter"
+],
+[
+"pp-menucard",
+"Wood planks"
+],
+[
+"pp-menucard",
+"Grill, steakhouse, pub, farm to table"
+],
+[
+"pp-menucard",
+"The background picture could not be loaded."
+],
+[
+"pp-menucard",
+"Your picture"
+]
+]

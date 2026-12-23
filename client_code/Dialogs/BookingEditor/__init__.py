@@ -73,7 +73,7 @@ class BookingEditor(BookingEditorTemplate):
         self.name_box.text, self.phone_box.text, self.email_box.text = r["name"], r.get("phone") or "", r.get("email") or ""
         self.source_drop.selected_value = r.get("source") or "phone"
         self.notes_box.text, self.staff_box.text = r.get("notes") or "", r.get("staff_note") or ""
-        self.notify_box.text = "Email the guest %s (when there is an email address)" % ("a confirmation" if self.is_new else "about this change")
+        self.notify_box.text = ("Send the guest a confirmation" if self.is_new else "Tell the guest about this change") + " (by email, or by text if you text guests)"
         self.notify_box.checked = self.is_new and r.get("source") != "walk_in"
         self.link_box.visible = not self.is_new
         if not self.is_new:
@@ -205,7 +205,7 @@ class BookingEditor(BookingEditorTemplate):
             tables = picked or "auto"
         email = (self.email_box.text or "").strip()
         payload = dict(v, id=None if self.is_new else self.res["id"], force=force, tables=tables,
-                       notify=bool(self.notify_box.checked) and bool(email), name=self.name_box.text or "",
+                       notify=bool(self.notify_box.checked) and bool(email or (self.phone_box.text or "").strip()), name=self.name_box.text or "",
                        phone=self.phone_box.text or "", email=email, source=self.source_drop.selected_value,
                        notes=self.notes_box.text or "", staff_note=self.staff_box.text or "",
                        view_day=self.D["date"])  # the reply brings back the day on screen, not the booking's day
@@ -220,9 +220,9 @@ class BookingEditor(BookingEditorTemplate):
         finally:
             self.save_button.enabled = self.force_button.enabled = True
         if r and r.get("ok"):
-            emailed = "guest" in (r.get("emailed") or [])
+            ways = [word for key, word in (("guest", "emailed"), ("sms", "texted")) if key in (r.get("emailed") or [])]
             other = (" for " + pp.fmt_date(v["date"], "short")) if v.get("date") and v["date"] != self.D["date"] else ""
-            state.toast(("Booking added" if self.is_new else "Saved") + other + (" · guest emailed" if emailed else ""), "ok")
+            state.toast(("Booking added" if self.is_new else "Saved") + other + (" · guest " + " and ".join(ways) if ways else ""), "ok")
             self.raise_event("x-close-alert", value=r["day"])
         else:
             self._say((r or {}).get("error") or "Could not save.", conflict=bool((r or {}).get("conflict")))

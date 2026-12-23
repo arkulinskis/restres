@@ -86,6 +86,30 @@ TEXT = {
         "s_cancel_kept": "Jūsu rezervācija restorānā {r} paliek spēkā",
         "b_cancel_kept": "Restorāns nevarēja atcelt šo rezervāciju tiešsaistē. Jūsu galdiņš joprojām ir rezervēts: lūdzu, piezvaniet, lai to pārrunātu.",
     },
+    "ru": {
+        "days": ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+        "months": ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+        "date_fmt": "{wd}, {d} {m}",
+        "s_confirmed": "Ваш столик в ресторане {r} подтверждён", "s_pending": "Мы получили ваш запрос – {r}",
+        "s_declined": "О вашем запросе на бронь в ресторане {r}", "s_cancelled": "Ваша бронь в ресторане {r} отменена",
+        "s_changed": "Ваша бронь в ресторане {r} изменена",
+        "b_confirmed": "Будем рады вас видеть!",
+        "b_pending": "Спасибо за ваш запрос. Ресторан скоро его подтвердит, и мы сразу же вам напишем.",
+        "b_declined": "К сожалению, ресторан не может принять ваш запрос на это время. Пожалуйста, выберите другое время или позвоните туда.",
+        "b_cancelled": "Ваша бронь отменена. Надеемся увидеть вас в другой раз.",
+        "b_changed": "Ваша бронь изменена. Вот новые данные.",
+        "s_reminder": "До скорой встречи в ресторане {r}", "b_reminder": "Небольшое напоминание о вашем столике. Пожалуйста, сообщите ресторану, придёте ли вы: достаточно одного нажатия.",
+        "coming": "Да, мы придём (или отменить)", "cal": "Прикреплённый файл добавит бронь в ваш календарь.", "table_at": "Столик в ресторане {r}",
+        "hello": "Здравствуйте, {n}!", "date": "Дата", "time": "Время", "guests": "Гости",
+        "manage": "Посмотреть, изменить или отменить бронь", "private": "Это личная ссылка: любой, у кого она есть, может изменить вашу бронь.",
+        "book_again": "Забронировать другое время",
+        "special": "Обратите внимание: в этот день ресторан подаёт особое меню, {t}. При бронировании вы подтвердили, что вам это понятно.",
+        "notice": "Если ваши планы изменятся, пожалуйста, отмените бронь не позднее чем за {h} ч. до визита.",
+        "s_cancel_request": "Ваш запрос на отмену – {r}",
+        "b_cancel_request": "Мы передали ресторану ваш запрос на отмену. Столик остаётся за вами, пока ресторан не подтвердит отмену; как только это произойдёт, мы вам напишем.",
+        "s_cancel_kept": "Ваша бронь в ресторане {r} остаётся в силе",
+        "b_cancel_kept": "Ресторан не смог отменить эту бронь онлайн. Столик по-прежнему за вами: пожалуйста, позвоните в ресторан, чтобы это обсудить.",
+    },
 }
 
 
@@ -195,6 +219,10 @@ def reminder(res):
     _send(res["email"], msg[0], msg[1], msg[2], res["restaurant"])
 
 
+def can_email(res):
+    return bool(res["email"]) and res["restaurant"]["emails_on"] is not False
+
+
 def guest_email(res, event):
     """(subject, text, html) for the guest, or None when there is nothing to send."""
     r = res["restaurant"]
@@ -222,7 +250,7 @@ def guest_email(res, event):
         paras.append(_esc(t["cal"]))
     if key in ("confirmed", "pending", "changed") and B.rule(r, "cancel_notice_h"):  # Settings -> Cancellations
         notice = t["notice"].format(h=B.rule(r, "cancel_notice_h"))
-        if B.rule(r, "cancel_notice_h") == 1:  # a notice of one hour
+        if B.rule(r, "cancel_notice_h") == 1:  # a notice of one hour (Russian writes "ч.", right for any number)
             notice = notice.replace("1 hours", "1 hour").replace("1 heures", "1 heure").replace("1 stundas", "1 stundu")
         paras.append(_esc(notice))
     facts = [(t["date"], fmt_date(d, lang)), (t["time"], B.hm(start)), (t["guests"], str(int(res["party"] or 0)))]
@@ -312,7 +340,11 @@ def reservation_event(res, event, before=None, by_guest=False):
     online, so the restaurant may want to hear about it (rule alert_all)."""
     r = res["restaurant"]
     sent = []
-    if r["emails_on"] is not False and res["email"]:
+    if not (event == "confirmed" and before == "confirmed"):
+        from . import Sms
+        if Sms.text_guest(res, event):  # never raises: the email below goes out whatever happens here
+            sent.append("sms")
+    if can_email(res):
         msg = guest_email(res, event)
         if msg and not (event == "confirmed" and before == "confirmed"):
             cal = calendar_file(res) if res["status"] == "confirmed" and event in ("created", "confirmed", "changed") else None

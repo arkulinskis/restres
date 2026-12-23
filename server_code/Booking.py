@@ -33,7 +33,7 @@ SETTINGS = {
     "max_auto_party": (8, 1, 100),       # bigger parties always need approval
 }
 OVER_CAPACITY = ("review", "walk_in")    # past the threshold: ask the manager, or stop online booking
-LANGS = ("en", "fr", "lv")              # languages of the guest pages and emails
+LANGS = ("en", "fr", "lv", "ru")        # languages of the guest pages and emails
 
 DEFAULT_PRIVACY = (
     "We use your name, email address and phone number only to manage this reservation: to confirm it, "
@@ -51,6 +51,10 @@ DEFAULT_PRIVACY_BY_LANG = {
            "sazinātos ar jums par to un paturētu jums galdiņu. Mēs nepārdodam jūsu datus un neizmantojam tos mārketingam. Mēs tos "
            "glabājam ne ilgāk kā 12 mēnešus pēc jūsu apmeklējuma un pēc tam dzēšam. Jūs jebkurā laikā varat lūgt mums parādīt, "
            "labot vai dzēst jūsu datus."),
+    "ru": ("Ваше имя, адрес электронной почты и номер телефона мы используем только для управления этой бронью: чтобы подтвердить её, "
+           "связаться с вами по её поводу и сохранить за вами столик. Мы не продаём ваши данные и не используем их в маркетинговых целях. "
+           "Мы храним их не более 12 месяцев после вашего визита, а затем удаляем. Вы можете в любое время попросить нас показать, "
+           "изменить или удалить ваши данные."),
 }
 
 
@@ -147,6 +151,8 @@ RULES = {
     "dur_large": (0, 0, 600),             # table time for parties of 6 or more (0 = the usual duration_min)
     "pace_guests": (0, 0, 500),           # kitchen pacing: most guests booked online to arrive in one time slot (0 = off)
     "remind_h": (0, 0, 168),              # email guests a reminder this many hours before the visit (0 = off; Auto.py)
+    "sms": (0, 0, 2),                     # text guests: 0 = no, 1 = only those we can't email, 2 = everyone (Sms.py)
+    "wait_auto": (0, 0, 1),               # a freed table is offered to the waitlist by itself (Waitlist.offer_day)
     "alert_all": (0, 0, 1),               # email the restaurant about every online booking, change and cancellation
     "keep_months": (12, 1, 120),          # guests' details are erased this long after their last visit (Auto.py)
 }
@@ -975,7 +981,14 @@ def public_restaurant(r, lang=None):
             "form_note": dict(r["form_notes"] or {}).get(lang) or r["form_note"] or "", "privacy_text": r["privacy_text"] or DEFAULT_PRIVACY_BY_LANG.get(lang, DEFAULT_PRIVACY),
             "max_party": setting(r, "max_party"), "accepting": r["accepting"] is not False,
             "duration_min": setting(r, "duration_min"), "language": language(r), "languages": languages(r),
-            "cancel_notice_h": rule(r, "cancel_notice_h")}
+            "cancel_notice_h": rule(r, "cancel_notice_h"), "sms": _texts(r), "wait_auto": bool(rule(r, "wait_auto"))}
+
+
+def _texts(r):
+    if not rule(r, "sms"):
+        return False
+    from . import Sms
+    return Sms.offered(r)
 
 
 def language(r):

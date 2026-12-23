@@ -22,7 +22,7 @@
     log.push((w > vw + 1 ? 'WIDE ' : 'ok   ') + hash + ' (' + w + ')');
   }
   try {
-    for (const h of ['#landing', '#auth', '#auth/signup', '#howto', '#book/maison-lumiere', '#menu/maison-lumiere', '#giftcard/maison-lumiere']) await check(h);
+    for (const h of ['#landing', '#auth', '#auth/signup', '#howto', '#book/maison-lumiere', '#menu/maison-lumiere', '#giftcard/maison-lumiere', '#offer/00000000000000000000000000000000']) await check(h);
     const seed = await (async () => { /*SEED*/ })();
     if (!seed || !seed.rid) throw new Error('could not sign in: ' + JSON.stringify(seed));
     const rid = encodeURIComponent(seed.rid);

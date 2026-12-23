@@ -29,7 +29,8 @@
   var WORDS = {
     en: { all: 'See all %d photos', less: 'Show fewer', close: 'Close', prev: 'Previous photo', next: 'Next photo', open: 'Open photo', photos: 'Photos', none: 'No photos yet.' },
     fr: { all: 'Voir les %d photos', less: 'Voir moins', close: 'Fermer', prev: 'Photo précédente', next: 'Photo suivante', open: 'Ouvrir la photo', photos: 'Photos', none: 'Pas encore de photos.' },
-    lv: { all: 'Skatīt visas %d fotogrāfijas', less: 'Rādīt mazāk', close: 'Aizvērt', prev: 'Iepriekšējā', next: 'Nākamā', open: 'Atvērt fotogrāfiju', photos: 'Fotogrāfijas', none: 'Fotogrāfiju vēl nav.' }
+    lv: { all: 'Skatīt visas %d fotogrāfijas', less: 'Rādīt mazāk', close: 'Aizvērt', prev: 'Iepriekšējā', next: 'Nākamā', open: 'Atvērt fotogrāfiju', photos: 'Fotogrāfijas', none: 'Fotogrāfiju vēl nav.' },
+    ru: { all: 'Показать все фото (%d)', less: 'Показать меньше', close: 'Закрыть', prev: 'Предыдущее фото', next: 'Следующее фото', open: 'Открыть фото', photos: 'Фотографии', none: 'Фотографий пока нет.' }
   };
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 

@@ -16,7 +16,7 @@ RULES = [("duration_min", "Table time", "How long each booking holds its table. 
          ("max_party", "Largest party online", "Bigger groups are asked to contact you.", "guests"),
          ("pace_guests", "Guests per time slot", "Keeps the kitchen from getting everyone at once: when this many guests already arrive at a time, "
           "the form offers other times. Your team can still add more. 0 = no limit.", "guests")]
-REMIND = [("remind_h", "Remind guests by email", "How long before the visit confirmed guests get one reminder, with a button to say they're coming and a "
+REMIND = [("remind_h", "Remind guests", "How long before the visit confirmed guests get one reminder, with a button to say they're coming and a "
            "link to cancel. 24 is a good start; 0 = no reminder. Sent between 9:00 and 20:00.", "hours")]
 KEEP = [("keep_months", "Erase guests' details after", "A guest who hasn't come back for this long loses their name, contact details and notes; the booking "
          "stays as a number. The standard privacy notice promises 12 months at most.", "months")]
@@ -54,10 +54,11 @@ class Settings(SettingsTemplate):
             p.add_event_handler("x-rule-change", self._changed)
         for k in TEXT:
             self._box(k).add_event_handler("lost_focus", self._changed)
-        for box in (self.slug_box, self.legacy_box, self.privacy_box, self.note_en_box, self.note_fr_box, self.note_lv_box):
+        for box in (self.slug_box, self.legacy_box, self.privacy_box, self.note_en_box, self.note_fr_box, self.note_lv_box, self.note_ru_box):
             box.add_event_handler("lost_focus", self._changed)
         for box in (self.accepting_box, self.over_drop, self.review_notes_box, self.review_no_shows_box, self.emails_box, self.alert_all_box,
-                    self.language_drop, self.lang_en, self.lang_fr, self.lang_lv):
+                    self.sms_drop, self.wait_auto_box,
+                    self.language_drop, self.lang_en, self.lang_fr, self.lang_lv, self.lang_ru):
             box.add_event_handler("change", self._changed)
         self.dom_nodes["tz"].addEventListener("change", lambda e: self._changed())
         self.rnav.add_event_handler("x-published", self._reload)
@@ -66,7 +67,7 @@ class Settings(SettingsTemplate):
         self.rnav.add_event_handler("x-drop", self._drop)    # "Discard": what's still waiting is thrown away too
         self._fill()
         self._base = self._values()  # what the page showed when it was read: only what differs from it is sent
-        self._msg = (self.save_msg.text, self.save_msg.role)
+        self._msg, self._saving = (self.save_msg.text, self.save_msg.role), False  # a flag: the shown text may be translated
 
     def _box(self, key):
         return getattr(self, key + "_box") if key not in ("notify_email",) else self.notify_box
@@ -91,6 +92,9 @@ class Settings(SettingsTemplate):
         # only while PlanPlate really erases (Admin -> Email & storage): a setting that did nothing would be a false promise
         self.keep_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s.get(k)} for k, t, d, u in KEEP] if s.get("erasing") else []
         self.alert_all_box.checked = bool(s.get("alert_all"))
+        self.wait_auto_box.checked = bool(s.get("wait_auto"))
+        self.sms_field.visible = bool(s.get("sms_ready"))
+        self.sms_drop.selected_value = str(s.get("sms") or 0)
         self.over_drop.selected_value = s["over_capacity"]
         self.review_notes_box.checked = bool(s.get("review_notes"))
         self.review_no_shows_box.checked = bool(s.get("review_no_shows"))
@@ -100,10 +104,10 @@ class Settings(SettingsTemplate):
         self.notify_box.placeholder = s["owner_email"]
         self.notify_hint.text = "Requests to approve, cancellation requests and the alerts above go here. Leave empty to use the owner's address (%s)." % s["owner_email"]
         self.language_drop.selected_value = s["language"]
-        for l in ("en", "fr", "lv"):
+        for l in ("en", "fr", "lv", "ru"):
             getattr(self, "lang_" + l).checked = l in s["languages"]
         notes = s.get("form_notes") or {}
-        for l in ("en", "fr", "lv"):
+        for l in ("en", "fr", "lv", "ru"):
             getattr(self, "note_%s_box" % l).text = notes.get(l) or ""
             getattr(self, "note_%s_field" % l).visible = l != s["language"]
         owner = D.get("role") == "owner"
@@ -122,8 +126,8 @@ class Settings(SettingsTemplate):
     def _changed(self, **event_args):
         if self.timer is not None:
             window.clearTimeout(self.timer)
-        if self.save_msg.text != "Saving…":
-            self._msg = (self.save_msg.text, self.save_msg.role)
+        if not self._saving:
+            self._msg, self._saving = (self.save_msg.text, self.save_msg.role), True
         self.save_msg.text = "Saving…"
         self.timer = window.setTimeout(self._save, WAIT_MS)
 
@@ -144,9 +148,10 @@ class Settings(SettingsTemplate):
         v = {k: self._box(k).text or "" for k in TEXT}
         v.update(slug=self.slug_box.text or "", legacy_id=(self.legacy_box.text or "").strip(), accepting=self.accepting_box.checked, over_capacity=self.over_drop.selected_value,
                  review_notes=bool(self.review_notes_box.checked), review_no_shows=bool(self.review_no_shows_box.checked),
-                 privacy_text=self.privacy_box.text or "", emails_on=self.emails_box.checked, alert_all=bool(self.alert_all_box.checked), language=self.language_drop.selected_value,
-                 languages=[l for l in ("en", "fr", "lv") if getattr(self, "lang_" + l).checked],
-                 form_notes={l: getattr(self, "note_%s_box" % l).text or "" for l in ("en", "fr", "lv")
+                 privacy_text=self.privacy_box.text or "", emails_on=self.emails_box.checked, alert_all=bool(self.alert_all_box.checked),
+                 wait_auto=bool(self.wait_auto_box.checked), sms=int(self.sms_drop.selected_value or 0), language=self.language_drop.selected_value,
+                 languages=[l for l in ("en", "fr", "lv", "ru") if getattr(self, "lang_" + l).checked],
+                 form_notes={l: getattr(self, "note_%s_box" % l).text or "" for l in ("en", "fr", "lv", "ru")
                              if l != self.language_drop.selected_value})
         node = self.dom_nodes["tz"].querySelector("input[type=hidden]")
         v["timezone"] = getattr(node, "value", None) or self.D["settings"]["timezone"]
@@ -162,10 +167,12 @@ class Settings(SettingsTemplate):
         now = self._values()
         changed = {k: v for k, v in now.items() if v != self._base.get(k)}
         if not changed:  # a field was only clicked in and left
-            if self.save_msg.text == "Saving…":
+            if self._saving:
                 self.save_msg.text, self.save_msg.role = self._msg
+                self._saving = False
             return True
         r = state.call_quiet("save_settings_draft", self.rid, changed)
+        self._saving = False
         if not r:
             self.save_msg.text, self.save_msg.role = "Not saved: you seem to be offline. Change something again to retry.", "msg-error"
             return False

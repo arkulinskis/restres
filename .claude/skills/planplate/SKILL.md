@@ -25,7 +25,8 @@ description: Context, workflow and recipes for PlanPlate (the restres project, f
 **What the user wants:** a modern, calm, high-end restaurant look: ivory paper, warm ink, brass accent; Cormorant
 Garamond headings, Inter text. Mobile-first (every page fits 390 px), light and dark, and it must also look right on big
 monitors (the landing hero fills the screen; `--maxw` and the root font size grow at 1680 px and 2200 px). Claude assumes
-details and deploys. Guest texts in English, French and Latvian.
+details and deploys. Guest texts and the staff screens in English, French,
+Latvian and Russian (Admin and the How-to guide are English only).
 
 ## Workflow for any change
 
@@ -300,7 +301,8 @@ dark, guest + member) and fails on serious problems; add new pages to its page l
 ## Recipes
 
 - **New restaurant page:** Pages/X with RestaurantNav, add to router (PAGES, RESTAURANT, _form), pp.TABS, flow.js + phone.js.
-- **New guest text:** i18n.TEXTS en + fr + lv; emails in Notify.TEXT.
+- **New guest text:** i18n.TEXTS en + fr + lv + ru; emails in Notify.TEXT.
+- **New staff text:** write it in English in the form as usual, then see "Staff screens in four languages".
 - **Times in forms:** a TextBox + `pp.time_input(box)` (Anvil's TextBox has no time type).
 - **Photos:** `Components/PhotoField` (set `.rid`) or `pp.upload(rid, accept, multiple, meta, progress)`.
 - **Website template:** server_code/Site.py (Render, CSS, LABELS, PALETTES); the builder's fields: site_model.sections.
@@ -384,7 +386,7 @@ in 10 formats (A4, A5, Letter, DL, table card, A4 landscape, Instagram post, sto
 ## Review round (2026-12-11): what changed and the rules that came out of it
 Six blocks were reviewed and fixed; tests for each are in `tools/testing/test_server.py` (search "2026-12-11").
 - **Guest form (Public.py)**: every refusal is `Public.fail(code)` = `{ok: False, error, code}`; the form translates the
-  code with `i18n.err(reply)` (texts `err_<code>` in en/fr/lv). New refusals need a code + three texts. The form sends a
+  code with `i18n.err(reply)` (texts `err_<code>` in en/fr/lv/ru). New refusals need a code + four texts. The form sends a
   `nonce` per filled-in form: the same form sent twice answers with the first booking (`_sent_twice`). `book` is limited
   to 10 an hour per browser session (the tests switch it off with `RATE["book"]`). A guest change uses the same
   seating as a new booking (`B.seat_party`, pushed-together tables wait for a manager) and clears a stale plan. A seated
@@ -430,3 +432,29 @@ Tests: `tools/testing/test_server.py`, block "2026-12-23: before going live"; fl
 - **Landing**: opens on "Create account" unless this browser signed in before (`state.store_get("known")`).
 - **UI tests**: `python -I tools/ui_test.py --all` runs all parts at once on three local servers (about 3 minutes); `UI_TEST_SLOT=2`
   picks a server, `--attach` uses the running one, `--stop` stops one (per slot).
+
+## Texts, waitlist offers, languages (2026-12-23)
+
+- **Text messages** (`server_code/Sms.py`, Twilio): the same moments as the guest emails (confirmed, changed, cancelled, reminder,
+  waitlist offer). Off until the App Secrets `twilio_account_sid`, `twilio_auth_token` and `twilio_from` exist; until then Settings
+  hides the choice. `twilio_from` = one number, a Messaging Service (`MG...`), or one per country code: `1:+18335550100, 371:PlanPlate`.
+  Rule `sms`: 0 off, 1 only guests we can't email, 2 everyone. Limits: a country list (+1 premium islands blocked), 8 a day per
+  number, 300 a month per restaurant (Admin -> Photos & email changes it). Texts are cut to the GSM alphabet (cheaper), Russian
+  can't be. A text that fails is noted in the booking's history and never stops a booking. Tests mock Twilio: nothing real is sent.
+- **Freed tables go to the waitlist by themselves** (`Waitlist.py`): a cancelled, moved or no-show booking calls `Waitlist.freed` ->
+  background task `waitlist_offers` (and `Auto.py` every hour) -> email and/or text with `#offer/<token>` (`Pages/Offer`). Nothing is
+  held: the first to tap gets it. At most 5 people at once, 3 offers each, 8:00-22:00 restaurant time. Rule `wait_auto`: new
+  restaurants on, existing ones off (Settings -> Booking rules). Which entry was told: app_settings `wait_offers`.
+- **Allergies**: no separate field; the hint under the comments box on `Pages/Book` (`notesHint`) asks guests to write them there.
+- **Staff screens in four languages** (`theme/assets/pp-lang.js`): the forms stay in English; the script swaps every English text on
+  a page for its translation (text, placeholders, tooltips, labels, dialogs, toasts, the server's messages, dates). Guest pages
+  (`html.pp-public`) are left alone. Choice per browser (`uiLang`; first visit: the browser's language; `?lang=fr` in a link).
+  Switch: account menu, footer, Profile (`<select data-ui-lang>`).
+  1. `python -I tools/i18n/extract.py` lists texts without a translation; add them to `tools/i18n/fr.json`, `lv.json`, `ru.json`
+     (`{0}` = a value; `{0|гость|гостя|гостей}` = the form for the number: fr and lv two, ru three).
+  2. `python -I tools/i18n/build.py` checks and writes `theme/assets/lang-*.json`; `python tools/assets.py`.
+  3. `node tools/i18n/try.cjs ru "3 guests"` shows one text; `node tools/i18n/check_values.cjs` proves that no value gets lost.
+  4. `python -I tools/ui_test.py --only lang.js:ru:390 --missing` opens every page and lists what stayed English;
+     `--shots DIR --set light_phone --lang ru` takes the pictures.
+  Names people typed must not be translated: give their Label the role `pp-keep`. JS that compares a button's text must use
+  `PPL.t("...")`.

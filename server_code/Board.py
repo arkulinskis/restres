@@ -216,6 +216,12 @@ FILL = {
            "caption": "{When} restorānā {r} vēl ir brīvi galdiņi ({times}). Rezervējiet dažos klikšķos: {link}",
            "tonight": "šovakar", "today": "šodien", "tomorrow": "rīt", "this": "šo {day}",
            "days": ["pirmdien", "otrdien", "trešdien", "ceturtdien", "piektdien", "sestdien", "svētdien"]},
+    # "this" changes with the weekday in Russian, so it is written in the days
+    "ru": {"h1": "Есть столики", "scan": "Сканируйте и бронируйте", "sub": "Бронь за пару касаний",
+           "by": "Бронирование: PlanPlate",
+           "caption": "{When} в ресторане {r} ещё есть свободные столики ({times}). Забронируйте за пару касаний: {link}",
+           "tonight": "сегодня вечером", "today": "сегодня", "tomorrow": "завтра", "this": "{day}",
+           "days": ["в этот понедельник", "в этот вторник", "в эту среду", "в этот четверг", "в эту пятницу", "в эту субботу", "в это воскресенье"]},
 }
 
 

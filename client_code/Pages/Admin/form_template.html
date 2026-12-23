@@ -106,6 +106,21 @@
             <anvil-component type="Label" name="erase_status" prop:role='["ad-pre"]'></anvil-component>
             <div class="ui-row"><anvil-component type="Button" name="erase_button" prop:role='["btn"]'></anvil-component></div>
           </div>
+          <div class="ui-card ui-narrow ad-sms ui-stack">
+            <h2 class="h3">Text messages (SMS)</h2>
+            <p class="muted">Texts go through your Twilio account, and Twilio charges you for each one. They start once the App Secrets <b>twilio_account_sid</b>, <b>twilio_auth_token</b> and <b>twilio_from</b> are set; each restaurant then switches them on in its Settings. twilio_from is one number, or one sender per country, for example 1:+18335550100, 371:PlanPlate.</p>
+            <anvil-component type="Label" name="sms_status" prop:role='["ad-pre"]'></anvil-component>
+            <div class="ui-row">
+              <anvil-component type="TextBox" name="test_sms_box" prop:placeholder="+1 514 555 0100" prop:type="tel"></anvil-component>
+              <anvil-component type="Button" name="test_sms_button" prop:text="Send a test text" prop:role='["btn", "ic-chat"]'></anvil-component>
+            </div>
+            <h3 class="h4">Most texts per restaurant and month</h3>
+            <p class="muted small">Past this limit guests still get their emails. It protects you from a surprise bill.</p>
+            <div class="ui-row">
+              <anvil-component type="TextBox" name="sms_cap_box" prop:type="number"></anvil-component>
+              <anvil-component type="Button" name="sms_cap_button" prop:text="Save" prop:role='["btn"]'></anvil-component>
+            </div>
+          </div>
           <div class="ui-card ui-narrow ad-email ui-stack">
             <h2 class="h3">Email</h2>
             <p class="muted">Booking emails (confirmations, changes, staff alerts, invites) go out through Anvil's email service. Send yourself a test to see how one arrives and whether it lands in spam. Anvil's plans include a set number of emails a month (Anvil -> Settings -> Email shows the use and the sending address).</p>

@@ -132,13 +132,15 @@ class Book(BookTemplate):
                 self.window = "any"
             self.wait_when_h.text = T("waitWhen")
             self.window_panel.items = [{"label": T(label), "value": key, "on": key == self.window, "group": "win"} for key, label in wins]
-            self.wait_note.text = T("waitNote")
+            self.wait_note.text = T("waitNoteAuto" if self.R.get("wait_auto") else "waitNote")
         self.back_button.text = T("change")
         self.details_h.text = T("details")
         self.req_note.text = "* " + T("required")
         self.name_cap.text, self.email_cap.text, self.phone_cap.text = T("name"), T("email"), T("phone")
         self.notes_cap.text = "%s (%s)" % (T("notes"), T("optional"))
         self.notes_box.placeholder = T("notesPh")
+        self.notes_hint.text = T("notesHint")
+        self.sms_note.visible, self.sms_note.text = bool(self.R.get("sms")), T("smsNote")
         name = self.R.get("name") or ""
         ppt = self._pp()
         # one line instead of two required ticks (2026-11-19): a booking needs the guest informed, not a tick
@@ -184,7 +186,7 @@ class Book(BookTemplate):
         self.f_time.text = T(dict(WINDOWS).get(res.get("window") or "any", "waitAny"))
         self.f_party.text = str(res["party"])
         self.f_date_l.text, self.f_time_l.text, self.f_party_l.text = T("date"), T("time"), T("guests")
-        self.done_text.text = T("waitDone", d=pp.fmt_date(res["date"]), p=res.get("_phone") or "")
+        self.done_text.text = T("waitDoneAuto" if self.R.get("wait_auto") else "waitDone", d=pp.fmt_date(res["date"]), p=res.get("_phone") or "")
         for part in (self.manage_link, self.copy_button, self.ics_button):
             part.visible = False
         self.again_button.visible = True

@@ -42,6 +42,7 @@ PAGES = {
     "admin": ("admin", "Admin"),
     "book": (None, "Book a table"),
     "r": (None, "Your reservation"),
+    "offer": (None, "A table is free"),
     "menu": (None, "Menu"),
     "giftcard": (None, "Gift cards"),
     "gift": (None, "Gift card"),
@@ -49,7 +50,7 @@ PAGES = {
     "ticket": (None, "Your ticket"),
 }
 NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
-PUBLIC = ("book", "r", "menu", "giftcard", "gift", "tickets", "ticket")
+PUBLIC = ("book", "r", "offer", "menu", "giftcard", "gift", "tickets", "ticket")
 RESTAURANT = ("today", "reservations", "guests", "giftcards", "insights", "hours", "special", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
 _r: dict = {"after": "", "listening": False, "page": "", "asked": False}
@@ -81,6 +82,9 @@ def _form(name):
     if name == "insights":
         from .Pages.Insights import Insights
         return Insights
+    if name == "offer":
+        from .Pages.Offer import Offer
+        return Offer
     if name == "giftcard":
         from .Pages.GiftShop import GiftShop
         return GiftShop
@@ -193,6 +197,7 @@ def _mark(name):
     root = window.document.documentElement
     if root is not None:
         root.classList.toggle("pp-public", name in PUBLIC)
+        window.PPL.page()  # the staff's language, also after a guest page in another one
 
 
 def show():

@@ -91,13 +91,26 @@ LABELS = {
            "skip": "Pāriet uz saturu", "menu_soon": "Ēdienkarte drīzumā.", "map": "Karte", "rating": "Vērtējums %d no 5",
            "reserve_short": "Rezervēt", "open_menu": "Izvēlne", "close": "Aizvērt", "posted": "Publicēts", "special_hours": "Īpašs darba laiks",
            "tickets": "Pirkt biļetes"},
+    "ru": {"reserve": "Забронировать столик", "menu": "Меню", "about": "О нас", "location": "Часы работы и адрес", "gallery": "Галерея",
+           "contact": "Контакты", "events": "События", "specials": "Спецпредложения", "view_menu": "Посмотреть меню", "open_today": "Сегодня открыто",
+           "closed_today": "Сегодня закрыто", "today": "Сегодня", "photo_of_day": "Фото дня", "today_specials": "Сегодня",
+           "coming_up": "Скоро", "address": "Адрес", "hours": "Часы работы", "closed": "Закрыто", "directions": "Как добраться",
+           "phone": "Телефон", "email": "Эл. почта", "whatsapp": "WhatsApp", "follow": "Мы в соцсетях", "made_with": "Сайт создан с PlanPlate",
+           "reviews": "Отзывы наших гостей", "full_menu": "Полное меню", "special_days": "Особые дни", "private": "Частное мероприятие",
+           "until": "До", "only_today": "Только сегодня", "every": "Каждую неделю", "book_event": "Забронировать на это событие",
+           "skip": "Перейти к содержанию", "menu_soon": "Наше меню скоро появится.", "map": "Карта", "rating": "Оценка %d из 5",
+           "reserve_short": "Бронь", "open_menu": "Меню", "close": "Закрыть", "posted": "Опубликовано", "special_hours": "Особые часы работы",
+           "tickets": "Купить билеты"},
 }
 DAYS = {"en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         "fr": ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"],
-        "lv": ["Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena", "Svētdiena"]}
+        "lv": ["Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena", "Svētdiena"],
+        "ru": ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]}
 MONTHS = {"en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
           "fr": ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
-          "lv": ["janv.", "febr.", "marts", "apr.", "maijs", "jūn.", "jūl.", "aug.", "sept.", "okt.", "nov.", "dec."]}
+          "lv": ["janv.", "febr.", "marts", "apr.", "maijs", "jūn.", "jūl.", "aug.", "sept.", "okt.", "nov.", "dec."],
+          "ru": ["янв.", "февр.", "марта", "апр.", "мая", "июня", "июля", "авг.", "сент.", "окт.", "нояб.", "дек."]}
+RU_DAYS2 = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]  # Russian weekdays are shortened to two letters, not the first three
 
 
 # ---------------------------------------------------------------- content: defaults, example, cleaning
@@ -713,7 +726,7 @@ class Render(object):
 
     # -- small pieces
     def fdate(self, d):
-        return "%s %d %s" % (DAYS[self.lang][d.weekday()], d.day, MONTHS[self.lang][d.month - 1])
+        return ("%s, %d %s" if self.lang == "ru" else "%s %d %s") % (DAYS[self.lang][d.weekday()], d.day, MONTHS[self.lang][d.month - 1])
 
     def hours_text(self, iv):
         return ", ".join("%s–%s" % (a, b) for a, b in iv) if iv else self.L["closed"]
@@ -868,7 +881,7 @@ class Render(object):
             elif x["end"]:
                 when = "%s %d %s" % (self.L["until"], x["end"].day, MONTHS[self.lang][x["end"].month - 1])
             elif x["days"] and len(x["days"]) < 7:
-                when = "%s: %s" % (self.L["every"], ", ".join(DAYS[self.lang][d][:3] for d in sorted(x["days"])))
+                when = "%s: %s" % (self.L["every"], ", ".join(RU_DAYS2[d] if self.lang == "ru" else DAYS[self.lang][d][:3] for d in sorted(x["days"])))
             else:
                 when = ""
             ph = x["photo"]
@@ -1052,7 +1065,7 @@ class Render(object):
         og = self.share_image()
         desc = self.c.get("seo") or self.c.get("tagline") or " · ".join(x for x in (self.name, self.c.get("cuisine"), self.address) if x)
         america = str(self.r["timezone"] or "").startswith("America/")
-        locale = {"lv": "lv_LV", "fr": "fr_CA" if america else "fr_FR", "en": "en_US" if america else "en_GB"}[self.lang]
+        locale = {"lv": "lv_LV", "ru": "ru_RU", "fr": "fr_CA" if america else "fr_FR", "en": "en_US" if america else "en_GB"}[self.lang]
         title = self.name + (" – " + self.c["cuisine"] if self.c.get("cuisine") else "")
         logo = self.photo(self.c.get("logo"))
         canonical = site_url(self.s, self.origin) if self.mode == "hosted" else ""

@@ -12,7 +12,7 @@ BUTTON_OPTS = [  # the Reserve button's look: the address of /_/api/embed.js car
     ("shape", "Shape", [("pill", "Pill"), ("rounded", "Rounded")]),
     ("size", "Size", [("sm", "Small"), ("md", "Medium"), ("lg", "Large")]),
 ]
-LANG_NAMES = {"en": "English", "fr": "Français", "lv": "Latviešu"}
+LANG_NAMES = {"en": "English", "fr": "Français", "lv": "Latviešu", "ru": "Русский"}
 
 
 class Elements(ElementsTemplate):

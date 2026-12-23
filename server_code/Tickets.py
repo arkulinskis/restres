@@ -41,6 +41,9 @@ TEXT = {
     "lv": {"s_buyer": "Jūsu biļetes: {e} – {r}", "h_buyer": "Jūsu biļetes", "event": "Pasākums", "date": "Datums", "time": "Laiks",
            "tickets": "Biļetes", "code": "Biļetes kods", "show": "Ierodoties parādiet šo e-pastu vai biļetes lapu.",
            "open": "Atvērt biļeti", "menu": "Ēdienkarte: {t}", "for": "{n} × {e}"},
+    "ru": {"s_buyer": "Ваши билеты: {e} – {r}", "h_buyer": "Ваши билеты", "event": "Мероприятие", "date": "Дата", "time": "Время",
+           "tickets": "Билеты", "code": "Код билета", "show": "Покажите это письмо или страницу билета, когда придёте.",
+           "open": "Открыть билет", "menu": "Сет-меню: {t}", "for": "{n} × {e}"},
 }
 
 
@@ -395,7 +398,7 @@ def _open_order(r, e, qty, data, till=False, by=None):
     # its hold (Stripe's own default is 24 hours) could be paid after the seats were sold to someone else
     req["expires_at"] = int((C.now() + timedelta(minutes=G.TILL_MINUTES, seconds=30)).timestamp())
     lang = order["data"]["lang"] or B.language(r)
-    if lang in ("en", "fr", "lv"):
+    if lang in B.LANGS:
         req["locale"] = lang
     try:
         s = G.stripe("POST", "checkout/sessions", req, G.account(r))

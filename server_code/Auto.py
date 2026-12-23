@@ -1,5 +1,5 @@
 # Auto — Server Module. What PlanPlate does by itself, once an hour (scheduled task planplate_hourly in anvil.yaml):
-#   1. Reminder emails: a confirmed guest gets one email some hours before the visit (Settings -> Emails, rule
+#   1. Reminders: a confirmed guest gets one email (and a text, when the restaurant texts its guests: Sms.py) some hours before the visit (Settings -> Emails, rule
 #      `remind_h`; 0 = off) with "Yes, we're coming" and the cancel link. It leaves between 9:00 and 20:00 on the
 #      restaurant's clock, once per booking (history line kind "remind", channel "auto"; moving the booking resets it).
 #      A failed email is written on the booking (kind "remind_failed") and not tried again.
@@ -28,15 +28,16 @@ KEY = "erasing"              # app_settings: {"on": bool, "last": iso, "rows": n
 def _due(r, now):
     """Confirmed bookings of r whose reminder should go out now (now = the restaurant's clock)."""
     hours = B.rule(r, "remind_h")
-    if not hours or r["emails_on"] is False or not (SEND_FROM <= now.hour < SEND_TO):
+    if not hours or not (SEND_FROM <= now.hour < SEND_TO):
         return []
     until = now + dt.timedelta(hours=hours)
     offset = now - B.now_utc().replace(tzinfo=None)  # `created` is stored in UTC
     out = []
+    from . import Notify, Sms
     for x in app_tables.reservations.search(restaurant=r, status="confirmed",
                                             date=q.between(now.date(), until.date(), max_inclusive=True)):
         start = dt.datetime.combine(x["date"], dt.time()) + dt.timedelta(minutes=int(x["start_min"] or 0))
-        if not x["email"] or not (now + dt.timedelta(hours=MIN_NOTICE_H) <= start <= until):
+        if not (Notify.can_email(x) or Sms.wants(x)) or not (now + dt.timedelta(hours=MIN_NOTICE_H) <= start <= until):
             continue
         made = x["created"]
         if made is not None and (now - (made.replace(tzinfo=None) + offset)) < dt.timedelta(hours=6):
@@ -49,21 +50,27 @@ def _due(r, now):
 
 
 def send_reminders():
-    from . import Notify
+    from . import Notify, Sms
     sent = failed = 0
     for r in app_tables.restaurants.search():
         if r["owner"] is not None and r["owner"]["is_demo"]:
             continue  # the demo's guests are made up
         for x in _due(r, B.local_now(r)):
-            try:
-                Notify.reminder(x)
-            except Exception as e:
+            ways = ["text message"] if Sms.text_guest(x, "reminder") else []
+            if Notify.can_email(x):
+                try:
+                    Notify.reminder(x)
+                    ways.insert(0, "email")
+                except Exception as e:
+                    print("reminder failed:", e)
+                    if ways:
+                        B.add_history(x, "PlanPlate", "The reminder email could not be sent.")
+            if not ways:
                 failed += 1
-                print("reminder failed:", e)
-                B.add_history(x, "PlanPlate", "The reminder email could not be sent.", kind="remind_failed")
+                B.add_history(x, "PlanPlate", "The reminder could not be sent.", kind="remind_failed")
                 continue
             sent += 1
-            B.add_history(x, "PlanPlate", "Reminder sent by email.", kind="remind", channel="auto")
+            B.add_history(x, "PlanPlate", "Reminder sent by %s." % " and ".join(ways), kind="remind", channel="auto")
     return sent, failed
 
 
@@ -145,6 +152,11 @@ def planplate_hourly():
     sent, failed = send_reminders()
     if sent or failed:
         print("reminders: %d sent, %d failed" % (sent, failed))
+    from . import Waitlist
+    try:
+        Waitlist.offer_all()  # a table that freed up at night, or because the opening hours changed
+    except Exception as e:  # must not stop the clean-up below
+        print("waitlist offers failed:", repr(e))
     if erasing_on():
         n = erase_old()
         st = _state()

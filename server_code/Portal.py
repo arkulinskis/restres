@@ -226,7 +226,7 @@ def create_restaurant(name, timezone_name="UTC", sample=True):
     r = app_tables.restaurants.add_row(owner=u, name=name, slug=B.unique_slug(name), timezone=tz, created=B.now_utc(),
                                        position=len(_mine()), accepting=True, over_capacity="review", **defaults)
     try:  # new restaurants start with the reminder email and the booking alerts on (older ones choose it in Settings)
-        r["rules"] = {"remind_h": 24, "alert_all": 1}
+        r["rules"] = {"remind_h": 24, "alert_all": 1, "wait_auto": 1}
     except Exception as e:  # the live database doesn't have the rules column yet
         print("starting rules not saved:", e)
     if sample:
@@ -350,6 +350,8 @@ def _settings_view(r, draft=True):
               "auto_seats": level if level is not None else int(round(usual * B.setting(r, "auto_threshold") / 100.0))})
     v.update({k: B.rule(r, k) for k in B.RULES if k != "auto_seats"})
     from . import Auto
+    from . import Sms
+    v["sms_ready"] = Sms.ready()  # texting is only offered once the app owner has set it up
     v["erasing"] = Auto.erasing_on()  # the "keep guests' details" setting is only shown while the clean-up really runs
     v.update({"id": r.get_id(), "slug": r["slug"], "timezone": r["timezone"] or "UTC", "accepting": r["accepting"] is not False,
               "over_capacity": r["over_capacity"] or "review", "review_notes": B.flag(r, "review_notes"),
@@ -391,7 +393,7 @@ def get_share(rid):
 RULE_LABELS = {"auto_seats": "Auto-confirm until", "cancel_notice_h": "Cancellation notice",
                "cancel_review_h": "Cancellations staff process", "cancel_review_party": "Large-group cancellations",
                "dur_small": "Table time for couples", "dur_large": "Table time for large parties", "pace_guests": "Kitchen pacing",
-               "remind_h": "Reminder emails", "alert_all": "Emails about every booking", "keep_months": "Keep guests' details"}
+               "remind_h": "Reminders", "sms": "Text messages", "wait_auto": "Offer freed tables to the waitlist", "alert_all": "Emails about every booking", "keep_months": "Keep guests' details"}
 
 
 @anvil.server.callable(require_user=True)
@@ -1231,10 +1233,13 @@ def _save_reservation(r, data):
                                               consent=False, capacity_pct=B.occupancy(ctx, d, t, dur), **fields)
         B.add_history(res, "staff", "Added by staff (%s)." % source.replace("_", "-"))
     else:
-        before = res["status"]
+        before, day_before = res["status"], res["date"]
         res.update(**fields)
         B.add_history(res, "staff", "Edited by staff." + (" Status: %s → %s." % (before, status) if before != status else "") +
                       (" Moved to %s %s." % (d.isoformat(), B.hm(t)) if moved else ""), kind="moved" if moved else None)
+        if moved or before != status:
+            from . import Waitlist
+            Waitlist.freed(r, day_before)
     if plan is not None:
         B.save_plan(res, plan)
     elif old_plan is not None and not same_seat:
@@ -1309,6 +1314,9 @@ def set_status(rid, res_id, status, day=None, expect=None):
             Notify.reservation_event(res, status, before=before)
         except Exception as e:
             print("notify failed:", e)
+    if before in B.ACTIVE and status not in B.ACTIVE:
+        from . import Waitlist
+        Waitlist.freed(r, res["date"])
     return reply()
 
 
@@ -1334,6 +1342,9 @@ def process_cancel(rid, res_id, keep=False, day=None):
         Notify.reservation_event(res, event, before=before)
     except Exception as e:
         print("notify failed:", e)
+    if event == "cancelled":
+        from . import Waitlist
+        Waitlist.freed(r, res["date"])
     return {"ok": True, "day": get_day(rid, day or B.iso(res["date"])), "alerts": get_alerts()}
 
 

@@ -44,6 +44,7 @@ layout_metadata:
                 <button type="button" data-theme-set="dark" anvil:name="theme_dark" anvil:on-dom:click="self.theme_click">Dark</button>
               </div>
             </div>
+            <label class="ui-menu-block pp-langsel"><span class="small muted">Language</span><select data-ui-lang aria-label="Language" translate="no"><option value="en">English</option><option value="fr">Français</option><option value="lv">Latviešu</option><option value="ru">Русский</option></select></label>
             <button type="button" anvil:on-dom:click="self.feedback_click"><i class="ic ic-chat"></i>Submit feedback</button>
             <button type="button" data-lk-open="overview"><i class="ic ic-lock"></i>Privacy &amp; Terms</button>
             <button type="button" anvil:on-dom:click="self.sign_out_click"><i class="ic ic-logout"></i>Sign out</button>
@@ -66,6 +67,7 @@ layout_metadata:
       </div>
       <div class="ui-footer-links">
         <a href="#landing">About</a>
+        <label class="pp-langsel"><select data-ui-lang aria-label="Language" translate="no"><option value="en">English</option><option value="fr">Français</option><option value="lv">Latviešu</option><option value="ru">Русский</option></select></label>
         <a href="https://prepsto.com/#f/3jhqeaj" target="_blank" rel="noopener" data-prepsto-open>Submit feedback</a>
         <button type="button" data-lk-open="overview">Privacy &amp; Terms</button>
       </div>

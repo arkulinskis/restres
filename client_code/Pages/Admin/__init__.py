@@ -129,6 +129,32 @@ class Admin(AdminTemplate):
         if f:
             self.from_box.text = f.get("from") or ""
         self._erasing(state.call("admin_erasing"))
+        self._texts(state.call("admin_sms"))
+
+    def _texts(self, d):
+        if not d:
+            return
+        lines = ["Now: ready" if d["ready"] else "Now: off. Missing: " + ", ".join(d["missing"])]
+        lines += ["Sender " + x for x in d["senders"]] + ["Restaurants that text their guests: %d" % d["on"]]
+        lines += ["  %s: %s this month" % (x["restaurant"], state.plural(x["n"], "text")) for x in d["rows"]]
+        self.sms_status.text = "\n".join(lines)
+        self.sms_cap_box.text = str(d["cap"])
+        self.test_sms_button.enabled = d["ready"]
+        state.set_control_attr(self.test_sms_box, "aria-label", "Mobile number for the test text")
+        state.set_control_attr(self.sms_cap_box, "aria-label", "Most texts per restaurant and month")
+
+    @handle("sms_cap_button", "click")
+    def sms_cap_button_click(self, **event_args):
+        d = state.call("admin_sms", str(self.sms_cap_box.text or ""))
+        if d:
+            self._texts(d)
+            state.toast("Saved", "ok")
+
+    @handle("test_sms_button", "click")
+    def test_sms_button_click(self, **event_args):
+        if state.call("admin_test_sms", self.test_sms_box.text or ""):
+            state.toast("On its way. Check your phone.", "ok")
+            self._texts(state.call("admin_sms"))
 
     def _erasing(self, d):
         if not d:

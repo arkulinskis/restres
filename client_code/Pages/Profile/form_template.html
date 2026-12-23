@@ -24,6 +24,9 @@
             <button type="button" anvil:name="theme_light" data-theme-pick="light" anvil:on-dom:click="self.theme_click">Light</button>
             <button type="button" anvil:name="theme_dark" data-theme-pick="dark" anvil:on-dom:click="self.theme_click">Dark</button>
           </div>
+          <h3 class="pf-pw">Language</h3>
+          <p class="muted small">Of PlanPlate itself, on this device. Your guests' languages are in each restaurant's Settings.</p>
+          <label class="pp-langsel"><select data-ui-lang aria-label="Language" translate="no"><option value="en">English</option><option value="fr">Français</option><option value="lv">Latviešu</option><option value="ru">Русский</option></select></label>
           <h3 class="pf-pw">Password</h3>
           <p class="muted small">We'll email you a link to choose a new one.</p>
           <anvil-component type="Button" name="reset_button" prop:text="Email me a reset link" prop:role='["btn", "ic-mail"]'></anvil-component>

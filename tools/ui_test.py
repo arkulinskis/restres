@@ -92,7 +92,7 @@ def start(restart=False):
     sys.exit("The App Server didn't start. `docker logs %s` says why." % NAME)
 
 
-def drive(script, window, out, shots=(), seed=False):
+def drive(script, window, out, shots=(), seed=False, lang=""):
     """Run a page script and/or take screenshots. shots = [(name, hash or JS expression, js to run first)]."""
     steps = [{"waitFor": "window.UI_READY === true", "timeout": 90000}]
     if script:
@@ -116,7 +116,7 @@ def drive(script, window, out, shots=(), seed=False):
     env = dict(__import__("os").environ, WINDOW="1280,1000")
     if window != "1280,1000":
         env["MOBILE"] = window
-    r = subprocess.run(["node", str(ROOT / "tools" / "live" / "drive.mjs"), URL + "/#landing", str(f), str(out)],
+    r = subprocess.run(["node", str(ROOT / "tools" / "live" / "drive.mjs"), URL + "/" + ("?lang=" + lang if lang else "") + "#landing", str(f), str(out)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=900)
     return r.stdout + r.stderr
 
@@ -140,7 +140,8 @@ def run_all():
     if any(p.wait() for p in starts):
         sys.exit("a server didn't start")
     jobs = [("flow.js", envs[1]), ("a11y.js", envs[2]), ("design.js:1280", envs[2]),
-            ("phone.js", envs[0]), ("admin.js", envs[0]), ("design.js:390", envs[0])]
+            ("phone.js", envs[0]), ("admin.js", envs[0]), ("design.js:390", envs[0]),
+            ("lang.js:fr", envs[1]), ("lang.js:lv", envs[2]), ("lang.js:ru", envs[0])]
     procs = [(s, subprocess.Popen(me + ["--attach", "--only", s], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   encoding="utf-8", errors="replace")) for s, e in jobs]
     bad, t0 = [], time.time()
@@ -149,7 +150,7 @@ def run_all():
         print(out + "(%s: done by %d s)" % (s, time.time() - t0))
         if p.returncode:
             bad.append(s)
-    print("UI TESTS FAILED: " + ", ".join(bad) if bad else "ALL UI TESTS PASSED (all six parts)")
+    print("UI TESTS FAILED: " + ", ".join(bad) if bad else "ALL UI TESTS PASSED (all parts)")
     sys.exit(1 if bad else 0)
 
 
@@ -185,6 +186,22 @@ def main():
             print("  " + e)
         if not res or not res.get("ok") or errors:
             failed = True
+    for lang in ("fr", "lv", "ru"):  # the staff screens in the other languages: --only lang.js, lang.js:ru or lang.js:ru:390
+        for window in ("1280,1000", "390,844"):
+            tag = "lang.js:%s:%s" % (lang, window.split(",")[0])
+            if (only and not tag.startswith(only)) or (not only and "--set" in args):
+                continue
+            text = drive("lang.js", window, out / tag.replace(":", "-"), lang=lang)
+            res = result(text)
+            errors = [l for l in text.splitlines() if "[EXCEPTION]" in l or "Python exception" in l or "Error report" in l]
+            print("==== " + tag)
+            for line in ([l for l in res["log"] if not l.startswith("ok")] if res else text.splitlines()[-25:]) + errors:
+                print("  " + line)
+            missing = (res or {}).get("missing") or {}
+            print("  %d checks, %d texts without a translation%s" % (len((res or {}).get("log", [])), len(missing), ":" if "--missing" in args else " (--missing lists them)"))
+            if "--missing" in args:
+                print("\n".join("    %s  %r" % (w, t[:300]) for t, w in missing.items()))
+            failed = failed or not res or not res.get("ok") or bool(errors)
     if "--shots" in args:
         dest = pathlib.Path(args[args.index("--shots") + 1])
         guest = [("landing", "#landing"), ("auth", "#auth/signup"), ("howto", "#howto"), ("book", "#book/maison-lumiere"),
@@ -197,8 +214,9 @@ def main():
                 if "--set" in args and args[args.index("--set") + 1] != theme + tag:
                     continue
                 js = "UI.setTheme(%s)" % json.dumps(theme)
-                drive(None, window, dest / (theme + tag), [(n + tag + "_" + theme, h, js) for n, h in guest])
-                log = drive(None, window, dest / (theme + tag + "_in"), [(n + tag + "_" + theme, h, js) for n, h in member], seed=True)
+                lang = args[args.index("--lang") + 1] if "--lang" in args else ""  # --lang ru = the pictures in Russian
+                drive(None, window, dest / (theme + tag), [(n + tag + "_" + theme, h, js) for n, h in guest], lang=lang)
+                log = drive(None, window, dest / (theme + tag + "_in"), [(n + tag + "_" + theme, h, js) for n, h in member], seed=True, lang=lang)
                 problems = [l for l in log.splitlines() if "TIMEOUT" in l or "EXCEPTION" in l or "error" in l.lower()]
                 for p_ in problems[:5]:
                     print("  shots: " + p_[:300])

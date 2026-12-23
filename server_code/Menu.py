@@ -255,7 +255,7 @@ def menu_js(r=None, **kw):
 
 @anvil.server.http_endpoint("/hours.js")
 def hours_js(r=None, lang=None, **kw):
-    """The hours widget, in the restaurant's language (or ?lang=en|fr|lv): day names, "Closed" and the dates."""
+    """The hours widget, in the restaurant's language (or ?lang=en|fr|lv|ru): day names, "Closed" and the dates."""
     rest = _find(r)
     if rest is None:
         return _missing()

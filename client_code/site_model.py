@@ -4,7 +4,7 @@ import copy
 
 SOCIAL = [("facebook", "Facebook"), ("instagram", "Instagram"), ("tripadvisor", "Tripadvisor"), ("google", "Google reviews"),
           ("tiktok", "TikTok"), ("youtube", "YouTube")]
-LANG_NAMES = {"en": "English", "fr": "Français", "lv": "Latviešu"}
+LANG_NAMES = {"en": "English", "fr": "Français", "lv": "Latviešu", "ru": "Русский"}
 SHARED = ("name", "address", "phone", "email")  # the restaurant's details that the Settings page edits too
 
 

@@ -51,6 +51,7 @@
     await until(() => !$('.pp-panel .anvil-role-btn-lg button').disabled, 'Continue enabled');
     $('.pp-panel .anvil-role-btn-lg button').click();
     await until(() => vis($('.pp-summary')), 'details step');
+    ok($$('.pp-panel, .pp-details, .pp-book').some((e) => /allerg/i.test(e.textContent)), 'booking form: guests are asked to mention allergies in the comments');
     const f = $$('.pp-panel input').filter(vis);
     type(f[0], 'Flow Tester'); type(f[1], 'flow.tester@example.com'); type(f[2], '+1 514 555 0199');
     const ticks = $$('.pp-consent input[type=checkbox]').filter(vis);
@@ -352,11 +353,14 @@
     ok(true, 'event ticket shop: opens, and says when the event does not exist');
     await page('#ticket/NOPE', () => $('.pp-ticketview') && /Ticket not found/.test(document.body.textContent));
     ok(true, 'ticket page: opens, and says when the code is wrong');
+    await page('#offer/' + '0'.repeat(32), () => $('.pp-manage .pp-status') && $('.pp-manage .pp-status').textContent.trim());
+    ok(!vis(btn('.pp-manage', 'Take this table')), 'waitlist offer page: a wrong link says so and offers nothing: ' + ascii($('.pp-status').textContent.trim()).slice(0, 60));
     await page('#share/' + rid, () => $$('.pp-qr svg').length >= 2);
     const shareText = ($('.pp-share') || document.body).textContent;
     ok(/Links to share/.test(shareText) && !/embed\.js/.test(shareText), 'share: QR codes and links (codes moved to Elements): ' + ascii(shareText.replace(/\s+/g, ' ')).slice(0, 160));
     await page('#settings/' + rid, () => $('.pp-set'));
     ok($$('.pp-rule').length >= 9 && /Cancellations/.test($('#st-cancel').textContent) && /seats taken/.test($('#st-approval').textContent), 'settings: booking rules, auto-confirm in seats, cancellations');
+    ok(!vis($$('#st-emails label').find((l) => /Text messages/.test(l.textContent))) && /waitlist/i.test($('.pp-set').textContent), 'settings: no text-message choice until Twilio is set up; the waitlist offers can be switched on');
     // Publish right after typing: the change still waiting for its autosave is published too (and put back after)
     const descWas = $('#st-details textarea').value;
     const publish = async (text, what) => {

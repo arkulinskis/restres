@@ -326,6 +326,15 @@ TEXT = {
            "inv": "Rēķins", "inv_no": "Rēķina nr.", "inv_date": "Datums", "inv_seller": "Pārdevējs", "inv_item": "Dāvanu karte",
            "inv_paid": "Samaksāts", "inv_total": "Kopā samaksāts", "inv_pdf": "Stripe rēķins (PDF)",
            "how_stripe": "Karte (Stripe)", "how_cash": "Skaidrā naudā", "how_terminal": "Karte restorānā"},
+    "ru": {"s_gift": "Подарочная карта для вас от ресторана {r}", "s_buyer": "Ваша подарочная карта: {r}", "h_gift": "Подарочная карта для вас",
+           "h_buyer": "Спасибо за ваш подарок", "from": "От кого: {n}", "value": "Номинал", "code": "Код", "until": "Последний день действия",
+           "open": "Открыть подарочную карту", "show": "Покажите карту (или её код) при оплате. Ею можно пользоваться несколько раз, пока не закончится сумма.",
+           "buyer_now": "Мы отправили карту на {e}.", "buyer_later": "Мы отправим карту на {e}. Дата отправки: {d}.",
+           "buyer_self": "Вот ваша подарочная карта. Распечатайте её или перешлите это письмо тому, кому она предназначена.",
+           "bonus": "И бонусная карта для вас: {v}. Можно использовать с этой даты: {f}{u}.",
+           "inv": "Счёт", "inv_no": "Счёт №", "inv_date": "Дата", "inv_seller": "Продавец", "inv_item": "Подарочная карта",
+           "inv_paid": "Способ оплаты", "inv_total": "Всего оплачено", "inv_pdf": "Счёт Stripe (PDF)",
+           "how_stripe": "Карта (Stripe)", "how_cash": "Наличные", "how_terminal": "Карта в ресторане"},
 }
 
 
@@ -747,7 +756,7 @@ def start_till_payment(rid, data):
            "success_url": "%s/#giftcard/%s/done/%s" % (origin, r["slug"], token),
            "cancel_url": "%s/#giftcard/%s" % (origin, r["slug"]), "metadata": {"planplate_order": token},
            "payment_intent_data": pi, "invoice_creation": {"enabled": True}, "expires_at": int((C.now() + timedelta(minutes=TILL_MINUTES, seconds=30)).timestamp())}
-    if B.language(r) in ("en", "fr", "lv"):
+    if B.language(r) in B.LANGS:
         req["locale"] = B.language(r)
     try:
         s = stripe("POST", "checkout/sessions", req, account(r))
@@ -1047,7 +1056,7 @@ def start_gift_checkout(slug, data):
            "cancel_url": "%s/#giftcard/%s" % (origin, r["slug"]), "metadata": {"planplate_order": token},
            "payment_intent_data": pi, "invoice_creation": {"enabled": True}}
     lang = str(data.get("lang") or "")
-    if lang in ("en", "fr", "lv"):
+    if lang in B.LANGS:
         req["locale"] = lang
     try:
         s = stripe("POST", "checkout/sessions", req, account(r))

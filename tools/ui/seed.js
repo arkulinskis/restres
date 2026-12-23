@@ -21,7 +21,7 @@
     await until(() => window.UI_READY && $$('.au-card input').length >= 2, hash);
     return $$('.au-card input[type=text], .au-card input[type=email], .au-card input[type=password]').filter((i) => i.offsetParent !== null);
   }
-  const press = (label) => $$('.au-card .anvil-role-btn-block button').find((b) => b.textContent.trim() === label).click();
+  const press = (label) => $$('.au-card .anvil-role-btn-block button').find((b) => [label, window.PPL.t(label)].includes(b.textContent.trim())).click();
   try {
     if (!$('.pp-member') || $('.pp-member').offsetParent === null) {
       let inputs = await form('#auth');

@@ -3,7 +3,7 @@ from anvil import *
 from ._anvil_designer import MenuFileRowTemplate
 from ... import state
 
-LANGS = {"en": "English", "fr": "Français", "lv": "Latviešu", "": "Every language"}
+LANGS = {"en": "English", "fr": "Français", "lv": "Latviešu", "ru": "Русский", "": "Every language"}
 
 
 class MenuFileRow(MenuFileRowTemplate):
