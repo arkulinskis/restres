@@ -2,8 +2,11 @@
 # or name when neither is given), with visits, no-shows, cancellations, the last and next visit, and the team's own
 # notes and tags (the guests table). Built from reservations on the fly, so it is right from day one.
 # Staff can read it (they greet regulars by name); managers and owners can also edit notes and tags.
+import csv
+import io
 import re
 
+import anvil
 import anvil.server
 import anvil.tables.query as q
 from anvil.tables import app_tables
@@ -39,7 +42,7 @@ def index(r, today=None):
         if not x["email"] and not x["phone"] and (x["name"] or "").strip().lower() == "walk-in":
             continue  # anonymous walk-ins are not one "guest" (they would all become a Regular with hundreds of visits)
         k = _row_key(x)
-        if not k:
+        if not k or x["name"] == "Erased guest":  # Auto.ERASED: no longer a person, only a number in Insights
             continue
         g: dict = out.get(k) or {}
         if not g:
@@ -161,3 +164,63 @@ def save_guest(rid, key, data):
     else:
         row.update(note=note, tags=tags, vip=vip, updated=B.now_utc())
     return get_guest(rid, key)
+
+
+@anvil.server.callable(require_user=True)
+def erase_guest(rid, key):
+    """A guest asked to be forgotten (GDPR art. 17, Quebec's Law 25): their name, contact details and notes go from every
+    booking, from the guest book and from the waitlist. The bookings stay as numbers. Not while a visit is still to come."""
+    r = P._rest(rid, "manager")
+    from . import Auto
+    key = str(key or "")
+    rows = [x for x in app_tables.reservations.search(restaurant=r) if key and x["name"] != Auto.ERASED and _row_key(x) == key]
+    if not rows:
+        return {"ok": False, "error": "That guest isn't in the guest book."}
+    today = B.local_now(r).date()
+    if any(x["status"] in B.ACTIVE and x["date"] is not None and x["date"] >= today for x in rows):
+        return {"ok": False, "error": "This guest has a booking still to come. Cancel it first, then erase their details."}
+    email = key[2:] if key.startswith("e:") else ""
+    from . import Waitlist
+    waiting = Waitlist._table()
+    if waiting is not None and email:
+        for w in waiting.search(restaurant=r):
+            if (w["email"] or "").strip().lower() == email:
+                w.delete()
+    Auto.erase_guest_rows(r, key, rows)
+    return {"ok": True, "bookings": len(rows)}
+
+
+def _cell(v):
+    """Guests type these: a cell that starts like a formula must stay text in Excel. Phone numbers keep their +."""
+    v = str(v if v is not None else "")
+    if v[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.match(r"^\+?[\d\s().\-]+$", v):
+        return "'" + v
+    return v
+
+
+@anvil.server.callable(require_user=True)
+def export_data(rid, what):
+    """The restaurant's own data as a CSV file: "guests" (the guest book) or "bookings" (every reservation)."""
+    r = P._rest(rid, "manager")
+    out = io.StringIO()
+    w = csv.writer(out)
+    if what == "guests":
+        w.writerow(["Name", "Email", "Phone", "Visits", "Guests brought", "No-shows", "Cancelled", "First visit", "Last visit", "Next visit",
+                    "VIP", "Tags", "Team notes"])
+        for g in sorted(index(r).values(), key=lambda g: g["name"].lower()):
+            w.writerow([_cell(x) for x in (g["name"], g["email"], g["phone"], g["visits"], g["covers"], g["no_shows"], g["cancelled"],
+                                           g["first"] or "", g["last"] or "", g["next"] or "", "yes" if g["vip"] else "",
+                                           ", ".join(g["tags"]), g["note"])])
+    elif what == "bookings":
+        names = {t.get_id(): t["name"] for t in app_tables.dining_tables.search(restaurant=r)}
+        w.writerow(["Date", "Time", "Minutes", "Guests", "Name", "Email", "Phone", "Status", "Source", "Tables", "Guest's request", "Staff note", "Booked on (UTC)"])
+        rows = [x for x in app_tables.reservations.search(restaurant=r) if x["date"] is not None]
+        for x in sorted(rows, key=lambda x: (x["date"], int(x["start_min"] or 0))):
+            w.writerow([_cell(v) for v in (x["date"].isoformat(), B.hm(int(x["start_min"] or 0)), int(x["duration"] or 0), int(x["party"] or 0),
+                                           x["name"], x["email"], x["phone"], x["status"], x["source"] or "online",
+                                           " + ".join(names[i] for i in (x["tables"] or []) if i in names), x["notes"], x["staff_note"],
+                                           B.iso(x["created"]) or "")])
+    else:
+        raise ValueError("Unknown export: %r" % (what,))
+    data = ("\ufeff" + out.getvalue()).encode("utf-8")  # the BOM makes Excel read accents right
+    return anvil.BlobMedia("text/csv", data, name="%s-%s-%s.csv" % (r["slug"] or "restaurant", what, B.local_now(r).date().isoformat()))

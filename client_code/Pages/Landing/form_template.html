@@ -16,9 +16,10 @@
           </div>
           <div class="lp-copy">
             <h1>Reservations, <em>made simple.</em></h1>
-            <p>One calm place to run bookings for every restaurant you manage. PlanPlate keeps up with busy evenings, walk-ins and changing hours, so your team can look after the guests in front of them.</p>
+            <p>Guests book on your own website, your team sees every table on one calm screen, and you pay one flat price with no fee per guest.</p>
             <p anvil:dom-node="hero_price" hidden></p>
-            <button type="button" class="lp-more" data-jump="pp-how" anvil:on-dom:click="self.jump_click">See how it works <i class="ic ic-chevron"></i></button>
+            <div class="lp-acts"><button type="button" class="lp-go" data-mode="signup" anvil:on-dom:click="self.mode_click">Create your account</button>
+            <button type="button" class="lp-more" data-jump="pp-how" anvil:on-dom:click="self.jump_click">See how it works <i class="ic ic-chevron"></i></button></div>
           </div>
           <div class="lp-stats"><div><b>30 min</b><span>to set up</span></div><div><b>5 min</b><span>staff training</span></div><div><b>3</b><span>languages</span></div></div>
         </div>
@@ -61,15 +62,18 @@
           <h2>Everything a busy dining room <em>needs.</em></h2>
           <p class="lp-lede">From one restaurant to many, the same simple tools for hours, tables, bookings, your guests and your website.</p></div>
           <div class="lp-feats">
-            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-grid"></i></span><h3>Every location, one login</h3><p>Run all your restaurants from one account, each with its own hours, tables and team.</p></div>
-            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-users"></i></span><h3>Roles for your team</h3><p>Owners, managers and staff each see what they need. Staff handle bookings; managers set things up.</p></div>
+            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-grid"></i></span><h3>Every location, one login</h3><p>Run all your restaurants from one account, each with its own hours, tables and team. Staff see bookings; managers set things up.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-phone"></i></span><h3>Walk-ins and phone bookings</h3><p>Add a guest at the door or on the phone in a few taps, from a tablet or phone.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-check"></i></span><h3>Bookings confirm themselves</h3><p>Online bookings are accepted on the spot while there is room. You decide how full is full.</p></div>
+            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-shield"></i></span><h3>Fewer empty tables</h3><p>Guests get a reminder and say “we’re coming” or cancel in one tap. Repeat no-shows wait for your approval.</p></div>
+            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-clock"></i></span><h3>A waitlist for full nights</h3><p>When a day is full, guests leave their name. When a table frees up, you see who fits.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-table"></i></span><h3>Room kept for walk-ins</h3><p>Past 80% full, new bookings wait for your approval, or the time shows as walk-in only.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-bell"></i></span><h3>Alerts within a minute</h3><p>When a booking needs a decision, your team sees it in the app and gets an email.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-calendar"></i></span><h3>Hours that change with you</h3><p>Seasonal hours, holidays and one-off closures, each taking over from the usual week.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-join"></i></span><h3>Join and split tables</h3><p>Push tables together for larger parties at the hours you choose, and split them again after.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-heart"></i></span><h3>Know your regulars</h3><p>Every guest's visits, no-shows and notes in one place, so the team greets regulars by name.</p></div>
+            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-gift"></i></span><h3>Gift cards and event tickets</h3><p>Sell them online or at the till. Card payments go straight to your own Stripe account.</p></div>
+            <div class="lp-feat"><span class="lp-ico"><i class="ic ic-chart"></i></span><h3>See what works</h3><p>Your busiest hours, your quiet days, your no-shows, and the bookings that came in while you were closed.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-globe"></i></span><h3>Your website, built for you</h3><p>Fill in one form and get a restaurant website with live hours, menu, gallery and the Reserve button.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-mail"></i></span><h3>Guest emails in your words</h3><p>Confirmed, waiting and declined emails go out by themselves in English, French or Latvian.</p></div>
             <div class="lp-feat"><span class="lp-ico"><i class="ic ic-qr"></i></span><h3>Live menu and QR codes</h3><p>Change hours or prices once and your website follows. The table QR codes never change.</p></div>
@@ -136,6 +140,16 @@
             <p class="ytp-note">The videos load from YouTube when you press play.</p>
           </div>
         </section>
+        <section class="lp-sec" id="pp-faq"><div class="lp-faq">
+          <h2>Questions owners <em>ask.</em></h2>
+          <div>
+            <details><summary>What does it cost?<i class="ic ic-chevron" aria-hidden="true"></i></summary><p>One flat monthly price with everything included: all your restaurants, your whole team, every feature. There is no fee per guest or per booking.</p></details>
+            <details><summary>Do my guests need an account or an app?<i class="ic ic-chevron" aria-hidden="true"></i></summary><p>No. They pick a day and a time, leave their name and number, and get a private link to change or cancel.</p></details>
+            <details><summary>Can I use it without a website?<i class="ic ic-chevron" aria-hidden="true"></i></summary><p>Yes. PlanPlate builds you one, or you share the booking link and print the QR code for your window.</p></details>
+            <details><summary>I already use another booking system. How do I switch?<i class="ic ic-chevron" aria-hidden="true"></i></summary><p>Set PlanPlate up next to it, make a few test bookings, then swap the button on your website. We help you with the button, free of charge.</p></details>
+            <details><summary>Is my guest list mine?<i class="ic ic-chevron" aria-hidden="true"></i></summary><p>Yes. Download your guests and all your bookings as a spreadsheet whenever you like.</p></details>
+          </div></div></section>
+
         <div class="lp-cta"><section class="lp-sec">
           <h2>Take your first booking <em>tonight.</em></h2>
           <p>Create an account, add your restaurant and paste the Reserve button on your site. Your team will be ready before the first guest arrives.</p>

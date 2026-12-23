@@ -37,6 +37,8 @@
     await page('#landing', () => $('.lp-hero'), 'landing');
     const hero = $('.lp-hero').getBoundingClientRect();
     ok(hero.top < 2 && hero.height >= Math.min(window.innerHeight, 640) - 2, 'landing: the hero fills the screen (no band above or below)');
+    ok(/Open your account|Create/.test($('.lp-hero .pp-authbox').textContent) && $$('.lp-go').filter(vis).length === 1, 'landing: a first visit offers a new account');
+    ok($$('.lp-faq details').length === 5, 'landing: the questions');
     ok($('.lp-hero .pp-authbox') && $$('.lp-hero input').length >= 2, 'landing: the sign-in box sits in the hero');
 
     await page('#book/maison-lumiere', () => $$('.anvil-role-pp-times .anvil-role-chip button').length || $('.anvil-role-pp-times') , 'booking form');
@@ -184,6 +186,23 @@
     ok(/VIP|Regular/.test(dialog().textContent), 'guests: a guest card with tags and visits');
     Array.from(dialog().querySelectorAll('button')).find((b) => b.textContent.trim() === 'Close').click();
     await until(() => !dialog(), 'closed');
+
+    // 2026-12-23: downloads, erasing one guest, Insights
+    ok(btn('.pp-export', 'Download guests (CSV)') && btn('.pp-export', 'Download all bookings (CSV)'), 'guests: the two downloads');
+    const gone = $$('button.pp-grow-row').filter(vis).pop();
+    const rows = $$('button.pp-grow-row').length, goneText = gone.textContent;
+    gone.click();
+    const inDialog = (label) => dialog() && Array.from(dialog().querySelectorAll('button')).find((b) => b.textContent.trim() === label);
+    (await until(() => inDialog('Erase details'), 'guest card with Erase')).click();
+    (await until(() => inDialog('Erase for good'), 'erase: asks first')).click();
+    await until(() => !dialog() && $$('button.pp-grow-row').length === rows - 1, 'the guest left the list', 40000);
+    ok(!$$('button.pp-grow-row').some((r) => r.textContent === goneText), 'guests: erasing a guest asks first, then the guest is gone');
+    await page('#insights/' + rid, () => $$('.pp-stat').filter(vis).length === 4);
+    ok($$('.pp-col-bar').length === 30 && $$('.pp-bar-row').length >= 5, 'insights: 30 columns and the bars');
+    ok(/guest/.test($('.pp-col-bar').getAttribute('aria-label')), 'insights: a column says its number');
+    $$('.ui-seg button').find((b) => b.textContent.trim() === '3 months').click();
+    await until(() => $$('.pp-col-bar').length === 13, '13 weeks', 40000);
+    ok(true, 'insights: 3 months = 13 weeks');
 
     await page('#hours/' + rid, () => $$('.pp-day').length > 20);
     ok($$('.pp-pc').length >= 1 && vis($('.pp-spnote')), 'hours: regular hours, the month calendar, and the way to special days');

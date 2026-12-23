@@ -27,6 +27,10 @@ class Dashboard(DashboardTemplate):
         self.plan_box.visible = bool(self.plan.get("on")) and not self.plan.get("active")
         self.plan_text.text = ("%s, everything included: any number of restaurants, your whole team and every feature. "
                                "Cancel any time." % (self.plan.get("price") or "One flat monthly price"))
+        if self.plan.get("trial"):
+            self.plan_title.text = "Try PlanPlate free for %d days" % self.plan["trial"]
+            self.plan_text.text = "Then %s. " % (self.plan.get("price") or "one flat monthly price") + "Everything is included, and you can cancel any time."
+            self.subscribe_button.text = "Start free"
         lst = data["restaurants"]
         self.date_label.text = pp.fmt_date(pp.today_iso())
         hour = window.Date().getHours()

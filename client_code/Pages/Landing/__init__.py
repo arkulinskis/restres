@@ -3,6 +3,7 @@ import anvil.server
 from anvil.js import window
 
 from ._anvil_designer import LandingTemplate
+from ... import state
 
 # The short pitch and the step-by-step how-to (APP_MAKER/youtube), the two frames in the Watch section.
 YT_VIDEO = "4KcdhVtqgNQ"
@@ -15,6 +16,8 @@ class Landing(LandingTemplate):
 
     def __init__(self, args: tuple = (), **properties):
         super().__init__(**properties)
+        if not state.store_get("known"):  # a first visit: "Open your account", not "Welcome back"
+            self.auth_box.set_mode("signup")
         self.add_event_handler("show", self._price)  # after the page is on screen, so the price never slows it down
 
     def _price(self, **event_args):
@@ -28,7 +31,10 @@ class Landing(LandingTemplate):
             self.price_label.text = "%s, everything included. Cancel any time." % p["price"]
             self.price_label.visible = True
             hero = self.dom_nodes["hero_price"]  # the same line under the headline, so nobody has to scroll for it
-            hero.textContent = "%s, everything included." % p["price"]
+            hero.textContent = ("%d days free, then %s, everything included." % (p["trial"], p["price"]) if p.get("trial")
+                                else "%s, everything included." % p["price"])
+            if p.get("trial"):
+                self.price_label.text = "%d days free, then %s, everything included. Cancel any time." % (p["trial"], p["price"])
             hero.hidden = False
         # the demo was removed (Admin -> Demo data) or could not be built: no dead "Book a table" links
         self.demo_sec.visible = self.demo_jump.visible = bool(info.get("demo"))

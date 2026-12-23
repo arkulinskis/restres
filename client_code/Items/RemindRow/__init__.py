@@ -5,7 +5,7 @@ from anvil.js import window
 from ._anvil_designer import RemindRowTemplate
 from ... import pp, state
 
-CHANNEL = {"whatsapp": "WhatsApp", "sms": "SMS", "email": "Email", "copy": "copied"}
+CHANNEL = {"whatsapp": "WhatsApp", "sms": "SMS", "email": "Email", "copy": "copied", "auto": "automatic email"}
 
 
 def reminded_text(rem):

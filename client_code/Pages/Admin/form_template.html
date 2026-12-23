@@ -100,6 +100,12 @@
             </div>
             <anvil-component type="Label" name="move_report" prop:role='["ad-pre"]' prop:visible="false"></anvil-component>
           </div>
+          <div class="ui-card ui-narrow ad-erase ui-stack">
+            <h2 class="h3">Erase old guest details</h2>
+            <p class="muted">The standard privacy notice promises guests that their details are deleted at most 12 months after their visit. Switched on, PlanPlate checks every hour: guests who haven't been back for that long lose their name, email, phone and notes in that restaurant. Their bookings stay as numbers. <b>This can't be undone</b>: a restaurant that wants to keep a copy can download it first (Guests, Download).</p>
+            <anvil-component type="Label" name="erase_status" prop:role='["ad-pre"]'></anvil-component>
+            <div class="ui-row"><anvil-component type="Button" name="erase_button" prop:role='["btn"]'></anvil-component></div>
+          </div>
           <div class="ui-card ui-narrow ad-email ui-stack">
             <h2 class="h3">Email</h2>
             <p class="muted">Booking emails (confirmations, changes, staff alerts, invites) go out through Anvil's email service. Send yourself a test to see how one arrives and whether it lands in spam. Anvil's plans include a set number of emails a month (Anvil -> Settings -> Email shows the use and the sending address).</p>

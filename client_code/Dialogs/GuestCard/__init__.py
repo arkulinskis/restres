@@ -19,7 +19,7 @@ class GuestCard(GuestCardTemplate):
         if not r or not r.get("ok"):
             self.title_label.text = (r or {}).get("error") or "Guest not found"
             self.tags = []
-            self.save_button.visible = False
+            self.save_button.visible = self.erase_button.visible = False
             return
         g = r["guest"]
         self.g, self.all_tags, self.can_edit = g, r["tags"], r["can_edit"]
@@ -30,7 +30,7 @@ class GuestCard(GuestCardTemplate):
         self.tags = list(g.get("tags") or [])
         self.note_box.text = g.get("note") or ""
         self.note_box.enabled = self.can_edit
-        self.save_button.visible = self.can_edit
+        self.save_button.visible = self.erase_button.visible = self.can_edit
         self.readonly_label.visible = not self.can_edit
         self.tags_panel.add_event_handler("x-chip", self._tag)
         self._tags()
@@ -42,6 +42,16 @@ class GuestCard(GuestCardTemplate):
     def _tag(self, value, **event_args):
         self.tags = [t for t in self.tags if t != value] if value in self.tags else self.tags + [value]
         self._tags()
+
+    @handle("erase_button", "click")
+    def erase_button_click(self, **event_args):
+        if not confirm("Their name, email, phone and notes disappear from every booking, the guest book and the waitlist. The bookings stay as "
+                       "numbers. Gift cards and event tickets they bought are not changed. This can't be undone.",
+                       title="Erase %s?" % self.g["name"], buttons=[("Keep them", False), ("Erase for good", True)]):
+            return
+        if state.call("erase_guest", self.rid, self.key):
+            state.toast("Erased", "ok")
+            self.raise_event("x-close-alert", value=True)
 
     @handle("close_button", "click")
     def close_button_click(self, **event_args):

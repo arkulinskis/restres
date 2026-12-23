@@ -27,7 +27,7 @@
 
   async function scan(hash, ready) {
     await page(hash, ready);
-    for (const theme of ['light', 'dark']) { window.UI.setTheme(theme); await sleep(900); /* let colour transitions and toasts settle */ await axeRun(hash + ' ' + theme); }
+    for (const theme of ['light', 'dark']) { window.UI.setTheme(theme); await sleep(900); /* let colour transitions and toasts settle; on a busy computer they need longer */ await until(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'), 'transitions done', 10000).catch(() => 0); await axeRun(hash + ' ' + theme); }
     window.UI.setTheme('auto');
   }
   async function axeRun(hash) {
@@ -111,7 +111,7 @@
     if (!seed || !seed.rid) throw new Error('could not sign in: ' + JSON.stringify(seed));
     const rid = encodeURIComponent(seed.rid);
     await scan('#dashboard');
-    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'hours', 'tables', 'events', 'dishes', 'menudesign', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
+    for (const p of ['today', 'reservations', 'guests', 'giftcards', 'insights', 'hours', 'tables', 'events', 'dishes', 'menudesign', 'gallery', 'website', 'elements', 'share', 'settings']) await scan('#' + p + '/' + rid);
     await scan('#profile');
     log.push(bad.length ? 'PROBLEMS: ' + bad.join(' | ') : 'PASSED');
     return { ok: !bad.length, log: log };

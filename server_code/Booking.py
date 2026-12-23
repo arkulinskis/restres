@@ -143,6 +143,12 @@ RULES = {
     "cancel_notice_h": (24, 0, 336),      # guests are asked to cancel at least this many hours ahead (0 = no notice)
     "cancel_review_h": (48, 0, 336),      # a guest's cancellation this close to the visit waits for staff to process it
     "cancel_review_party": (8, 0, 100),   # cancellations of parties this big always wait for staff (0 = off)
+    "dur_small": (0, 0, 600),             # table time for parties of 1-2 (0 = the usual duration_min), 2026-12-23
+    "dur_large": (0, 0, 600),             # table time for parties of 6 or more (0 = the usual duration_min)
+    "pace_guests": (0, 0, 500),           # kitchen pacing: most guests booked online to arrive in one time slot (0 = off)
+    "remind_h": (0, 0, 168),              # email guests a reminder this many hours before the visit (0 = off; Auto.py)
+    "alert_all": (0, 0, 1),               # email the restaurant about every online booking, change and cancellation
+    "keep_months": (12, 1, 120),          # guests' details are erased this long after their last visit (Auto.py)
 }
 
 
@@ -160,6 +166,13 @@ def rule(r, name):
         return max(lo, min(hi, int(v)))
     except (TypeError, ValueError):
         return default
+
+
+def duration_for(r, party):
+    """How long a new booking for this party holds its table: couples and big tables can have their own time."""
+    party = int(party or 0)
+    own = rule(r, "dur_small") if party <= 2 else rule(r, "dur_large") if party >= 6 else 0
+    return max(15, own) if own else setting(r, "duration_min")
 
 
 def local_now(r):
@@ -236,7 +249,7 @@ def add_history(res, by, what, kind=None, **extra):
 def history_flags(res):
     """The no-show shield, read from the history (no extra column): the last reminder {at, channel} and when the guest
     tapped "Yes, we're coming" (None when they haven't). Both start again when the booking moves to another time."""
-    reminded, coming, asked = None, None, None
+    reminded, coming, asked, failed = None, None, None, False
     for h in res["history"] or []:
         kind = h.get("kind") if isinstance(h, dict) else None
         if kind == "remind":
@@ -244,12 +257,14 @@ def history_flags(res):
         elif kind == "confirm":
             coming = h.get("at") or ""
         elif kind == "moved":
-            reminded, coming = None, None
+            reminded, coming, failed = None, None, False
+        elif kind == "remind_failed":
+            failed = True
         elif kind == "cancel_request":
             asked = {"at": h.get("at") or "", "why": h.get("why") or ""}
         elif kind == "cancel_kept":
             asked = None
-    return {"reminded": reminded, "coming": coming, "cancel_request": asked}
+    return {"reminded": reminded, "coming": coming, "cancel_request": asked, "remind_failed": failed}
 
 
 def _created_key(row):
@@ -832,11 +847,11 @@ def booking_window(ctx):
     return now + timedelta(minutes=setting(ctx.r, "lead_min")), now.date() + timedelta(days=setting(ctx.r, "window_days"))
 
 
-def start_times(ctx, d):
+def start_times(ctx, d, dur=None):
     """Every start time (minutes) the form offers on date d, ignoring tables. Times that would overlap a
     private event (one that closes online booking) are left out."""
     r = ctx.r
-    step, last, dur = setting(r, "slot_min"), setting(r, "last_booking_min"), setting(r, "duration_min")
+    step, last, dur = setting(r, "slot_min"), setting(r, "last_booking_min"), dur or setting(r, "duration_min")
     out = []
     for o, c in day_hours(ctx, d)[0]:
         t = o
@@ -864,28 +879,41 @@ def check_rules(ctx, d, t, party, dur, exclude=None, notes=""):
     return ("pending" if reasons else "confirmed"), " ".join(reasons), pct
 
 
-def guest_slots(ctx, d, party, exclude=None):
+def paced_out(ctx, d, t, party, exclude=None):
+    """Kitchen pacing (Settings -> Booking rules): would this party bring more guests in one time slot than the kitchen
+    wants? Counts every booking that starts within the slot, whoever made it; only online booking is held back. A party
+    bigger than the limit can still have a slot to itself."""
+    limit = rule(ctx.r, "pace_guests")
+    if not limit:
+        return False
+    step = setting(ctx.r, "slot_min")
+    arriving = sum(int(x["party"] or 0) for x in ctx.reservations(d)
+                   if (exclude is None or x != exclude) and t <= int(x["start_min"] or 0) < t + step)
+    return arriving > 0 and arriving + int(party) > limit
+
+
+def guest_slots(ctx, d, party, exclude=None, dur=None):
     """The times shown on the booking form for date d, each with a state:
        open      → a table is free; `review` says the booking will wait for approval
        walk_in   → past the threshold and the restaurant takes walk-ins instead of online bookings
-       full      → no table fits"""
+       full      → no table fits, or the kitchen has enough guests arriving then (paced_out)"""
     r = ctx.r
     earliest, last_day = booking_window(ctx)
     if d < earliest.date() or d > last_day:
         return []
-    dur = setting(r, "duration_min")
+    dur = dur or duration_for(r, party)
     walk_in_mode = (r["over_capacity"] or "review") == "walk_in"
     sp = ctx.specials.get(d)
     no_online = sp is not None and not sp["closed"] and bool(sp["no_online"])  # open, but no online bookings that day
     out = []
-    for t in start_times(ctx, d):
+    for t in start_times(ctx, d, dur):
         if datetime.combine(d, time()) + timedelta(minutes=t) < earliest:
             continue
         if no_online:
             out.append({"time": hm(t), "state": "walk_in"})
             continue
         unit, plan = seat_party(ctx, d, t, party, dur, exclude)
-        if unit is None and plan is None:
+        if (unit is None and plan is None) or paced_out(ctx, d, t, party, exclude):
             out.append({"time": hm(t), "state": "full"})
             continue
         status, reason, pct = check_rules(ctx, d, t, party, dur, exclude)

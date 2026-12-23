@@ -17,7 +17,7 @@ from anvil.tables import app_tables
 from . import Booking as B
 from .Portal import _child, _rest
 
-CHANNELS = {"whatsapp": "WhatsApp", "sms": "SMS", "email": "Email", "copy": "Copied"}
+CHANNELS = {"whatsapp": "WhatsApp", "sms": "SMS", "email": "Email", "copy": "Copied"}  # + "auto": the reminder email Auto.py sends
 TEXT = {
     "en": {"msg": "Hello {n}, see you {when} at {t} at {r} ({p}). Tap to confirm, or cancel if plans changed: {link}",
            "subject": "Your table at {r} {when}",

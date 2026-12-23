@@ -1,0 +1,60 @@
+<anvil-form layout="PlanPlate_2_0.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pp-insights">
+      <anvil-component type="PlanPlate_2_0.Components.RestaurantNav" name="rnav" prop:tab="insights"></anvil-component>
+      <div class="pp-guest-head">
+        <div><h2 style="margin:0">Insights</h2>
+          <anvil-component type="Label" name="range_label" prop:role='["muted", "small"]'></anvil-component></div>
+        <span class="ui-spacer"></span>
+        <div class="ui-seg" role="group" aria-label="Period">
+          <button type="button" anvil:name="r30" data-d="30" anvil:on-dom:click="self.range_click">30 days</button>
+          <button type="button" anvil:name="r91" data-d="91" anvil:on-dom:click="self.range_click">3 months</button>
+          <button type="button" anvil:name="r365" data-d="365" anvil:on-dom:click="self.range_click">12 months</button>
+        </div>
+      </div>
+
+      <div anvil:name="body">
+        <div class="pp-stats">
+          <div class="ui-card pp-stat"><anvil-component type="Label" name="n_guests" prop:role='["num"]'></anvil-component><span>Guests served</span>
+            <anvil-component type="Label" name="t_guests" prop:role='["muted", "small"]'></anvil-component></div>
+          <div class="ui-card pp-stat"><anvil-component type="Label" name="n_online" prop:role='["num"]'></anvil-component><span>Online bookings</span>
+            <anvil-component type="Label" name="t_online" prop:role='["muted", "small"]'></anvil-component></div>
+          <div class="ui-card pp-stat"><anvil-component type="Label" name="n_noshow" prop:role='["num"]'></anvil-component><span>No-shows</span>
+            <anvil-component type="Label" name="t_noshow" prop:role='["muted", "small"]'></anvil-component></div>
+          <div class="ui-card pp-stat"><anvil-component type="Label" name="n_back" prop:role='["num"]'></anvil-component><span>Returning guests</span>
+            <anvil-component type="Label" name="t_back" prop:role='["muted", "small"]'></anvil-component></div>
+        </div>
+
+        <div class="ui-card pp-box pp-tip" anvil:name="tip_box"><i class="ic ic-bulb" aria-hidden="true"></i>
+          <anvil-component type="Label" name="tip_label"></anvil-component>
+          <a class="ui-btn sm" anvil:name="tip_link" href="#"><span anvil:dom-node="tip_action"></span></a></div>
+
+        <div class="ui-card pp-box">
+          <div class="pp-box-hd"><h3>Guests over time</h3><span class="ui-spacer"></span>
+            <anvil-component type="Label" name="peak_label" prop:role='["muted", "small"]'></anvil-component></div>
+          <div class="pp-col-chart"><anvil-component type="RepeatingPanel" name="cols_panel" prop:item_template="PlanPlate_2_0.Items.ColBar" prop:role='["contents"]'></anvil-component></div>
+        </div>
+
+        <div class="pp-cols">
+          <div class="pp-col">
+            <div class="ui-card pp-box"><div class="pp-box-hd"><h3>Guests on an average day</h3></div>
+              <anvil-component type="RepeatingPanel" name="weekday_panel" prop:item_template="PlanPlate_2_0.Items.BarRow"></anvil-component>
+              <p class="ui-hint">Only the days you were open. The shortest bar is the day to fill first.</p></div>
+            <div class="ui-card pp-box" anvil:name="lead_box"><div class="pp-box-hd"><h3>How far ahead guests book online</h3></div>
+              <anvil-component type="RepeatingPanel" name="lead_panel" prop:item_template="PlanPlate_2_0.Items.BarRow"></anvil-component></div>
+          </div>
+          <div class="pp-col">
+            <div class="ui-card pp-box"><div class="pp-box-hd"><h3>When guests arrive</h3></div>
+              <anvil-component type="RepeatingPanel" name="hours_panel" prop:item_template="PlanPlate_2_0.Items.BarRow"></anvil-component></div>
+            <div class="ui-card pp-box"><div class="pp-box-hd"><h3>Where guests come from</h3></div>
+              <anvil-component type="RepeatingPanel" name="source_panel" prop:item_template="PlanPlate_2_0.Items.BarRow"></anvil-component></div>
+          </div>
+        </div>
+        <p class="ui-hint">A visit counts once the guest was seated or their booking date has passed. Mark no-shows on Reservations so these numbers stay right.</p>
+      </div>
+      <div class="ui-empty" anvil:name="empty"><h2>Nothing to count yet</h2>
+        <p>After your first bookings, this page shows how full you are, which days need help, how many guests don't turn up, and how many bookings come in while you are closed.</p>
+        <a class="ui-btn primary" anvil:name="share_link" href="#">Share your booking link</a></div>
+    </div>
+  </anvil-block>
+</anvil-form>

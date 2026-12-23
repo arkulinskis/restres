@@ -78,6 +78,10 @@ class Reservations(ReservationsTemplate):
         self.wait_free.visible = bool(free)
         self.wait_free.text = "Table free at %s" % free[0]["fits"] if len(free) == 1 else "%d can be seated" % len(free)
         self.wait_panel.items = waits
+        self.wait_jump.visible = self.wait_card.visible
+        self.wait_jump.text = "Waitlist %d" % len(waits)
+        self.wait_jump.tooltip = self.wait_free.text if free else "Guests waiting for a table this day"
+        self.wait_jump.role = ["btn", "btn-sm", "ic-clock"] + (["btn-good"] if free else [])
         self.remind_button.visible = bool(D.get("can_remind")) and view != "upcoming"
         for name in VIEWS:
             getattr(self, "view_" + name).classes["on"] = view == name
@@ -128,6 +132,10 @@ class Reservations(ReservationsTemplate):
     def _stamp_label(self):
         now = datetime.datetime.now()
         self.updated_label.text = "Updated %02d:%02d" % (now.hour, now.minute)
+
+    @handle("wait_jump", "click")
+    def wait_jump_click(self, **event_args):
+        self.wait_card.scroll_into_view()
 
     @handle("refresh_button", "click")
     def refresh_button_click(self, **event_args):

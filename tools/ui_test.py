@@ -11,9 +11,16 @@ The app files are COPIED into the Docker volume "<key>-app" on every run (a Wind
 each request take 15-60 s when Docker's file sharing was busy). Client edits apply on the next run; server-code edits
 need the container restarted (--restart). --only flow.js|phone.js|admin.js|a11y.js|design.js runs one script
 (design.js = the rendered design check from APP_MAKER/design, at desktop and phone width).
+--attach = don't copy the app or start the server: use the one already running. That makes it safe to run several parts at the
+same time (a second copy would reload the app under the first): start once with --start, then e.g.
+    ui_test.py --attach --only flow.js  &  ui_test.py --attach --only a11y.js  &  ui_test.py --attach --only design.js:390  & ...
+--only design.js:390 = one script at one width; --shots DIR --set light_phone = one of light, dark, light_phone, dark_phone.
+flow.js reloads the demo restaurant, so it needs a server of its own when others run beside it: UI_TEST_SLOT=2 in the
+environment = a second server (own container, port and data volume). `--all` does all of this in one go.
 Needs Docker Desktop running and Chrome installed.
 """
 import json
+import os
 import pathlib
 import io
 import subprocess
@@ -25,8 +32,9 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEY = "restres"
-NAME, IMAGE = KEY + "-dev", "anvilworks/anvil-app-server:1.18.0"
-PORT = 3100 + sum(map(ord, KEY)) % 800  # one port per app, so several apps can run side by side
+SLOT = os.environ.get("UI_TEST_SLOT", "")  # "2" = a second server beside the first (own container, port, data)
+NAME, IMAGE = KEY + "-dev" + SLOT, "anvilworks/anvil-app-server:1.18.0"
+PORT = 3100 + sum(map(ord, KEY)) % 800 + (1000 * int(SLOT) if SLOT else 0)  # one port per app, so several apps can run side by side
 URL = "http://localhost:%d" % PORT
 AXE = pathlib.Path("C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/vendor/axe-core/axe.min.js")  # a11y.js's checker
 
@@ -58,13 +66,13 @@ def start(restart=False):
         sh("docker", "rm", "-f", NAME, check=False)
     if not running():
         sh("docker", "rm", "-f", NAME, check=False)
-        sh("docker", "volume", "rm", KEY + "-app", check=False)  # fresh copy: no files left over from old versions
+        sh("docker", "volume", "rm", KEY + "-app" + SLOT, check=False)  # fresh copy: no files left over from old versions
         # A rehearsal can use its own database and extra app secrets (tools/rehearsal.py): env UI_TEST_DATA=<name> and
         # UI_TEST_SECRETS="name=value;name=value". Without them: the normal local test database.
-        import os
-        data = KEY + "-data" + ("-" + os.environ["UI_TEST_DATA"] if os.environ.get("UI_TEST_DATA") else "")
+
+        data = KEY + "-data" + SLOT + ("-" + os.environ["UI_TEST_DATA"] if os.environ.get("UI_TEST_DATA") else "")
         extra = [x for s in (os.environ.get("UI_TEST_SECRETS") or "").split(";") if "=" in s for x in ("--secret", s.strip())]
-        sh("docker", "create", "--name", NAME, "-p", "%d:%d" % (PORT, PORT), "-v", KEY + "-app:/apps/MainApp",
+        sh("docker", "create", "--name", NAME, "-p", "%d:%d" % (PORT, PORT), "-v", KEY + "-app" + SLOT + ":/apps/MainApp",
            "-v", data + ":/anvil-data", IMAGE, "--app", "MainApp", "--origin", URL,
            "--auto-migrate", "--secret", "admin_emails=admin@example.com", *extra)  # new tables/columns apply to the local database (--ignore-invalid-schema would block that)
         copy_app()
@@ -121,18 +129,51 @@ def result(text):
     return None
 
 
+def run_all():
+    """Every script at once, on three servers: flow.js has its own (it reloads the demo restaurant), the others share two.
+    Each server is warmed up first: six browsers on a cold server made pages time out that pass on their own.
+    admin.js needs a second account in the database, which only the first server's (older) data has.
+    Same scripts and checks as the plain run, in about the time of the longest one."""
+    me = [sys.executable, "-I", str(pathlib.Path(__file__).resolve())]
+    envs = [dict(os.environ, UI_TEST_SLOT=n) for n in ("", "2", "3")]
+    starts = [subprocess.Popen(me + ["--restart", "--start", "--warm"], env=e) for e in envs]
+    if any(p.wait() for p in starts):
+        sys.exit("a server didn't start")
+    jobs = [("flow.js", envs[1]), ("a11y.js", envs[2]), ("design.js:1280", envs[2]),
+            ("phone.js", envs[0]), ("admin.js", envs[0]), ("design.js:390", envs[0])]
+    procs = [(s, subprocess.Popen(me + ["--attach", "--only", s], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  encoding="utf-8", errors="replace")) for s, e in jobs]
+    bad, t0 = [], time.time()
+    for s, p in procs:
+        out = p.communicate()[0]
+        print(out + "(%s: done by %d s)" % (s, time.time() - t0))
+        if p.returncode:
+            bad.append(s)
+    print("UI TESTS FAILED: " + ", ".join(bad) if bad else "ALL UI TESTS PASSED (all six parts)")
+    sys.exit(1 if bad else 0)
+
+
 def main():
     args = sys.argv[1:]
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if "--all" in args:
+        return run_all()
     if "--stop" in args and len(args) == 1:
         sh("docker", "rm", "-f", NAME, check=False)
         return
-    start(restart="--restart" in args)
+    if "--attach" not in args:
+        start(restart="--restart" in args)
+    if "--warm" in args:
+        drive(None, "1280,1000", pathlib.Path(tempfile.gettempdir()) / (NAME + "-warm"), seed=True)
+    if "--start" in args:
+        print("ready: " + URL)
+        return
     out = pathlib.Path(tempfile.mkdtemp(prefix=KEY + "-ui-"))
     failed = False
     only = args[args.index("--only") + 1] if "--only" in args else None  # e.g. --only admin.js
     for script, window in (("flow.js", "1280,1000"), ("phone.js", "390,844"), ("admin.js", "1280,1000"), ("a11y.js", "1280,1000"),
                            ("design.js", "1280,1000"), ("design.js", "390,844")):
-        if only and script != only:
+        if only and only not in (script, "%s:%s" % (script, window.split(",")[0])) or (not only and "--set" in args):
             continue
         text = drive(script, window, out / (script.replace(".js", "") + ("-phone" if window.startswith("390") else "")))
         res = result(text)
@@ -149,10 +190,12 @@ def main():
         guest = [("landing", "#landing"), ("auth", "#auth/signup"), ("howto", "#howto"), ("book", "#book/maison-lumiere"),
                  ("menu", "#menu/maison-lumiere"), ("giftcard", "#giftcard/maison-lumiere")]
         member = [("dashboard", "#dashboard")] + [(p, "'#%s/' + encodeURIComponent(window.SEED.rid)" % p) for p in
-                                                  ("today", "reservations", "guests", "giftcards", "hours", "special", "tables", "events",
+                                                  ("today", "reservations", "guests", "giftcards", "insights", "hours", "special", "tables", "events",
                                                    "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")]
         for window, tag in (("1280,1000", ""), ("390,844", "_phone")):
             for theme in ("light", "dark"):
+                if "--set" in args and args[args.index("--set") + 1] != theme + tag:
+                    continue
                 js = "UI.setTheme(%s)" % json.dumps(theme)
                 drive(None, window, dest / (theme + tag), [(n + tag + "_" + theme, h, js) for n, h in guest])
                 log = drive(None, window, dest / (theme + tag + "_in"), [(n + tag + "_" + theme, h, js) for n, h in member], seed=True)

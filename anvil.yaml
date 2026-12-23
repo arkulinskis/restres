@@ -1895,9 +1895,9 @@ native_deps:
 
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="3jhqeaj" data-button="false" data-label="Submit feedback" async></script>
-    <link rel="stylesheet" href="_/theme/icons.css?v=085f0d86f2">
-    <link rel="stylesheet" href="_/theme/app.css?v=e870d6df82">
-    <script src="_/theme/app-kit.js?v=2f4fadb1e2"></script>
+    <link rel="stylesheet" href="_/theme/icons.css?v=609d9d7498">
+    <link rel="stylesheet" href="_/theme/app.css?v=e7c126a9b1">
+    <script src="_/theme/app-kit.js?v=6633064427"></script>
     <script src="_/theme/pp-kit.js?v=7a74c44125"></script>
     <script src="_/theme/pp-timeline.js?v=6e822971fc"></script>
     <script src="_/theme/pp-floor.js?v=4c48b53605"></script>
@@ -1908,6 +1908,13 @@ runtime_options:
     base: python314
   version: 3
 scheduled_tasks:
+- job_id: PPHOUR01
+  task_name: planplate_hourly
+  time_spec:
+    at:
+      minute: 17
+    every: hour
+    n: 1
 - job_id: GIFTHR01
   task_name: giftcards_hourly
   time_spec:

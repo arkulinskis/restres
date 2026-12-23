@@ -8,14 +8,16 @@ from anvil.js import window
 
 from . import state
 
-# [page, label, icon, lowest role that sees it]
-TABS = [("today", "Today", "sun", "staff"), ("reservations", "Reservations", "calendar", "staff"),
-        ("guests", "Guests", "users", "staff"), ("giftcards", "Gift cards", "gift", "staff"), ("hours", "Opening hours", "clock", "manager"),
-        ("tables", "Tables & layout", "table", "manager"), ("events", "Events", "star", "manager"),
-        ("dishes", "Menu", "list", "manager"), ("gallery", "Gallery", "image", "manager"),
-        ("website", "Website", "globe", "manager"), ("elements", "Elements", "link", "manager"),
-        ("share", "Share & QR", "qr", "manager"),
-        ("settings", "Settings", "cog", "manager")]
+# [page, label, icon, lowest role that sees it, group]. Three groups with a thin line between them: running the service,
+# what guests see online, and setting up.
+TABS = [("today", "Today", "sun", "staff", "run"), ("reservations", "Reservations", "calendar", "staff", "run"),
+        ("guests", "Guests", "users", "staff", "run"), ("giftcards", "Gift cards", "gift", "staff", "run"),
+        ("insights", "Insights", "chart", "manager", "run"),
+        ("website", "Website", "globe", "manager", "online"), ("dishes", "Menu", "list", "manager", "online"),
+        ("gallery", "Gallery", "image", "manager", "online"), ("elements", "Elements", "link", "manager", "online"),
+        ("share", "Share & QR", "qr", "manager", "online"),
+        ("hours", "Opening hours", "clock", "manager", "set"), ("tables", "Tables & layout", "table", "manager", "set"),
+        ("events", "Events", "star", "manager", "set"), ("settings", "Settings", "cog", "manager", "set")]
 RANK = {"staff": 1, "manager": 2, "owner": 3}
 ROLE = {"owner": "Owner", "manager": "Manager", "staff": "Staff"}
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]

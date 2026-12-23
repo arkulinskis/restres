@@ -7,6 +7,7 @@ from datetime import datetime, time, timedelta
 
 import anvil.server
 import anvil.tables as tables
+import anvil.tables.query as q
 from anvil.tables import app_tables
 
 from . import Booking as B
@@ -53,6 +54,7 @@ ERR = {
     "walkin": "We're nearly full at that time, but walk-ins are welcome.",
     "closed": "Online booking is closed right now. Please call us.",
     "busy": "Too many bookings from this device. Please try again later, or call us.",
+    "many": "This email address already has several bookings here. Please call us to add another.",
     "nochange": "This reservation can no longer be changed online. Please call the restaurant.",
     "nocancel": "This reservation can't be cancelled online any more.",
     "notfound": "Reservation not found.",
@@ -88,8 +90,20 @@ def _party(data, r):
     return p if 1 <= p <= B.setting(r, "max_party") else None
 
 
-def _slot_state(ctx, d, t, party, exclude=None):
-    for s in B.guest_slots(ctx, d, party, exclude):
+MAX_UPCOMING = 5  # bookings still to come that one email address can hold at one restaurant (staff can add more)
+
+
+def _upcoming_of(r, email):
+    """How many bookings still to come this email address holds here. The hourly limit is per browser session, which a
+    script renews at will; this one stops a single address from filling the room (or being flooded with emails)."""
+    email = email.strip().lower()
+    rows = app_tables.reservations.search(q.fetch_only("email", "status"), restaurant=r,
+                                          date=q.greater_than_or_equal_to(B.local_now(r).date()), status=q.any_of(*B.ACTIVE))
+    return len([x for x in rows if (x["email"] or "").strip().lower() == email])
+
+
+def _slot_state(ctx, d, t, party, exclude=None, dur=None):
+    for s in B.guest_slots(ctx, d, party, exclude, dur):
         if s["time"] == B.hm(t):
             return s["state"]
     return None
@@ -168,7 +182,7 @@ def _book(r, d, t, party, guest, consent_text, lang="en", pp=None, nonce=None):
     state = _slot_state(ctx, d, t, party)
     if state != "open":
         return None, "walkin" if state == "walk_in" else "taken"
-    dur = B.setting(r, "duration_min")
+    dur = B.duration_for(r, party)
     unit, plan = B.seat_party(ctx, d, t, party, dur)
     if unit is None and plan is None:
         return None, "taken"
@@ -245,6 +259,8 @@ def book(slug, data):
     from . import common as C
     if C.rate_limited("book", 10, 3600):  # per browser session, like every other guest write: stops a simple loop
         return fail("busy")
+    if _upcoming_of(r, guest["email"]) >= MAX_UPCOMING:
+        return fail("many")
     res, err = _book(r, d, t, party, guest, consent_text, lang, pp, data.get("nonce"))
     if err or res is None:
         return fail(err or "taken")
@@ -263,7 +279,7 @@ def _notify_new(res):
     """Hook for emails (confirmation to the guest, approval alert to staff). See the planplate skill."""
     try:
         from . import Notify
-        Notify.reservation_event(res, "created")
+        Notify.reservation_event(res, "created", by_guest=True)
     except Exception as e:  # emails must never break a booking
         print("notify failed:", e)
 
@@ -336,9 +352,11 @@ def _change(res, d, t, party, guest):
             return None, False
         res.update(**guest)
     else:
-        if _slot_state(ctx, d, t, party, exclude=res) != "open":
+        # the table time staff gave this booking stays, unless the party's size changes it
+        dur = int(res["duration"] or 0) if int(res["party"] or 0) == party else 0
+        dur = dur or B.duration_for(r, party)
+        if _slot_state(ctx, d, t, party, exclude=res, dur=dur) != "open":
             return "taken", False
-        dur = int(res["duration"] or B.setting(r, "duration_min"))
         # the same seating as a new booking (the time list offered it): one table, or tables pushed together
         unit, plan = B.seat_party(ctx, d, t, party, dur, exclude=res)
         if unit is None and plan is None:
@@ -350,7 +368,7 @@ def _change(res, d, t, party, guest):
         elif res["status"] == "pending":
             status = "pending"  # a change never skips an approval that is still waiting
             reason = reason or ("" if had_plan else res["review_reason"]) or "Changed by the guest while waiting for approval."
-        res.update(date=d, start_min=t, party=party, tables=unit["ids"] if unit else plan["ids"], status=status,
+        res.update(date=d, start_min=t, duration=dur, party=party, tables=unit["ids"] if unit else plan["ids"], status=status,
                    review_reason=reason if status == "pending" else "", capacity_pct=pct, **guest)
         if plan is not None or had_plan:
             B.save_plan(res, plan)  # None clears the plan made for the old time: approving must not move anyone for it
@@ -395,7 +413,7 @@ def change_reservation(token, data):
         B.add_history(res, "guest", "Agreed to the special menu: %s." % (special["title"] or ""))
     try:
         from . import Notify
-        Notify.reservation_event(res, "changed", before=before)
+        Notify.reservation_event(res, "changed", before=before, by_guest=True)
     except Exception as e:
         print("notify failed:", e)
     return _guest_reply(res)
@@ -425,7 +443,7 @@ def cancel_reservation(token):
     if event:
         try:
             from . import Notify
-            Notify.reservation_event(res, event)
+            Notify.reservation_event(res, event, by_guest=True)
         except Exception as e:
             print("notify failed:", e)
     return _guest_reply(res)

@@ -24,6 +24,7 @@ PAGES = {
     "reservations": ("user", "Reservations"),
     "guests": ("user", "Guests"),
     "giftcards": ("user", "Gift cards"),
+    "insights": ("user", "Insights"),
     "hours": ("user", "Opening hours"),
     "special": ("user", "Special days & periods"),
     "tables": ("user", "Tables & layout"),
@@ -49,7 +50,7 @@ PAGES = {
 }
 NAV = [("dashboard", "Restaurants", "grid"), ("howto", "How to", "book")]
 PUBLIC = ("book", "r", "menu", "giftcard", "gift", "tickets", "ticket")
-RESTAURANT = ("today", "reservations", "guests", "giftcards", "hours", "special", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
+RESTAURANT = ("today", "reservations", "guests", "giftcards", "insights", "hours", "special", "tables", "events", "dishes", "menudesign", "gallery", "website", "elements", "share", "settings")
 APP_NAME = "PlanPlate"
 _r: dict = {"after": "", "listening": False, "page": "", "asked": False}
 
@@ -77,6 +78,9 @@ def _form(name):
     if name == "giftcards":
         from .Pages.GiftCards import GiftCards
         return GiftCards
+    if name == "insights":
+        from .Pages.Insights import Insights
+        return Insights
     if name == "giftcard":
         from .Pages.GiftShop import GiftShop
         return GiftShop

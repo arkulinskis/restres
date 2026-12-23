@@ -31,18 +31,12 @@
           <anvil-component type="Label" name="count_label"></anvil-component>
           <anvil-component type="Label" name="covers_label"></anvil-component>
           <anvil-component type="Label" name="peak_label"></anvil-component>
+          <anvil-component type="Button" name="wait_jump" prop:role='["btn", "btn-sm", "ic-clock"]' prop:visible="false" prop:tooltip="Guests waiting for a table this day"></anvil-component>
         </div>
         <anvil-component type="RepeatingPanel" name="events_panel" prop:item_template="PlanPlate_2_0.Items.DayEvent"></anvil-component>
         <section class="ui-card pp-roomnote" anvil:name="rooms_card">
           <div class="pp-box-hd"><h3><i class="ic ic-grid"></i> Room changes this day</h3></div>
           <div anvil:dom-node="rooms"></div>
-        </section>
-        <section class="ui-card pp-waitlist" anvil:name="wait_card">
-          <div class="pp-box-hd"><h3><i class="ic ic-clock"></i> Waitlist</h3>
-            <anvil-component type="Label" name="wait_count" prop:role='["badge"]'></anvil-component><span class="ui-spacer"></span>
-            <anvil-component type="Label" name="wait_free" prop:role='["badge", "badge-good"]' prop:visible="false"></anvil-component></div>
-          <anvil-component type="Label" name="wait_hint" prop:role='["hint"]' prop:text="Guests who found this day full. When a table frees up, Book takes them in (they get the usual confirmation email), or Call or Message them first."></anvil-component>
-          <anvil-component type="RepeatingPanel" name="wait_panel" prop:item_template="PlanPlate_2_0.Items.WaitRow"></anvil-component>
         </section>
       </div>
       <div class="pp-daybar" anvil:name="upcoming_head">
@@ -85,6 +79,13 @@
         <div class="ui-empty" anvil:name="upcoming_empty">Nothing booked for the coming weeks yet. New bookings appear here by themselves.</div>
         <anvil-component type="Label" name="upcoming_more" prop:role='["hint"]' prop:visible="false" prop:text="Showing the first 300. Pick a day to see the rest."></anvil-component>
       </div>
+        <section class="ui-card pp-waitlist" anvil:name="wait_card">
+          <div class="pp-box-hd"><h3><i class="ic ic-clock"></i> Waitlist</h3>
+            <anvil-component type="Label" name="wait_count" prop:role='["badge"]'></anvil-component><span class="ui-spacer"></span>
+            <anvil-component type="Label" name="wait_free" prop:role='["badge", "badge-good"]' prop:visible="false"></anvil-component></div>
+          <anvil-component type="Label" name="wait_hint" prop:role='["hint"]' prop:text="Guests who found this day full. When a table frees up, Book takes them in (they get the usual confirmation email), or Call or Message them first."></anvil-component>
+          <anvil-component type="RepeatingPanel" name="wait_panel" prop:item_template="PlanPlate_2_0.Items.WaitRow"></anvil-component>
+        </section>
       <p class="ui-hint pp-live-hint" anvil:name="live_hint">This page checks for new bookings every minute and keeps the screen awake while it is open.</p>
       <anvil-component type="Label" name="live_status" prop:role='["sr"]'></anvil-component>
       <anvil-component type="Timer" name="live_timer" prop:interval="60"></anvil-component>

@@ -23,6 +23,9 @@ class BookingEditor(BookingEditorTemplate):
         r: dict = res or dict({"name": "", "phone": "", "email": "", "date": day["date"], "time": "19:00", "duration": s["duration_min"],
                          "party": 2, "notes": "", "staff_note": "", "status": "confirmed", "source": "phone", "tables": []}, **(preset or {}))
         self.res = r
+        self._own_time = not self.is_new or "duration" in (preset or {})  # someone chose it: the party's size won't change it
+        if not self._own_time:
+            r["duration"] = self._usual(r["party"])
         walk_in = self.is_new and r.get("source") == "walk_in"
         self.title_label.text = ("Seat a walk-in" if walk_in else ("Book from the waitlist" if r.get("waitlist_id") else "Add a booking")
                                  if self.is_new else r["name"])
@@ -100,6 +103,12 @@ class BookingEditor(BookingEditorTemplate):
         self.times_box.visible = False
         self._loaded = False
 
+    def _usual(self, party):
+        """The restaurant's table time for this many guests (Settings -> Booking rules)."""
+        s = self.D["settings"]
+        n = int(party) if str(party or "").strip().isdigit() else 2
+        return s.get("dur_small", s["duration_min"]) if n <= 2 else s.get("dur_large", s["duration_min"]) if n >= 6 else s["duration_min"]
+
     @handle("", "show")
     def form_show(self, **event_args):
         """The dialog opens at once with what the page already knows; the table check runs right after it shows."""
@@ -158,10 +167,16 @@ class BookingEditor(BookingEditorTemplate):
 
     @handle("party_box", "lost_focus")
     def party_box_lost_focus(self, **event_args):
+        if not self._own_time:
+            m = self._usual(self.party_box.text)
+            if m not in [v for t, v in self.duration_drop.items]:
+                self.duration_drop.items = sorted(list(self.duration_drop.items) + [(_dur_text(m), m)], key=lambda x: x[1])
+            self.duration_drop.selected_value = m
         self._options()
 
     @handle("duration_drop", "change")
     def duration_drop_change(self, **event_args):
+        self._own_time = True
         self._options()
 
     @handle("table_mode", "change")

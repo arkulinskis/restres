@@ -14,6 +14,11 @@
         <div class="pp-grow-row pp-ghead"><span>Guest</span><span>Visits</span><span>Last</span><span>Next</span><span>Tags</span></div>
         <anvil-component type="RepeatingPanel" name="guests_panel" prop:item_template="PlanPlate_2_0.Items.GuestRow" prop:role='["contents"]'></anvil-component>
       </div>
+      <div class="ui-row pp-export" anvil:name="export_row">
+        <anvil-component type="Button" name="export_guests" prop:text="Download guests (CSV)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
+        <anvil-component type="Button" name="export_bookings" prop:text="Download all bookings (CSV)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
+        <span class="ui-hint">It's your data: opens in Excel or Google Sheets.</span>
+      </div>
       <div class="ui-empty" anvil:name="empty">No guests yet. They appear here after their first booking.</div>
     </div>
   </anvil-block>

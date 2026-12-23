@@ -1309,7 +1309,8 @@ button.pp-grow-row:hover { background: var(--c-surface-2); }
 .anvil-role-pp-gtags { color: var(--c-accent); }
 @media (max-width: 720px) { .pp-ghead { display: none; } .pp-grow-row { grid-template-columns: minmax(0, 1fr) auto; } .pp-grow-row > :nth-child(n+3) { display: none; } }
 .pp-gstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; padding: 14px 0; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); text-align: center; }
-.pp-gstats > div { display: grid; gap: 4px; } .pp-gstats span { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--c-muted); }
+.pp-gstats > div { display: grid; gap: 4px; } .pp-gstats > div > span { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--c-muted); }
+.pp-gstats .anvil-role-num, .pp-gstats .anvil-role-num * { font: 500 1.7rem/1.1 var(--font-display); text-align: center; }
 
 /* ===== events (#events) */
 .pp-ec { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 18px; padding: 18px 20px !important; align-items: start; margin-bottom: 12px; }
@@ -1886,4 +1887,73 @@ svg.ic { background: none; -webkit-mask: none; mask: none; }
   /* the restaurant card: all five actions on one line */
   .pp-rc { padding-left: 16px; padding-right: 16px; }
   .pp-rc-acts { gap: 2px; }
+}
+
+/* ---------------------------------------------------------------- 2026-12-23: before going live */
+/* the tabs in three groups (run the service / online / set up): a thin line after each group */
+.pp-tab.grp { margin-right: 13px; position: relative; }
+.pp-tab.grp::before { content: ""; position: absolute; right: -7px; top: 25%; height: 50%; width: 1px; background: var(--c-line); }
+/* landing: the main action in the hero, and the questions */
+.lp-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.lp-acts .lp-more { margin-top: 0; }
+.lp-go { border: 0; cursor: pointer; padding: 13px 24px; border-radius: 99px; background: #c9a56a; color: #1d1b18; font: 600 .95rem/1 var(--font-body);
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.lp-go:hover { background: #d9b87f; } .lp-go:active { transform: scale(.98); }
+.lp-go:focus-visible, .lp-more:focus-visible { outline: 3px solid #efe9df; outline-offset: 3px; }
+.lp-faq { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 96px); align-items: start; }
+.lp-faq details { border-bottom: 1px solid var(--c-line); }
+.lp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 12px 2px; cursor: pointer; list-style: none; font-weight: 600; font-size: 1.05rem; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary .ic { color: var(--c-accent); transition: transform var(--dur-fast) var(--ease-out); }
+.lp-faq details[open] summary .ic { transform: rotate(180deg); }
+.lp-faq details p { margin: 0 0 20px; color: var(--c-muted); max-width: 62ch; }
+/* Insights: one brass series; the numbers are in the page's ink */
+.pp-insights .pp-stat .anvil-role-small { display: block; margin-top: 6px; }
+.pp-insights .pp-box { margin-bottom: 14px; }
+.pp-tip { display: flex; align-items: center; gap: 14px; background: var(--c-accent-soft) !important; }
+.pp-tip > .ic { color: var(--c-accent); width: 22px; height: 22px; }
+.pp-tip > .anvil-label, .pp-tip > anvil-dropzone { flex: 1 1 240px; }
+.pp-bar-row { display: grid; grid-template-columns: minmax(96px, 9.5em) minmax(0, 1fr) minmax(44px, auto); gap: 12px; align-items: center; min-height: 34px; }
+.pp-bar-track { height: 12px; }
+.pp-bar-track span { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--c-accent); }
+.pp-bar-n, .anvil-role-pp-bar-n { text-align: right; font-variant-numeric: tabular-nums; }
+.pp-col-chart { height: 210px; padding: 34px 0 26px; }
+.pp-col-chart .anvil-role-contents, .pp-col-chart .anvil-role-contents > div { height: 100%; }
+.pp-col-chart .anvil-role-contents > div { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--c-line); }
+.pp-col-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: 0; }
+.pp-col-fill { display: block; width: min(100%, 24px); border-radius: 4px 4px 0 0; background: var(--c-accent); }
+.pp-col-bar:hover .pp-col-fill, .pp-col-bar:focus-visible .pp-col-fill { background: var(--c-ink); }
+.pp-col-x { position: absolute; top: calc(100% + 6px); left: 0; white-space: nowrap; font-size: .75rem; color: var(--c-muted); }
+.pp-col-bar::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 9px; border-radius: 8px;
+  background: var(--c-ink); color: var(--c-bg); font-size: .78rem; white-space: nowrap; opacity: 0; pointer-events: none; }
+.pp-col-bar[data-side=left]::after { left: 0; transform: none; }
+.pp-col-bar[data-side=right]::after { left: auto; right: 0; transform: none; }
+.pp-col-bar:hover::after, .pp-col-bar:focus-visible::after { opacity: 1; }
+.pp-export { margin-top: 16px; }
+@media (max-width: 720px) {
+  .lp-faq { grid-template-columns: minmax(0, 1fr); }
+  .pp-tip { flex-wrap: wrap; }
+  .pp-bar-row { grid-template-columns: minmax(84px, 7.5em) minmax(0, 1fr) minmax(40px, auto); }
+  /* the restaurant header on a phone: one line for the name, one for special days, then the tabs. It used to take
+     half the screen on every page, which the host stand pays for all evening. */
+  .pp .ui-wrap { padding-top: 14px; }
+  .pp-subnav { margin-bottom: 18px; }
+  .pp-subnav-top { flex-wrap: nowrap; align-items: center; gap: 6px; padding-bottom: 10px; }
+  .pp-subnav-top > .ui-spacer { display: none; }
+  .pp-subnav-who { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; }
+  .pp-subnav-all { width: 40px; height: 40px; margin: 0 0 0 -10px; justify-content: center; flex: none; }
+  .pp-subnav-all .ic { width: 20px; height: 20px; }
+  .anvil-role-pp-subnav-name { font-size: 1.55rem; }
+  .pp-subnav .pp-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pp-subnav-top > .ui-btn { position: relative; width: 40px; min-height: 40px; padding: 0; justify-content: center; flex: none; }
+  .pp-subnav-top > .ui-btn .ic { margin: 0; }
+  .pp-specbar { padding: 8px 12px; margin: 0 0 6px; }
+  .pp-specbar > .ui-spacer { display: none; }
+  .pp-specbar-link { flex-wrap: nowrap; min-width: 0; max-width: 100%; min-height: 32px; }
+  .pp-specbar-t { white-space: nowrap; flex: none; }
+  .pp-gstats { gap: 4px; } .pp-gstats > div > span { letter-spacing: .02em; }
+  .pp-specbar-link > anvil-dropzone { min-width: 0; }
+  .pp-subnav-top .anvil-role-badge { display: none; }
+  .pp-subnav-top .anvil-role-pp-switch, .pp-subnav-top .anvil-role-pp-switch select { max-width: 104px; }
+  .pp-specbar-link .anvil-role-pp-specbar-next, .pp-specbar-link .anvil-role-pp-specbar-next * { display: block; margin: 0; padding: 0; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }

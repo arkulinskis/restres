@@ -128,6 +128,28 @@ class Admin(AdminTemplate):
         f = state.call_quiet("admin_email_from")
         if f:
             self.from_box.text = f.get("from") or ""
+        self._erasing(state.call("admin_erasing"))
+
+    def _erasing(self, d):
+        if not d:
+            return
+        self._erase = d
+        lines = ["Now: " + ("on" if d["on"] else "off")]
+        lines += ["  %s: %s, %s (kept %d months)" % (x["restaurant"], state.plural(x["guests"], "guest"), state.plural(x["bookings"], "booking"), x["months"])
+                  for x in d["due"]] or ["  Nobody's details are that old."]
+        if d["last"]:
+            lines.append("Last check %s, %s erased in all" % (state.short_date(d["last"]), state.plural(d["rows"], "booking")))
+        self.erase_status.text = "\n".join(lines)
+        self.erase_button.text = "Switch off" if d["on"] else "Switch on"
+
+    @handle("erase_button", "click")
+    def erase_button_click(self, **event_args):
+        on = not self._erase["on"]
+        n = sum(x["guests"] for x in self._erase["due"])
+        if on and not confirm("Within the hour, the details of %s are erased, and later ones as they get old. This can't be undone." % state.plural(n, "guest"),
+                              title="Erase old guest details?", buttons=[("Cancel", False), ("Switch on", True)], role="app-dialog"):
+            return
+        self._erasing(state.call("admin_erasing", on))
 
     @handle("move_button", "click")
     def move_button_click(self, **event_args):

@@ -1,9 +1,14 @@
 # Notify — Server Module. Emails about reservations, sent with Anvil's Email service.
-#   guests: confirmed / request received / declined / cancelled / changed, in the booking's language,
+#   guests: reminder (Auto.py, hours before) / confirmed / request received / declined / cancelled / changed, in the booking's language,
 #           with the restaurant's own message (Settings → Emails) and the private link to their reservation
 #   staff:  "approval needed" the moment a booking goes pending (to the restaurant's alert address, or the owner)
 #   team:   an invitation when someone is given access
 # Every caller wraps these in try/except: a failed email must never break a booking.
+import hashlib
+import re
+from datetime import datetime, time, timedelta, timezone
+from urllib.parse import quote
+
 import anvil.server
 
 from . import Booking as B
@@ -21,6 +26,8 @@ TEXT = {
         "b_declined": "Unfortunately the restaurant can't accept your request for this time. Please choose another time, or call them.",
         "b_cancelled": "Your reservation has been cancelled. We hope to see you another time.",
         "b_changed": "Your reservation has been updated. Here are the details.",
+        "s_reminder": "See you soon at {r}", "b_reminder": "A short reminder of your table. Please tell the restaurant whether you're coming: it takes one tap.",
+        "coming": "Yes, we're coming (or cancel)", "cal": "The attached file adds this to your calendar.", "table_at": "Table at {r}",
         "hello": "Dear {n},", "date": "Date", "time": "Time", "guests": "Guests",
         "manage": "View, change or cancel your reservation", "private": "This link is private: anyone who has it can change your reservation.",
         "book_again": "Book another time",
@@ -43,6 +50,8 @@ TEXT = {
         "b_declined": "Malheureusement, le restaurant ne peut pas accepter votre demande pour cet horaire. Choisissez un autre horaire ou appelez-le.",
         "b_cancelled": "Votre réservation a été annulée. Au plaisir de vous recevoir une autre fois.",
         "b_changed": "Votre réservation a été modifiée. Voici les détails.",
+        "s_reminder": "À bientôt chez {r}", "b_reminder": "Un petit rappel de votre réservation. Dites au restaurant si vous venez : un seul clic suffit.",
+        "coming": "Oui, nous venons (ou annuler)", "cal": "Le fichier joint ajoute la réservation à votre agenda.", "table_at": "Table chez {r}",
         "hello": "Bonjour {n},", "date": "Date", "time": "Heure", "guests": "Personnes",
         "manage": "Voir, modifier ou annuler votre réservation", "private": "Ce lien est personnel : toute personne qui l'a peut modifier votre réservation.",
         "book_again": "Réserver un autre horaire",
@@ -65,6 +74,8 @@ TEXT = {
         "b_declined": "Diemžēl restorāns šajā laikā nevar pieņemt jūsu pieprasījumu. Lūdzu, izvēlieties citu laiku vai piezvaniet.",
         "b_cancelled": "Jūsu rezervācija ir atcelta. Ceram jūs redzēt citreiz.",
         "b_changed": "Jūsu rezervācija ir mainīta. Lūk, informācija.",
+        "s_reminder": "Uz drīzu tikšanos restorānā {r}", "b_reminder": "Īss atgādinājums par jūsu galdiņu. Lūdzu, dariet restorānam zināmu, vai nāksiet: pietiek ar vienu klikšķi.",
+        "coming": "Jā, mēs nāksim (vai atcelt)", "cal": "Pievienotais fails ieliek rezervāciju jūsu kalendārā.", "table_at": "Galdiņš restorānā {r}",
         "hello": "Labdien, {n}!", "date": "Datums", "time": "Laiks", "guests": "Viesi",
         "manage": "Skatīt, mainīt vai atcelt rezervāciju", "private": "Šī saite ir personīga: ikviens, kam tā ir, var mainīt jūsu rezervāciju.",
         "book_again": "Rezervēt citu laiku",
@@ -109,12 +120,14 @@ def from_address():
         return ""
 
 
-def _send(to, subject, text, html, r=None):
+def _send(to, subject, text, html, r=None, attachments=None):
     import anvil.email
     kw: dict = {"to": to, "subject": subject, "text": text, "html": html,
                 "from_name": ("%s (PlanPlate)" % r["name"]) if r is not None else "PlanPlate"}
     if r is not None and r["email"]:
         kw["reply_to"] = r["email"]
+    if attachments:
+        kw["attachments"] = attachments
     sender = from_address()
     if sender:
         try:
@@ -144,14 +157,52 @@ def _page(title, paragraphs, facts=None, button=None, footer=""):
             '<p style="margin:18px 0 0;font:12px/1.5 Arial,sans-serif;color:#70695e">%s</p></div></div>') % (_esc(title), rows, fx, btn, footer)
 
 
+def calendar_file(res):
+    """The booking as an .ics attachment, in UTC, so it lands at the right hour whatever clock the guest's calendar is on.
+    None when the restaurant's time zone can't be read (better no file than a wrong hour)."""
+    import anvil
+    r = res["restaurant"]
+    try:
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo(r["timezone"] or "UTC")
+    except Exception as e:
+        print("no calendar file, time zone:", e)
+        return None
+    start = datetime.combine(res["date"], time()) + timedelta(minutes=int(res["start_min"] or 0))
+    end = start + timedelta(minutes=int(res["duration"] or 120))
+
+    def stamp(d):
+        return d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    def clean(s):
+        s = re.sub(r"([\\\\;,])", r"\\\1", str(s or ""))
+        return re.sub(r"\s*[\r\n]+\s*", " ", s)
+    uid = hashlib.sha256(str(res["token"]).encode()).hexdigest()[:32]  # the token itself is the key to the booking
+    t = _t(res["language"] or B.language(r))
+    body = "\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PlanPlate//Reservations//EN", "BEGIN:VEVENT", "UID:%s@planplate" % uid,
+                         "DTSTAMP:" + stamp(B.now_utc()), "SEQUENCE:%d" % len(res["history"] or []),
+                         "DTSTART:" + stamp(start.replace(tzinfo=zone)), "DTEND:" + stamp(end.replace(tzinfo=zone)),
+                         "SUMMARY:" + clean(t["table_at"].format(r=r["name"])), "LOCATION:" + clean(r["address"]),
+                         "END:VEVENT", "END:VCALENDAR", ""])
+    return anvil.BlobMedia("text/calendar", body.encode("utf-8"), name="reservation.ics")
+
+
+def reminder(res):
+    """The automatic reminder (Auto.py), some hours before the visit. Raises when it can't be sent: Auto notes it."""
+    msg = guest_email(res, "reminder")
+    if msg is None:
+        raise RuntimeError("no reminder text")
+    _send(res["email"], msg[0], msg[1], msg[2], res["restaurant"])
+
+
 def guest_email(res, event):
     """(subject, text, html) for the guest, or None when there is nothing to send."""
     r = res["restaurant"]
     lang = res["language"] or B.language(r)
     t = _t(lang)
     key = {"created": res["status"], "confirmed": "confirmed", "declined": "declined", "cancelled": "cancelled", "changed": "changed",
-           "cancel_request": "cancel_request", "cancel_kept": "cancel_kept"}.get(event)
-    if key not in ("confirmed", "pending", "declined", "cancelled", "changed", "cancel_request", "cancel_kept"):
+           "cancel_request": "cancel_request", "cancel_kept": "cancel_kept", "reminder": "reminder"}.get(event)
+    if key not in ("reminder", "confirmed", "pending", "declined", "cancelled", "changed", "cancel_request", "cancel_kept"):
         return None
     if event == "changed" and res["status"] == "pending":
         key = "pending"
@@ -167,6 +218,8 @@ def guest_email(res, event):
             sp_text = t["special"].format(t=name) + (("\n" + sp["description"]) if sp["description"] else "")
             paras.append("<strong>%s</strong>" % _esc(sp_text).replace("\n", "<br>"))
     notice = ""
+    if key in ("confirmed", "changed"):  # reservation_event attaches the file
+        paras.append(_esc(t["cal"]))
     if key in ("confirmed", "pending", "changed") and B.rule(r, "cancel_notice_h"):  # Settings -> Cancellations
         notice = t["notice"].format(h=B.rule(r, "cancel_notice_h"))
         if B.rule(r, "cancel_notice_h") == 1:  # a notice of one hour
@@ -177,7 +230,7 @@ def guest_email(res, event):
     if key in ("declined", "cancelled"):
         button, footer = (t["book_again"], origin() + "/#book/" + r["slug"]), ""
     else:
-        button, footer = (t["manage"], link), t["private"]
+        button, footer = (t["coming"] if key == "reminder" else t["manage"], link), t["private"]
     contact = " · ".join(x for x in (r["address"], r["phone"]) if x)
     news = _news_line(res)  # only for guests on PlanPlate's news list: how to stop it
     foot = "<br>".join(x for x in (_esc(footer), _esc(contact), _link_text(news)) if x)
@@ -231,14 +284,39 @@ def staff_alert(res):
     return to, subject, text, html
 
 
-def reservation_event(res, event, before=None):
-    """event: created | changed | cancelled | confirmed | declined (from Public and Portal)."""
+def booking_alert(res, event):
+    """(to, subject, text, html) for the restaurant: a guest booked, changed or cancelled online and nothing waits for
+    a decision (Settings -> Emails -> "Email us about every online booking")."""
+    r = res["restaurant"]
+    to = r["notify_email"] or (r["owner"]["email"] if r["owner"] else None)
+    if not to:
+        return None
+    word = {"created": "New booking", "changed": "Booking changed", "cancelled": "Booking cancelled"}[event]
+    when = "%s at %s" % (fmt_date(res["date"], "en"), B.hm(res["start_min"]))
+    party = int(res["party"] or 0)
+    subject = "%s: %s, %s, %s" % (word, res["name"], "1 guest" if party == 1 else "%d guests" % party, when)
+    lead = {"created": "booked a table online. It is confirmed: nothing to do.", "changed": "changed their booking online. These are the new details.",
+            "cancelled": "cancelled their booking online. The table is free again."}[event]
+    contact = " · ".join(x for x in (res["phone"], res["email"]) if x)
+    link = "%s/#reservations/%s/%s" % (origin(), quote(r.get_id(), safe=""), res["date"].isoformat())
+    paras = ["<strong>%s</strong> %s" % (_esc(res["name"]), _esc(lead)), _esc(contact)] + (["“%s”" % _esc(res["notes"])] if res["notes"] else [])
+    html = _page("%s · %s" % (word, r["name"]), paras, [("Date", fmt_date(res["date"], "en")), ("Time", B.hm(res["start_min"])), ("Guests", str(party))],
+                 ("Open that day", link), "You get this for every online booking. Turn it off in Settings, under Emails.")
+    text = "%s %s\n\n%s, %d guests\n%s\n%s\n\nOpen that day: %s\n\nTurn these emails off in Settings, under Emails." % (
+        res["name"], lead, when, party, contact, res["notes"] or "", link)
+    return to, subject, text, html
+
+
+def reservation_event(res, event, before=None, by_guest=False):
+    """event: created | changed | cancelled | confirmed | declined (from Public and Portal). by_guest = the guest did it
+    online, so the restaurant may want to hear about it (rule alert_all)."""
     r = res["restaurant"]
     sent = []
     if r["emails_on"] is not False and res["email"]:
         msg = guest_email(res, event)
         if msg and not (event == "confirmed" and before == "confirmed"):
-            _send(res["email"], msg[0], msg[1], msg[2], r)
+            cal = calendar_file(res) if res["status"] == "confirmed" and event in ("created", "confirmed", "changed") else None
+            _send(res["email"], msg[0], msg[1], msg[2], r, attachments=[cal] if cal is not None else None)
             sent.append("guest")
     if event == "cancel_request":
         alert = cancel_alert(res)
@@ -249,6 +327,11 @@ def reservation_event(res, event, before=None):
     became_pending = res["status"] == "pending" and (event == "created" or before != "pending")
     if became_pending:
         alert = staff_alert(res)
+        if alert:
+            _send(alert[0], alert[1], alert[2], alert[3])
+            sent.append("staff")
+    elif by_guest and event in ("created", "changed", "cancelled") and res["status"] != "pending" and B.rule(r, "alert_all"):
+        alert = booking_alert(res, event)
         if alert:
             _send(alert[0], alert[1], alert[2], alert[3])
             sent.append("staff")

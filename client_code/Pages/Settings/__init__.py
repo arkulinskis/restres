@@ -7,11 +7,19 @@ from ... import pp, router, state
 
 TEXT = ["name", "description", "address", "phone", "email", "website", "form_note", "notify_email", "msg_confirmed", "msg_pending", "msg_declined"]
 RULES = [("duration_min", "Table time", "How long each booking holds its table. You can change it per booking.", "min"),
+         ("dur_small", "Table time for 1 or 2", "Couples often need less time: a shorter time frees tables for a second sitting. 0 = the table time above.", "min"),
+         ("dur_large", "Table time for 6 or more", "Big tables stay longer. 0 = the table time above.", "min"),
          ("slot_min", "Time slots", "Spacing of the times guests can pick.", "min"),
          ("last_booking_min", "Last booking", "How long before closing the last table can be booked.", "min"),
          ("lead_min", "Minimum notice", "How far ahead a guest must book.", "min"),
          ("window_days", "Booking window", "How many days ahead guests can book.", "days"),
-         ("max_party", "Largest party online", "Bigger groups are asked to contact you.", "guests")]
+         ("max_party", "Largest party online", "Bigger groups are asked to contact you.", "guests"),
+         ("pace_guests", "Guests per time slot", "Keeps the kitchen from getting everyone at once: when this many guests already arrive at a time, "
+          "the form offers other times. Your team can still add more. 0 = no limit.", "guests")]
+REMIND = [("remind_h", "Remind guests by email", "How long before the visit confirmed guests get one reminder, with a button to say they're coming and a "
+           "link to cancel. 24 is a good start; 0 = no reminder. Sent between 9:00 and 20:00.", "hours")]
+KEEP = [("keep_months", "Erase guests' details after", "A guest who hasn't come back for this long loses their name, contact details and notes; the booking "
+         "stays as a number. The standard privacy notice promises 12 months at most.", "months")]
 APPROVAL = [("auto_seats", "Auto-confirm until", "Once this many seats are taken at the same time, new bookings wait for your approval. "
              "You usually have {usual} seats bookable at once ({tables} tables; tables you always join count as one). "
              "{usual} confirms everything that fits; 0 sends every booking to you. On special days with a different room it scales with that room.",
@@ -42,13 +50,13 @@ class Settings(SettingsTemplate):
         self.team_panel.add_event_handler("x-role", self._role)
         self.team_panel.add_event_handler("x-remove", self._remove)
         self.timer = None
-        for p in (self.rules_panel, self.approval_panel, self.cancel_panel):
+        for p in (self.rules_panel, self.approval_panel, self.cancel_panel, self.remind_panel, self.keep_panel):
             p.add_event_handler("x-rule-change", self._changed)
         for k in TEXT:
             self._box(k).add_event_handler("lost_focus", self._changed)
         for box in (self.slug_box, self.legacy_box, self.privacy_box, self.note_en_box, self.note_fr_box, self.note_lv_box):
             box.add_event_handler("lost_focus", self._changed)
-        for box in (self.accepting_box, self.over_drop, self.review_notes_box, self.review_no_shows_box, self.emails_box,
+        for box in (self.accepting_box, self.over_drop, self.review_notes_box, self.review_no_shows_box, self.emails_box, self.alert_all_box,
                     self.language_drop, self.lang_en, self.lang_fr, self.lang_lv):
             box.add_event_handler("change", self._changed)
         self.dom_nodes["tz"].addEventListener("change", lambda e: self._changed())
@@ -79,6 +87,10 @@ class Settings(SettingsTemplate):
         fmt = {"usual": s.get("usual_seats") or 0, "tables": s.get("tables") or 0}
         self.approval_panel.items = [{"key": k, "title": t, "desc": d.format(**fmt), "unit": u, "value": s[k]} for k, t, d, u in APPROVAL]
         self.cancel_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s.get(k)} for k, t, d, u in CANCEL]
+        self.remind_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s.get(k)} for k, t, d, u in REMIND]
+        # only while PlanPlate really erases (Admin -> Email & storage): a setting that did nothing would be a false promise
+        self.keep_panel.items = [{"key": k, "title": t, "desc": d, "unit": u, "value": s.get(k)} for k, t, d, u in KEEP] if s.get("erasing") else []
+        self.alert_all_box.checked = bool(s.get("alert_all"))
         self.over_drop.selected_value = s["over_capacity"]
         self.review_notes_box.checked = bool(s.get("review_notes"))
         self.review_no_shows_box.checked = bool(s.get("review_no_shows"))
@@ -86,7 +98,7 @@ class Settings(SettingsTemplate):
         self.privacy_box.placeholder = s["default_privacy"]
         self.emails_box.checked = s["emails_on"]
         self.notify_box.placeholder = s["owner_email"]
-        self.notify_hint.text = "The moment a booking needs approval, an alert goes here. Leave empty to use the owner's address (%s)." % s["owner_email"]
+        self.notify_hint.text = "Requests to approve, cancellation requests and the alerts above go here. Leave empty to use the owner's address (%s)." % s["owner_email"]
         self.language_drop.selected_value = s["language"]
         for l in ("en", "fr", "lv"):
             getattr(self, "lang_" + l).checked = l in s["languages"]
@@ -132,13 +144,14 @@ class Settings(SettingsTemplate):
         v = {k: self._box(k).text or "" for k in TEXT}
         v.update(slug=self.slug_box.text or "", legacy_id=(self.legacy_box.text or "").strip(), accepting=self.accepting_box.checked, over_capacity=self.over_drop.selected_value,
                  review_notes=bool(self.review_notes_box.checked), review_no_shows=bool(self.review_no_shows_box.checked),
-                 privacy_text=self.privacy_box.text or "", emails_on=self.emails_box.checked, language=self.language_drop.selected_value,
+                 privacy_text=self.privacy_box.text or "", emails_on=self.emails_box.checked, alert_all=bool(self.alert_all_box.checked), language=self.language_drop.selected_value,
                  languages=[l for l in ("en", "fr", "lv") if getattr(self, "lang_" + l).checked],
                  form_notes={l: getattr(self, "note_%s_box" % l).text or "" for l in ("en", "fr", "lv")
                              if l != self.language_drop.selected_value})
         node = self.dom_nodes["tz"].querySelector("input[type=hidden]")
         v["timezone"] = getattr(node, "value", None) or self.D["settings"]["timezone"]
-        for row in list(self.rules_panel.items) + list(self.approval_panel.items) + list(self.cancel_panel.items):
+        for row in list(self.rules_panel.items) + list(self.approval_panel.items) + list(self.cancel_panel.items) + \
+                list(self.remind_panel.items) + list(self.keep_panel.items):
             v[row["key"]] = row["value"]
         return v
 

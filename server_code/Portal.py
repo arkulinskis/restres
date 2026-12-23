@@ -225,6 +225,10 @@ def create_restaurant(name, timezone_name="UTC", sample=True):
     defaults: dict = {k: v[0] for k, v in B.SETTINGS.items()}
     r = app_tables.restaurants.add_row(owner=u, name=name, slug=B.unique_slug(name), timezone=tz, created=B.now_utc(),
                                        position=len(_mine()), accepting=True, over_capacity="review", **defaults)
+    try:  # new restaurants start with the reminder email and the booking alerts on (older ones choose it in Settings)
+        r["rules"] = {"remind_h": 24, "alert_all": 1}
+    except Exception as e:  # the live database doesn't have the rules column yet
+        print("starting rules not saved:", e)
     if sample:
         _sample_setup(r)
     return {"ok": True, "id": r.get_id()}
@@ -344,7 +348,9 @@ def _settings_view(r, draft=True):
     level = B.rule(r, "auto_seats")
     v.update({"usual_seats": usual, "total_seats": ctx.total_seats, "tables": len(ctx.tables),
               "auto_seats": level if level is not None else int(round(usual * B.setting(r, "auto_threshold") / 100.0))})
-    v.update({k: B.rule(r, k) for k in ("cancel_notice_h", "cancel_review_h", "cancel_review_party")})
+    v.update({k: B.rule(r, k) for k in B.RULES if k != "auto_seats"})
+    from . import Auto
+    v["erasing"] = Auto.erasing_on()  # the "keep guests' details" setting is only shown while the clean-up really runs
     v.update({"id": r.get_id(), "slug": r["slug"], "timezone": r["timezone"] or "UTC", "accepting": r["accepting"] is not False,
               "over_capacity": r["over_capacity"] or "review", "review_notes": B.flag(r, "review_notes"),
               "review_no_shows": B.flag(r, "review_no_shows"),
@@ -383,7 +389,9 @@ def get_share(rid):
 
 
 RULE_LABELS = {"auto_seats": "Auto-confirm until", "cancel_notice_h": "Cancellation notice",
-               "cancel_review_h": "Cancellations staff process", "cancel_review_party": "Large-group cancellations"}
+               "cancel_review_h": "Cancellations staff process", "cancel_review_party": "Large-group cancellations",
+               "dur_small": "Table time for couples", "dur_large": "Table time for large parties", "pace_guests": "Kitchen pacing",
+               "remind_h": "Reminder emails", "alert_all": "Emails about every booking", "keep_months": "Keep guests' details"}
 
 
 @anvil.server.callable(require_user=True)
@@ -940,7 +948,7 @@ def test_party(rid, day, time_text, party):
     except ValueError:
         return {"ok": False, "error": "Pick a date and a time."}
     party = _int(party, 1, 200, 8)
-    dur = B.setting(r, "duration_min")
+    dur = B.duration_for(r, party)
     unit, plan = B.seat_party(ctx, d, t, party, dur)
     closed = not B.is_open_at(ctx, d, t)
     if unit is not None:
@@ -1045,7 +1053,8 @@ def get_day(rid, day=None):
         "events": [{"id": e.get_id(), "title": e["title"] or "", "start": B.hm(int(e["start_min"] or 0)), "end": B.hm(int(e["end_min"] or 0)),
                     "kind": e["kind"] or "public", "blocks": bool(e["blocks"]), "guests": int(e["guests"] or 0),
                     "setup": e["layout"] is not None} for e in B.events_on(ctx, d)],
-        "settings": {"duration_min": B.setting(r, "duration_min"), "slot_min": step, "auto_threshold": B.setting(r, "auto_threshold")},
+        "settings": {"duration_min": B.setting(r, "duration_min"), "dur_small": B.duration_for(r, 2),
+                     "dur_large": B.duration_for(r, 6), "slot_min": step, "auto_threshold": B.setting(r, "auto_threshold")},
     }
 
 
@@ -1120,7 +1129,7 @@ def get_options(rid, day, time_text, party, duration, res_id=None):
     except ValueError:
         return {"ok": False, "error": "Pick a date and time."}
     party = _int(party, 1, 200, 2)
-    dur = _int(duration, 15, 720, B.setting(r, "duration_min"))
+    dur = _int(duration, 15, 720, B.duration_for(r, party))
     exclude = _child(app_tables.reservations, r, res_id) if res_id else None
     units = B.free_units(ctx, d, t, party, dur, exclude)
     plan = None if units else B.plan_for(ctx, d, t, party, dur, exclude)
@@ -1161,7 +1170,7 @@ def _save_reservation(r, data):
     except ValueError:
         return {"ok": False, "error": "Pick a date and a time."}
     party = _int(data.get("party"), 1, 200, 2)
-    dur = _int(data.get("duration"), 15, 720, B.setting(r, "duration_min"))
+    dur = _int(data.get("duration"), 15, 720, B.duration_for(r, party))
     name = str(data.get("name") or "").strip()[:100]
     if not name:
         return {"ok": False, "error": "Enter the guest's name."}

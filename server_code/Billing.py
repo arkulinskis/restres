@@ -5,6 +5,8 @@
 # Turned on by two app secrets (Anvil: App Secrets):
 #   stripe_secret_key   Stripe's secret API key (the old app's secret "stripe_live_key_secret" works too)
 #   stripe_price_id     the monthly price of the PlanPlate product in Stripe (price_...)
+# Optional:
+#   stripe_trial_days   free days before the first payment (e.g. 30), for people who never had a plan. Not set = no trial.
 # Without them billing is off and everything stays free, as before.
 #
 # Who has access while billing is on:
@@ -108,6 +110,23 @@ def price_text():
         return ""
 
 
+def trial_days():
+    """The free trial in days (secret stripe_trial_days), 0 = none. Stripe takes at most 730."""
+    try:
+        return max(0, min(730, int(_secret("stripe_trial_days") or 0)))
+    except ValueError:
+        print("stripe_trial_days is not a number")
+        return 0
+
+
+def had_plan(u):
+    """Did this person (or this email) ever have a subscription? Then the trial isn't offered again."""
+    for c in _customers(u["email"]):
+        if (api("GET", "subscriptions", {"customer": c["id"], "status": "all", "limit": 20}) or {}).get("data"):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- who has a plan
 def _customers(email):
     """Stripe's customers with this email. Stripe's filter is case-sensitive, so the lower-case spelling is asked too
@@ -191,13 +210,14 @@ def blocked(u):
 def get_plan(fresh=False):
     u = anvil.users.get_user()
     p = plan(u, fresh=bool(fresh))
-    return {"on": is_on(), "active": p["active"], "why": p["why"], "status": p.get("status", ""), "price": price_text()}
+    return {"on": is_on(), "active": p["active"], "why": p["why"], "status": p.get("status", ""), "price": price_text(),
+            "trial": trial_days() if is_on() else 0}
 
 
 @anvil.server.callable
 def get_pricing():
     """For the landing page: the plan's price, or on=False while billing is off."""
-    return {"on": is_on(), "price": price_text()}
+    return {"on": is_on(), "price": price_text(), "trial": trial_days() if is_on() else 0}
 
 
 @anvil.server.callable(require_user=True)
@@ -224,6 +244,8 @@ def start_checkout():
             data["customer"] = found[0]["id"]
         else:
             data["customer_email"] = u["email"]
+        if trial_days() and not had_plan(u):
+            data["subscription_data"]["trial_period_days"] = trial_days()
         s = api("POST", "checkout/sessions", data)
     except Exception as e:
         return C.fail("Stripe couldn't start the payment page. Try again in a minute. (%s)" % e)

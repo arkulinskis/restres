@@ -408,3 +408,25 @@ Six blocks were reviewed and fixed; tests for each are in `tools/testing/test_se
   Anvil does not, so never write `parent > .anvil-role-x` alone; a Label ignores its parent's `text-align` (add the box
   to the centred-label rule); an inline `<svg class="ic">` needs the `svg.ic` reset; a phone override must come AFTER
   the desktop rule it overrides.
+
+## Before going live (2026-12-23): what was added and where
+Tests: `tools/testing/test_server.py`, block "2026-12-23: before going live"; flow.js (downloads, erase, Insights, landing).
+- **No schema change.** New settings live in `restaurants.rules` (bounds in `Booking.RULES`): `dur_small` / `dur_large` (table
+  time for 1-2 / 6+, 0 = the usual one; always ask `B.duration_for(r, party)`, never `duration_min`), `pace_guests` (guests
+  arriving per start time, online form only), `remind_h`, `alert_all`, `keep_months`. New restaurants start with
+  `remind_h` 24 and `alert_all` on; restaurants that existed before have both OFF until their manager switches them on.
+- **Hourly job** `Auto.planplate_hourly` (scheduled task in anvil.yaml): `send_reminders` (9:00-20:00 in the restaurant's time
+  zone, confirmed bookings, once, never the demo) and `erase_old` (guests not back for `keep_months` lose name, contact and
+  notes). Erasing is irreversible, so it is **off until an admin switches it on** (Admin -> Photos & email); Settings shows
+  "Erase guests' details after" only while it is on.
+- **Emails** (`Notify.py`): confirmations carry an .ics file; `booking_alert` tells the restaurant about guest bookings, changes
+  and cancellations (`by_guest=True`).
+- **Limits**: one email address holds at most `Public.MAX_UPCOMING` (5) coming bookings per restaurant.
+- **Insights** (`Insights.py`, `Pages/Insights`, `Items/ColBar`, `Items/BarRow`; managers): 30 / 91 / 365 days, one suggestion.
+  91 and not 90 so the weekly columns add up to the total.
+- **Guest data**: `Guests.export_data` (CSV), `Guests.erase_guest` (one guest, on the guest card).
+- **Free trial**: app secret `stripe_trial_days` (e.g. 30); only for people who never had a plan. Unset = no trial.
+- **Tabs** (`pp.TABS`): three groups (run / online / set). `RestaurantNav` scrolls the open tab into view on phones.
+- **Landing**: opens on "Create account" unless this browser signed in before (`state.store_get("known")`).
+- **UI tests**: `python -I tools/ui_test.py --all` runs all parts at once on three local servers (about 3 minutes); `UI_TEST_SLOT=2`
+  picks a server, `--attach` uses the running one, `--stop` stops one (per slot).

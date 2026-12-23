@@ -34,6 +34,7 @@ def _signed_in(name=""):
     if name:
         anvil.server.call("update_profile", name)
     state.set_me(anvil.server.call("get_me"))
+    state.store_set("known", "1")  # the landing page greets this browser with Sign in, a new one with Create account
     legal.refresh_soon()  # records the sign-up tick box, or reminds people to review new terms
     return {"ok": True}
 

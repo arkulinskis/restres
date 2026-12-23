@@ -66,7 +66,7 @@ def _row(r, wid):
 
 def _fits(ctx, d, a, b, party, now):
     """(first time in the guest's window when a table fits, needs tables pushed together?) or (None, False)."""
-    dur = B.setting(ctx.r, "duration_min")
+    dur = B.duration_for(ctx.r, party)
     joined = None
     for t in B.start_times(ctx, d):
         if not (a <= t < b):

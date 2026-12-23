@@ -7,7 +7,7 @@ from ... import pp, router, state
 # the how-to guide's section for each tab (docs/howto/guide.json ids; staff land on their own section for Today)
 HELP = {"today": "today", "reservations": "reservations", "guests": "guests", "giftcards": "giftcards", "hours": "hours", "tables": "tables",
         "events": "events", "dishes": "menu", "gallery": "gallery", "website": "website", "elements": "elements", "share": "share",
-        "settings": "settings", "special": "special"}
+        "settings": "settings", "special": "special", "insights": "today"}
 
 
 class RestaurantNav(RestaurantNavTemplate):
@@ -17,6 +17,7 @@ class RestaurantNav(RestaurantNavTemplate):
         self._nav: dict = {"restaurant": {}}
         self.blocked = False
         self.init_components(**properties)
+        self.add_event_handler("show", self._show_tab)
 
     def show(self, nav):
         """nav = {restaurant: {id, name, slug, role, pending}, restaurants: [{id, name}]} from the server."""
@@ -34,9 +35,15 @@ class RestaurantNav(RestaurantNavTemplate):
         state.set_attr(self.book_link, "href", pp.book_url(r["slug"]))
         section = "staff-view" if role == "staff" and self.tab == "today" else HELP.get(self.tab, "")
         state.set_attr(self.help_link, "href", router.href("howto", section))
-        self.tabs_panel.items = [{"href": router.href(page, r["id"]), "label": label, "icon": icon, "on": page == self.tab,
-                                  "count": r.get("pending") if page == "reservations" else 0}
-                                 for page, label, icon, need in pp.TABS if pp.can(role, need)]
+        items, group = [], None
+        for page, label, icon, need, part in pp.TABS:
+            if pp.can(role, need):
+                items.append({"href": router.href(page, r["id"]), "label": label, "icon": icon, "on": page == self.tab,
+                              "count": r.get("pending") if page == "reservations" else 0, "last": False})
+                if group not in (None, part):
+                    items[-2]["last"] = True
+                group = part
+        self.tabs_panel.items = items
         manager = pp.can(role, "manager")
         self.spec_bar.visible = manager
         state.set_attr(self.spec_link, "href", router.href("special", r["id"]))
@@ -49,11 +56,19 @@ class RestaurantNav(RestaurantNavTemplate):
         else:
             self.spec_next.text = "None planned"
         self.set_draft(bool(r.get("draft")) and manager)
-        window_title = dict((p, label) for p, label, icon, need in pp.TABS).get(self.tab, "")
+        window_title = dict((t[0], t[1]) for t in pp.TABS).get(self.tab, "")
         window_title = window_title or ("Special days & periods" if self.tab == "special" else "")
         from anvil.js import window
         waiting = ((state.me() or {}).get("alerts") or {}).get("pending") or 0  # the bell's count stays in the tab title
         window.document.title = "%s%s · %s · PlanPlate" % ("(%d) " % waiting if waiting else "", window_title, r["name"])
+
+    def _show_tab(self, **event_args):
+        """On a phone the tabs scroll sideways: bring the open one into view (Settings is the last of fourteen)."""
+        root = anvil.js.get_dom_node(self)
+        strip, tab = root.querySelector(".pp-tabs"), root.querySelector(".pp-tab.on")
+        if strip and tab:
+            a, b = strip.getBoundingClientRect(), tab.getBoundingClientRect()
+            strip.scrollLeft += b.left - a.left - (a.width - b.width) / 2
 
     def set_draft(self, on):
         """Show or hide "Publish changes" (a page saved a draft: Settings, Website)."""

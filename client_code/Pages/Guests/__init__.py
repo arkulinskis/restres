@@ -1,4 +1,5 @@
 from anvil import *
+import anvil.media
 import anvil.server
 
 from ._anvil_designer import GuestsTemplate
@@ -25,6 +26,7 @@ class Guests(GuestsTemplate):
         self.guests_panel.items = self.D["guests"]
         self.list_card.visible = bool(self.D["guests"])
         self.empty.visible = not self.D["guests"]
+        self.export_row.visible = bool(self.D["guests"]) and self.D["can_edit"]
 
     @handle("search_box", "pressed_enter")
     def search_box_pressed_enter(self, **event_args):
@@ -37,6 +39,19 @@ class Guests(GuestsTemplate):
     @handle("sort_drop", "change")
     def sort_drop_change(self, **event_args):
         self._load()
+
+    def _export(self, what):
+        media = state.call("export_data", self.rid, what)
+        if media:
+            anvil.media.download(media)
+
+    @handle("export_guests", "click")
+    def export_guests_click(self, **event_args):
+        self._export("guests")
+
+    @handle("export_bookings", "click")
+    def export_bookings_click(self, **event_args):
+        self._export("bookings")
 
     def _open(self, guest, **event_args):
         from ...Dialogs.GuestCard import GuestCard

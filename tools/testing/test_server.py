@@ -77,6 +77,7 @@ def person(email, name=None, **kw):
 from app import Booking as B, Portal as P, Public as G, Menu as M
 from app import Media as MD, Board as BD, Site as S
 import anvil.email  # noqa: E402
+G.MAX_UPCOMING = 1000  # one address may hold 5 bookings to come (Public.book); these tests book far more. Its own test: 2026-12-23
 anvil.server.ORIGIN[0] = "https://planplate-test.anvil.app"  # the address the old tests expect
 
 # ---------------------------------------------------------------------------------- PlanPlate's booking rules (from before the rebuild)
@@ -102,6 +103,18 @@ anvil.users.CURRENT[0] = ana
 assert P.get_me()['display_name'] == 'Ana' and P.get_me()['alerts']['pending'] == 0
 
 # ---- create restaurants: sample setup, slug, duplicate, ~10 restaurants
+# The tests up to "2026-12-23" are about restaurants from before the reminder and alert emails: those have them off.
+_create = P.create_restaurant
+
+
+def _older(*a, **k):
+    r = _create(*a, **k)
+    if r.get('ok'):
+        T.restaurants.get_by_id(r['id'])['rules'] = None
+    return r
+
+
+P.create_restaurant = _older
 rid = ok(P.create_restaurant('Le Petit Jardin', 'UTC', True))['id']
 r = T.restaurants.get_by_id(rid)
 assert r['slug'] == 'le-petit-jardin' and r['duration_min'] == 120 and r['auto_threshold'] == 80
@@ -1703,7 +1716,7 @@ Bill._secret = lambda name: SECRETS.get(name, "")
 Bill.api = fake_api
 for row in T.app_settings.search(key="stripe_price"):
     row.delete()
-assert call("get_pricing") == {"on": True, "price": "€100 a month"}
+assert call("get_pricing") == {"on": True, "price": "€100 a month", "trial": 0}
 pl = call("get_plan", True)
 assert pl["on"] and pl["active"] is False and pl["price"] == "€100 a month"
 nb = P.create_restaurant("Bob's Bistro")
@@ -2618,6 +2631,166 @@ if 4 * 60 <= vnow.hour * 60 + vnow.minute <= 23 * 60:
     assert VT['C']['id'] in B.busy_ids(B.Ctx(vrow), vnow.date(), vnow.hour * 60 + vnow.minute, 60), 'seated past the end: the table is not free'
     ok(P.set_status(vr, stays['id'], 'done', False))
     assert VT['C']['id'] not in B.busy_ids(B.Ctx(vrow), vnow.date(), vnow.hour * 60 + vnow.minute, 60) or True
+as_user(None)
+
+# ---------------------------------------------------------------------------------- 2026-12-23: before going live
+# reminders, erasing old details, booking alerts, calendar file, pacing, table time by party, exports, Insights, the trial
+AU, NT, GU, PUB, B, P = MODS["Auto"], MODS["Notify"], MODS["Guests"], MODS["Public"], MODS["Booking"], MODS["Portal"]
+from zoneinfo import ZoneInfo  # noqa: E402
+lo = person("launch.owner@example.com", "Launch Owner")
+as_user(lo)
+Bill._secret = lambda name: ""  # billing off
+L = ok(_create("Launch Bistro", "Europe/Riga", False))["id"]
+lrow = T.restaurants.get_by_id(L)
+assert B.rule(lrow, "remind_h") == 24 and B.rule(lrow, "alert_all") == 1, "a new restaurant starts with reminders and alerts on"
+assert B.rule(T.restaurants.get_by_id(rid), "keep_months") == 12
+T.periods.add_row(restaurant=lrow, name="All week", start=None, end=None, week={str(i): [["10:00", "23:00"]] for i in range(7)}, created=now)
+for i in range(6):
+    T.dining_tables.add_row(restaurant=lrow, name="L%d" % i, seats=4, min_party=1, shape="square", area="", x=10 + i * 14, y=20, position=i, active=True)
+T.dining_tables.add_row(restaurant=lrow, name="Big", seats=8, min_party=1, shape="long", area="", x=20, y=70, position=9, active=True)
+ok(P.save_settings(L, {"notify_email": "floor@example.com", "auto_seats": 500, "slot_min": 30, "phone": "+371 2000 0000"}))
+lday = B.local_now(lrow).date() + dt.timedelta(days=3)
+
+
+def lbook(mail, at="19:00", party=2, name="Lia Guest", **kw):
+    as_user(None)
+    return PUB.book("launch-bistro", dict({"name": name, "email": mail, "phone": "+371 2111 1111", "notes": "", "consent": True, "pp_consent": True,
+                                         "date": lday.isoformat(), "time": at, "party": party}, **kw))
+
+
+# the restaurant hears about a confirmed online booking; the guest's email carries a calendar file at the right hour
+n_mail = len(anvil.email.OUTBOX)
+l1 = ok(lbook("lia@example.com"))
+assert l1["status"] == "confirmed"
+to_guest, to_staff = anvil.email.OUTBOX[n_mail:]
+assert to_staff["to"] == "floor@example.com" and to_staff["subject"].startswith("New booking: Lia Guest, 2 guests")
+ics = to_guest["attachments"][0].get_bytes().decode()
+utc = dt.datetime.combine(lday, dt.time(19), tzinfo=ZoneInfo("Europe/Riga")).astimezone(dt.timezone.utc)
+assert "DTSTART:" + utc.strftime("%Y%m%dT%H%M%SZ") in ics and l1["token"] not in ics, ics
+n_mail = len(anvil.email.OUTBOX)
+ok(PUB.cancel_reservation(l1["token"]))
+assert [m["subject"].split(":")[0] for m in anvil.email.OUTBOX[n_mail:] if m["to"] == "floor@example.com"] == ["Booking cancelled"]
+as_user(lo)
+ok(P.save_settings(L, {"alert_all": False}))
+n_mail = len(anvil.email.OUTBOX)
+l2 = ok(lbook("lia@example.com"))
+assert [m["to"] for m in anvil.email.OUTBOX[n_mail:]] == ["lia@example.com"], "alerts off: only the guest"
+
+# one address can't hold the whole room
+PUB.MAX_UPCOMING = 2
+ok(lbook("LIA@example.com", "12:00"))
+assert bad(lbook("lia@example.com", "14:00"))["code"] == "many"
+PUB.MAX_UPCOMING = 1000
+
+# table time by party size, and kitchen pacing
+as_user(lo)
+ok(P.save_settings(L, {"dur_small": 90, "dur_large": 180}))
+assert [B.duration_for(lrow, n) for n in (1, 2, 4, 6)] == [90, 90, 120, 180]
+l3 = ok(lbook("big@example.com", "16:00", 6, "Big Six"))
+assert T.reservations.get(token=l3["token"])["duration"] == 180
+ok(PUB.change_reservation(l3["token"], {"date": lday.isoformat(), "time": "16:00", "party": 2, "name": "Big Six", "email": "big@example.com", "phone": "+371 2111 1111"}))
+assert T.reservations.get(token=l3["token"])["duration"] == 90, "a smaller party holds its table for less time"
+as_user(lo)
+ok(P.save_settings(L, {"pace_guests": 6}))
+
+
+def lstate(at, party):
+    return [s["state"] for s in B.guest_slots(B.Ctx(lrow), lday, party) if s["time"] == at][0]
+
+
+assert lstate("19:00", 4) == "open" and lstate("19:00", 5) == "full" and lstate("19:30", 6) == "open", "2 already arrive at 19:00"
+assert bad(lbook("p@example.com", "19:00", 6))["code"] == "taken"
+as_user(lo)
+ok(P.save_reservation(L, {"date": lday.isoformat(), "time": "19:00", "party": 6, "name": "By Phone", "phone": "1234567"}), "staff can go past it")
+ok(P.save_settings(L, {"pace_guests": 0}))
+
+# reminder emails: once, in the sending hours, not to someone who has just booked or already answered
+lres = T.reservations.get(token=l2["token"])
+at18 = dt.datetime.combine(lday - dt.timedelta(days=1), dt.time(19, 17))
+lres["created"] = now - dt.timedelta(days=9)
+for x in T.reservations.search(restaurant=lrow):
+    x["created"] = now - dt.timedelta(days=9)
+assert lres in AU._due(lrow, at18) and AU._due(lrow, at18.replace(hour=22)) == [] and AU._due(lrow, at18 - dt.timedelta(days=1)) == []
+_now = B.local_now
+B.local_now = lambda r: at18
+n_mail = len(anvil.email.OUTBOX)
+assert AU.send_reminders()[1] == 0
+mine = [m for m in anvil.email.OUTBOX[n_mail:] if m["to"].lower() == "lia@example.com"]
+assert len(mine) == 2 and "See you soon at Launch Bistro" in mine[0]["subject"] and l2["token"] in "".join(m["text"] for m in mine)
+assert B.history_flags(lres)["reminded"]["channel"] == "auto"
+n_mail = len(anvil.email.OUTBOX)
+AU.send_reminders()
+assert len(anvil.email.OUTBOX) == n_mail, "nobody is reminded twice"
+lres["history"] = []
+_send, NT._send = NT._send, lambda *a, **k: 1 / 0
+assert AU.send_reminders() == (0, 1) and AU.send_reminders() == (0, 0), "a failure is noted, not repeated every hour"
+assert "could not be sent" in lres["history"][-1]["what"]
+NT._send, B.local_now = _send, _now
+
+# exports: managers only, and a name can't become a spreadsheet formula
+as_user(lo)
+lres.update(name="=HYPERLINK(1)")
+sheet = GU.export_data(L, "bookings").get_bytes().decode("utf-8-sig")
+assert "'=HYPERLINK(1)" in sheet and ",+371 2111 1111," in sheet and sheet.count("\n") == len(list(T.reservations.search(restaurant=lrow))) + 1
+assert "lia@example.com" in GU.export_data(L, "guests").get_bytes().decode("utf-8-sig").lower()
+lres.update(name="Lia Guest")
+as_user(ana)
+assert denied("export_data", L, "guests") and denied("get_insights", L, 30) and denied("erase_guest", L, "e:lia@example.com") and denied("admin_erasing", True)
+
+# erasing: refused while a visit is still to come; then the person is gone and the numbers stay
+as_user(lo)
+bad(call("erase_guest", L, "e:lia@example.com"))
+for k, back in ((0, 5), (1, 12)):
+    old = T.reservations.add_row(restaurant=lrow, token=B.new_token(), date=TODAY - dt.timedelta(days=back), start_min=1140, duration=90, party=3, name="Otto Past",
+                                 email="otto@example.com", phone="+371 2999 9999", notes="nut allergy", status="done", source="online", tables=[], history=[],
+                                 created=now - dt.timedelta(days=back + 2), updated=now, language="en")
+T.reservations.add_row(restaurant=lrow, token=B.new_token(), date=TODAY - dt.timedelta(days=6), start_min=1200, duration=90, party=2, name="Nora Noshow",
+                       email="nora@example.com", phone="", notes="", status="no_show", source="phone", tables=[], history=[], created=now, updated=now, language="en")
+ins = ok(call("get_insights", L, 30))
+assert ins["guests"] == 6 and ins["visits"] == 2 and ins["no_shows"] == 1 and ins["no_show_pct"] == 33 and ins["returning_pct"] == 50, ins
+assert len(ins["columns"]) == 30 and sum(c["n"] for c in ins["columns"]) == 6 and ins["sources"][0]["value"] == "6 (100%)"
+assert len(ok(call("get_insights", L, 91))["columns"]) == 13 and 12 <= len(ok(call("get_insights", L, 365))["columns"]) <= 13
+token = old["token"]
+assert ok(call("erase_guest", L, "e:otto@example.com"))["bookings"] == 2
+assert (old["name"], old["email"], old["phone"], old["notes"]) == ("Erased guest", "", "", "") and old["token"] != token
+assert "e:otto@example.com" not in GU.index(lrow) and not any(g["name"] == "Erased guest" for g in GU.index(lrow).values())
+assert ok(call("get_insights", L, 30))["guests"] == 6, "the numbers stay"
+
+# the yearly clean-up: off until an admin says so, by the LAST visit, a regular keeps their older visits
+def past(mail, days, **kw):
+    return T.reservations.add_row(restaurant=lrow, token=B.new_token(), date=TODAY - dt.timedelta(days=days), start_min=1140, duration=90, party=2, name=mail.split("@")[0],
+                                  email=mail, phone="", notes="", status="done", source="online", tables=[], history=[], created=now, updated=now, language="en", **kw)
+
+
+gone, reg_old, reg_new = past("gone@example.com", 500), past("regular@example.com", 500), past("regular@example.com", 40)
+as_user(admin)
+prev_state = ok(call("admin_erasing"))
+assert prev_state["on"] is False and any(x["restaurant"] == "Launch Bistro" and x["guests"] == 1 and x["bookings"] == 1 for x in prev_state["due"]), prev_state
+AU.planplate_hourly()
+assert gone["name"] == "gone", "switched off: nothing is erased"
+as_user(lo)
+assert call("get_settings", L)["settings"]["erasing"] is False
+assert list(AU.old_guests(lrow)) == ["e:gone@example.com"]
+as_user(admin)
+assert ok(call("admin_erasing", True))["on"] is True
+AU.planplate_hourly()
+assert gone["name"] == "Erased guest" and reg_old["name"] == reg_new["name"] == "regular" and ok(call("admin_erasing", False))["rows"] >= 1
+
+# the free trial: only with the secret, only for people who never had a plan
+trial_u = person("trial@example.com", "Trial", confirmed_email=True)
+SECRETS.update(stripe_secret_key="sk_test_x", stripe_price_id="price_flat", stripe_trial_days="30")
+Bill.api = fake_api
+Bill._secret = lambda name: SECRETS.get(name, "")
+as_user(trial_u)
+assert call("get_plan", True)["trial"] == 30 and call("get_pricing")["trial"] == 30
+ok(call("start_checkout"))
+assert STRIPE["calls"][-1][2]["subscription_data"]["trial_period_days"] == 30
+STRIPE["customers"]["trial@example.com"] = "cus_trial"
+STRIPE["subs"]["cus_trial"] = [{"status": "canceled", "items": {"data": [{"price": {"product": "prod_NEW"}}]}}]
+ok(call("start_checkout"))
+assert "trial_period_days" not in STRIPE["calls"][-1][2]["subscription_data"], "no second trial"
+SECRETS["stripe_trial_days"] = ""
+Bill._secret = lambda name: ""
 as_user(None)
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
